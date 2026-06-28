@@ -55,4 +55,12 @@
 #endif
 #endif
 
+// The m4a sound driver version. Emerald's driver is version 1.06 with Game
+// Freak's additions. 1.07 releases channels the hardware has stopped (the
+// sound 4 envelope fix), locks the player in m4aMPlayImmInit and before
+// MPlayStart's priority check, restarts timer 0 from m4aSoundVSyncOn instead
+// of SampleFreqSet, and unlinks a channel that points to itself when walking
+// a track's channel list.
+#define M4A_VERSION 106
+
 #endif // GUARD_CONFIG_H

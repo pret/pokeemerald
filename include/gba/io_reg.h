@@ -612,6 +612,34 @@
 // BLDALPHA
 #define BLDALPHA_BLEND(target1, target2) (((target2) << 8) | (target1))
 
+// DMG sound channel registers (NR10-NR44)
+#define SOUND_SWEEP_UP       0x00 // NR10 sweep increases frequency
+#define SOUND_SWEEP_DOWN     0x08 //      sweep decreases frequency
+#define SOUND_ENV_UP         0x08 // NRx2 envelope increases volume
+#define SOUND_ENV_DOWN       0x00 //      envelope decreases volume
+#define SOUND_3_LOCAL_ON     0x80 // NR30 channel 3 on
+#define SOUND_3_WAVE_BANK_0  0x00 //      play wave RAM bank 0
+#define SOUND_3_WAVE_BANK_1  0x40 //      play wave RAM bank 1
+#define SOUND_4_POLYSTEP_15  0x00 // NR43 15-step noise
+#define SOUND_4_POLYSTEP_7   0x08 //      7-step noise
+#define SOUND_INIT_ON        0x80 // NRx4 restart the channel
+#define SOUND_INIT_OFF       0x00
+#define SOUND_COUNTER_ON     0x40 //      stop the channel when its length runs out
+#define SOUND_COUNTER_OFF    0x00
+
+// NR51
+#define SOUND_1_SO1_ON       0x01 // channel 1 to SO1 (right)
+#define SOUND_2_SO1_ON       0x02
+#define SOUND_3_SO1_ON       0x04
+#define SOUND_4_SO1_ON       0x08
+#define SOUND_1_SO2_ON       0x10 // channel 1 to SO2 (left)
+#define SOUND_2_SO2_ON       0x20
+#define SOUND_3_SO2_ON       0x40
+#define SOUND_4_SO2_ON       0x80
+#define SOUND_DMG_ALL_SO1_ON 0x0F
+#define SOUND_DMG_ALL_SO2_ON 0xF0
+#define SOUND_DMG_ALL_SO_ON  0xFF
+
 // SOUNDCNT_H
 #define SOUND_CGB_MIX_QUARTER 0x0000
 #define SOUND_CGB_MIX_HALF    0x0001
