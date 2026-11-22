@@ -13,12 +13,12 @@ static const struct FlashSetupInfo *const sSetupInfos[] =
 u16 IdentifyFlash(void)
 {
     u16 result;
-    u16 flashId;
+    u16 flashID;
     const struct FlashSetupInfo *const *setupInfo;
 
     REG_WAITCNT = (REG_WAITCNT & ~WAITCNT_SRAM_MASK) | WAITCNT_SRAM_8;
 
-    flashId = ReadFlashId();
+    flashID = ReadFlashId();
 
     setupInfo = sSetupInfos;
     result = 1;
@@ -28,7 +28,7 @@ u16 IdentifyFlash(void)
         if ((*setupInfo)->type.ids.separate.makerId == 0)
             break;
 
-        if (flashId == (*setupInfo)->type.ids.joined)
+        if (flashID == (*setupInfo)->type.ids.joined)
         {
             result = 0;
             break;
