@@ -99,7 +99,7 @@ void sio32intr_clock_master(void)
     if (handshake_wait(1) == 1)
         return;
 
-    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS | SIO_MULTI_SD;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN | SIO_MULTI_SD;
 
     if (handshake_wait(0) == 1)
         return;
@@ -118,21 +118,21 @@ void sio32intr_clock_master(void)
 
             gSTWIStatus->msMode = AGB_CLK_SLAVE;
             REG_SIODATA32 = 0x80000000;
-            REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_57600_BPS;
-            REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_57600_BPS | SIO_ENABLE;
+            REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_OUT;
+            REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_OUT | SIO_ENABLE;
             gSTWIStatus->state = S_RxREQ_HEADER;
         }
         else
         {
             if (gSTWIStatus->ackActiveCommand == 0xEE)
             {
-                REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS;
+                REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
                 gSTWIStatus->state = M_COMPLETE;
                 gSTWIStatus->error = ERR_REQ_CMD_ACK_REJECTION;
             }
             else
             {
-                REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS;
+                REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
                 gSTWIStatus->state = M_COMPLETE;
             }
         }
@@ -142,8 +142,8 @@ void sio32intr_clock_master(void)
     }
     else
     {
-        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS;
-        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS | SIO_ENABLE;
+        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
+        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN | SIO_ENABLE;
     }
 }
 
@@ -157,7 +157,7 @@ void sio32intr_clock_slave(void)
     STWI_set_timer_in_RAM(100);
     if (handshake_wait(0) == 1)
         return;
-    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_57600_BPS | SIO_MULTI_SD;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_OUT | SIO_MULTI_SD;
     regSIODATA32 = REG_SIODATA32;
     if (gSTWIStatus->state == S_RxREQ_HEADER)
     {
@@ -186,8 +186,8 @@ void sio32intr_clock_slave(void)
                 }
                 else
                 {
-                    gSTWIStatus->txPacket[0] = 0x996601EE;
-                    if (gSTWIStatus->reqActiveCommand >= 0x10 && gSTWIStatus->reqActiveCommand <= 0x3D)
+                    gSTWIStatus->txPacket[0] = 0x99660000 | (1 << 8) | 0xEE;
+                    if (gSTWIStatus->reqActiveCommand >= ID_RESET_REQ && gSTWIStatus->reqActiveCommand <= ID_STOP_MODE_REQ)
                     {
                         gSTWIStatus->txPacket[1] = 1;
                     }
@@ -234,8 +234,8 @@ void sio32intr_clock_slave(void)
             }
             else
             {
-                gSTWIStatus->txPacket[0] = 0x996601EE;
-                if (gSTWIStatus->reqActiveCommand >= 0x10 && gSTWIStatus->reqActiveCommand <= 0x3D)
+                gSTWIStatus->txPacket[0] = 0x99660000 | (1 << 8) | 0xEE;
+                if (gSTWIStatus->reqActiveCommand >= ID_RESET_REQ && gSTWIStatus->reqActiveCommand <= ID_STOP_MODE_REQ)
                 {
                     gSTWIStatus->txPacket[1] = 1;
                 }
@@ -278,21 +278,21 @@ void sio32intr_clock_slave(void)
         return;
     if (gSTWIStatus->state == S_TxACK_END)
     {
-        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_57600_BPS;
+        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_OUT;
         STWI_stop_timer_in_RAM();
         if (gSTWIStatus->error == ERR_REQ_CMD_ACK_REJECTION)
         {
             STWI_init_slave();
             if (gSTWIStatus->callbackS != NULL)
             {
-                Callback_Dummy_S(0x1EE, gSTWIStatus->callbackS);
+                Callback_Dummy_S((1 << 8) | 0xEE, gSTWIStatus->callbackS);
             }
         }
         else
         {
             REG_SIODATA32 = 0;
             REG_SIOCNT = 0;
-            REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS;
+            REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
             gSTWIStatus->msMode = AGB_CLK_MASTER;
             gSTWIStatus->state = M_TxREQ;
             if (gSTWIStatus->callbackS != NULL)
@@ -315,8 +315,8 @@ void sio32intr_clock_slave(void)
                 while (REG_TM0CNT_L > 0xFFFE);
             }
         }
-        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_57600_BPS;
-        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_57600_BPS | SIO_ENABLE;
+        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_OUT;
+        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_OUT | SIO_ENABLE;
         REG_IME = 1;
     }
 }
@@ -339,6 +339,7 @@ void STWI_set_timer_in_RAM(u8 count)
     vu16 *regTMCNTL = &REG_TMCNT_L(gSTWIStatus->timerSelect);
     vu16 *regTMCNTH = &REG_TMCNT_H(gSTWIStatus->timerSelect);
     REG_IME = 0;
+    // Each reload value is 0x10000 minus the timeout in 1024-cycle ticks (61 us each).
     switch (count)
     {
     case 50:
@@ -384,7 +385,7 @@ void STWI_init_slave(void)
     gSTWIStatus->timerActive = 0;
     gSTWIStatus->error = 0;
     gSTWIStatus->recoveryCount = 0;
-    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_57600_BPS | SIO_ENABLE;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_OUT | SIO_ENABLE;
 }
 
 NAKED
