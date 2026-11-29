@@ -72,7 +72,7 @@ static void rfu_STC_readParentCandidateList(void);
 static void rfu_STC_removeLinkData(u8, u8);
 static void rfu_STC_fastCopy(const u8 **, u8 **, u32);
 static void rfu_STC_clearLinkStatus(u8);
-static u16 rfu_STC_setSendData_org(u8, u8, u8, const void *, u32);
+static u16 rfu_STC_setSendData_org(u8, u8, u8, const u8 *, u32);
 static u16 rfu_STC_NI_constructLLSF(u8, u8 **, struct NIComm *);
 static u16 rfu_STC_UNI_constructLLSF(u8, u8 **);
 static void rfu_STC_PARENT_analyzeRecvPacket(void);
@@ -136,63 +136,58 @@ u16 rfu_initializeAPI(u32 *APIBuffer, u16 buffByteSize, IntrFunc *sioIntrTable_p
     u16 i;
     u16 *src;
     u16 *dst;
-    u16 buffByteSizeMax;
+    u16 size;
 
     // Running the SIO interrupt from RAM requires the API buffer to be in IWRAM.
-    if (((uintptr_t)APIBuffer & 0xF000000) == EWRAM_START && copyInterruptToRam)
-        return ERR_RFU_API_BUFF_ADR;
-    if ((uintptr_t)APIBuffer & 3)
+    if ((((uintptr_t)APIBuffer & 0xF000000) == EWRAM_START && copyInterruptToRam) || ((uintptr_t)APIBuffer & 3))
         return ERR_RFU_API_BUFF_ADR;
     if (copyInterruptToRam)
     {
-        buffByteSizeMax = RFU_API_BUFF_SIZE_RAM;
-        if (buffByteSize < buffByteSizeMax)
-            return ERR_RFU_API_BUFF_SIZE;
+        size = STWI_INTR_CODE_SIZE;
+        size += RFU_API_BUFF_SIZE_ROM;
     }
     else
     {
-        buffByteSizeMax = RFU_API_BUFF_SIZE_ROM;
-        if (buffByteSize < buffByteSizeMax)
-            return ERR_RFU_API_BUFF_SIZE;
+        size = RFU_API_BUFF_SIZE_ROM;
+    }
+    if (buffByteSize < size)
+        return ERR_RFU_API_BUFF_SIZE;
+
+    // The API buffer holds these structures back to back.
+    gRfuLinkStatus = (struct RfuLinkStatus *)APIBuffer;
+    gRfuStatic = (struct RfuStatic *)&gRfuLinkStatus[1];
+    gRfuFixed = (struct RfuFixed *)&gRfuStatic[1];
+    gRfuSlotStatusNI[0] = (struct RfuSlotStatusNI *)&gRfuFixed[1];
+    gRfuSlotStatusUNI[0] = (struct RfuSlotStatusUNI *)&gRfuSlotStatusNI[0][RFU_CHILD_MAX];
+    for (i = 1; i < RFU_CHILD_MAX; i++)
+    {
+        gRfuSlotStatusNI[i] = &gRfuSlotStatusNI[i - 1][1];
+        gRfuSlotStatusUNI[i] = &gRfuSlotStatusUNI[i - 1][1];
+    }
+    // remaining space in API buffer is used for `struct RfuIntrStruct`.
+    gRfuFixed->STWIBuffer = (u32 *)&gRfuSlotStatusUNI[RFU_CHILD_MAX - 1][1];
+    STWI_init_all((struct RfuIntrStruct *)gRfuFixed->STWIBuffer, sioIntrTable_p, copyInterruptToRam);
+    rfu_STC_clearAPIVariables();
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+    {
+        gRfuSlotStatusNI[i]->recvBuffer = NULL;
+        gRfuSlotStatusNI[i]->recvBufferSize = 0;
+        gRfuSlotStatusUNI[i]->recvBuffer = NULL;
+        gRfuSlotStatusUNI[i]->recvBufferSize = 0;
     }
 
-    do
-    {
-        // The API buffer holds these structures back to back.
-        gRfuLinkStatus = (struct RfuLinkStatus *)APIBuffer;
-        gRfuStatic = (struct RfuStatic *)&gRfuLinkStatus[1];
-        gRfuFixed = (struct RfuFixed *)&gRfuStatic[1];
-        gRfuSlotStatusNI[0] = (struct RfuSlotStatusNI *)&gRfuFixed[1];
-        gRfuSlotStatusUNI[0] = (struct RfuSlotStatusUNI *)&gRfuSlotStatusNI[0][RFU_CHILD_MAX];
-        for (i = 1; i < RFU_CHILD_MAX; i++)
-        {
-            gRfuSlotStatusNI[i] = &gRfuSlotStatusNI[i - 1][1];
-            gRfuSlotStatusUNI[i] = &gRfuSlotStatusUNI[i - 1][1];
-        }
-        // remaining space in API buffer is used for `struct RfuIntrStruct`.
-        gRfuFixed->STWIBuffer = (u32 *)&gRfuSlotStatusUNI[RFU_CHILD_MAX - 1][1];
-        STWI_init_all((struct RfuIntrStruct *)gRfuFixed->STWIBuffer, sioIntrTable_p, copyInterruptToRam);
-        rfu_STC_clearAPIVariables();
-        for (i = 0; i < RFU_CHILD_MAX; i++)
-        {
-            gRfuSlotStatusNI[i]->recvBuffer = NULL;
-            gRfuSlotStatusNI[i]->recvBufferSize = 0;
-            gRfuSlotStatusUNI[i]->recvBuffer = NULL;
-            gRfuSlotStatusUNI[i]->recvBufferSize = 0;
-        }
-
-        // rfu_REQ_changeMasterSlave is the function next to rfu_STC_fastCopy
-        src = (u16 *)((uintptr_t)&rfu_STC_fastCopy & ~1);
-        dst = gRfuFixed->fastCopyBuffer;
+    // Clear the Thumb bit to read the routine as halfwords.
+    src = (u16 *)((uintptr_t)&rfu_STC_fastCopy & ~1);
+    dst = gRfuFixed->fastCopyBuffer;
 #if LIBRFU_VERSION < 1026
-        buffByteSizeMax = ((uintptr_t)rfu_REQ_changeMasterSlave - (uintptr_t)rfu_STC_fastCopy) / sizeof(u16);
+    // The next function marks the end of the copy in older library versions.
+    size = ((uintptr_t)rfu_REQ_changeMasterSlave - (uintptr_t)rfu_STC_fastCopy) / sizeof(u16);
 #else
-        buffByteSizeMax = ARRAY_COUNT(gRfuFixed->fastCopyBuffer);
+    size = ARRAY_COUNT(gRfuFixed->fastCopyBuffer);
 #endif
-        while (buffByteSizeMax--)
-            *dst++ = *src++;
-        gRfuFixed->fastCopyPtr = (void *)((u8 *)gRfuFixed->fastCopyBuffer + 1); // + 1 for Thumb
-    } while (0);
+    while (size--)
+        *dst++ = *src++;
+    gRfuFixed->fastCopyPtr = (void *)((u8 *)gRfuFixed->fastCopyBuffer + 1); // + 1 for Thumb
     return 0;
 }
 
@@ -1419,10 +1414,10 @@ u16 rfu_UNI_setSendData(u8 bmSendSlot, const void *src, u8 size)
 
 u16 rfu_NI_CHILD_setSendGameName(u8 slotNo, u8 subFrameSize)
 {
-    return rfu_STC_setSendData_org(TYPE_NI_GAME_ID, 1 << slotNo, subFrameSize, &gRfuLinkStatus->my.serialNo, RFU_GAME_ID_SIZE);
+    return rfu_STC_setSendData_org(TYPE_NI_GAME_ID, 1 << slotNo, subFrameSize, (const u8 *)&gRfuLinkStatus->my.serialNo, RFU_GAME_ID_SIZE);
 }
 
-static u16 rfu_STC_setSendData_org(u8 ni_or_uni, u8 bmSendSlot, u8 subFrameSize, const void *src, u32 dataSize)
+static u16 rfu_STC_setSendData_org(u8 ni_or_uni, u8 bmSendSlot, u8 subFrameSize, const u8 *src, u32 dataSize)
 {
     u8 i;
     u8 slotIndex;
