@@ -40,8 +40,8 @@ void STWI_init_all(struct RfuIntrStruct *interruptStruct, IntrFunc *interrupt, b
     gSTWIStatus->error = 0;
     gSTWIStatus->recoveryCount = 0;
     gSTWIStatus->sending = 0;
-    REG_RCNT = 0x100; // TODO: mystery bit?
-    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS;
+    REG_RCNT = R_SIO_MASTER_MODE | R_IF_ENABLE;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
     STWI_init_Callback_M();
     STWI_init_Callback_S();
     IntrEnable(INTR_FLAG_SERIAL);
@@ -59,18 +59,19 @@ void AgbRFU_SoftReset(void)
     vu16 *timerL;
     vu16 *timerH;
 
-    REG_RCNT = 0x8000;
-    REG_RCNT = 0x80A0; // all these bits are undocumented
+    // Reset the adapter by driving SD high for 0x12 ticks of the 1024-cycle timer.
+    REG_RCNT = R_DIRECT_MODE;
+    REG_RCNT = R_DIRECT_MODE | R_SO_OUT | R_SD_OUT;
     timerL = &REG_TMCNT_L(gSTWIStatus->timerSelect);
     timerH = &REG_TMCNT_H(gSTWIStatus->timerSelect);
     *timerH = 0;
     *timerL = 0;
     *timerH = TIMER_ENABLE | TIMER_1024CLK;
     while (*timerL <= 0x11)
-        REG_RCNT = 0x80A2;
-    *timerH = 3;
-    REG_RCNT = 0x80A0;
-    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS;
+        REG_RCNT = R_DIRECT_MODE | R_SO_OUT | R_SD_OUT | R_SD;
+    *timerH = TIMER_1024CLK;
+    REG_RCNT = R_DIRECT_MODE | R_SO_OUT | R_SD_OUT;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
     gSTWIStatus->state = M_TxREQ;
     gSTWIStatus->reqLength = 0;
     gSTWIStatus->reqNext = 0;
@@ -506,6 +507,7 @@ void STWI_set_timer(u8 count)
     vu16 *timerL = &REG_TMCNT_L(gSTWIStatus->timerSelect);
     vu16 *timerH = &REG_TMCNT_H(gSTWIStatus->timerSelect);
     REG_IME = 0;
+    // Each reload value is 0x10000 minus the timeout in 1024-cycle ticks (61 us each).
     switch (count)
     {
     case 50:
@@ -582,8 +584,8 @@ u16 STWI_init(u8 request)
         gSTWIStatus->timerActive = 0;
         gSTWIStatus->error = 0;
         gSTWIStatus->recoveryCount = 0;
-        REG_RCNT = 0x100;
-        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS;
+        REG_RCNT = R_SIO_MASTER_MODE | R_IF_ENABLE;
+        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
         return FALSE;
     }
 }
@@ -601,7 +603,7 @@ s32 STWI_start_Command(void)
     REG_IE |= (INTR_FLAG_TIMER0 << gSTWIStatus->timerSelect);
     REG_IE |= INTR_FLAG_SERIAL;
     REG_IME = imeTemp;
-    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_MULTI_BUSY | SIO_115200_BPS;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_MULTI_BUSY | SIO_IN_SCK_2M | SIO_SCK_IN;
     return 0;
 }
 
@@ -640,7 +642,9 @@ s32 STWI_reset_ClockCounter(void)
     gSTWIStatus->reqNext = 0;
     REG_SIODATA32 = (1 << 31);
     REG_SIOCNT = 0;
-    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS;
-    REG_SIOCNT = (SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_115200_BPS) + 0x7F;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
+    // 0x5003 + 0x7F = 0x5082, which swaps SIO_SCK_IN for SIO_SCK_OUT | SIO_START:
+    // start a transfer as the clock slave.
+    REG_SIOCNT = (SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN) + 0x7F;
     return 0;
 }

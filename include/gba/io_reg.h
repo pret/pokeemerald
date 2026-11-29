@@ -680,6 +680,12 @@
 #define SIO_57600_BPS      0x0002 //            57600 bps
 #define SIO_115200_BPS     0x0003 //           115200 bps
 
+// Normal (8-bit and 32-bit) mode clock selection
+#define SIO_SCK_OUT        0x0000 // External clock (clock slave)
+#define SIO_SCK_IN         0x0001 // Internal clock (clock master)
+#define SIO_IN_SCK_256K    0x0000 // Internal clock speed 256 KHz
+#define SIO_IN_SCK_2M      0x0002 //                        2 MHz
+
 #define SIO_MULTI_SI       0x0004 // Multi-player communication SI terminal
 #define SIO_MULTI_SD       0x0008 //                            SD terminal
 #define SIO_MULTI_BUSY     0x0080
@@ -694,6 +700,21 @@
 #define SIO_MULTI_SI_MASK  0x1
 #define SIO_MULTI_DI_SHIFT 3
 #define SIO_MULTI_DI_MASK  0x1
+
+// general-purpose I/O
+#define R_SIO_MASTER_MODE  0x0000 // Serial communication mode (SIOCNT selects the mode)
+#define R_DIRECT_MODE      0x8000 // General-purpose I/O mode
+#define R_JOY_MODE         0xC000 // JOY Bus communication mode
+
+#define R_SC               0x0001 // Terminal data
+#define R_SD               0x0002
+#define R_SI               0x0004
+#define R_SO               0x0008
+#define R_SC_OUT           0x0010 // Terminal direction (set: output, clear: input)
+#define R_SD_OUT           0x0020
+#define R_SI_OUT           0x0040
+#define R_SO_OUT           0x0080
+#define R_IF_ENABLE        0x0100 // Interrupt request enable
 
 // keys
 #define A_BUTTON        0x0001
