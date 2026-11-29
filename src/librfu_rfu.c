@@ -1812,7 +1812,7 @@ static u16 rfu_STC_NI_constructLLSF(u8 bm_slot_id, u8 **dest_pp, struct NIComm *
 
     if (NI_comm->state == SLOT_STATE_SENDING)
     {
-        while (NI_comm->now_p[NI_comm->phase] >= (const u8 *)NI_comm->src + NI_comm->dataSize)
+        while (NI_comm->now_p[NI_comm->phase] >= NI_comm->src + NI_comm->dataSize)
         {
             NI_comm->phase++;
             if (NI_comm->phase == WINDOW_COUNT)
@@ -1825,8 +1825,8 @@ static u16 rfu_STC_NI_constructLLSF(u8 bm_slot_id, u8 **dest_pp, struct NIComm *
     }
     else if (NI_comm->state == SLOT_STATE_SENDING)
     {
-        if (NI_comm->now_p[NI_comm->phase] + NI_comm->payloadSize > (const u8 *)NI_comm->src + NI_comm->dataSize)
-            payloadSize = (const u8 *)NI_comm->src + NI_comm->dataSize - NI_comm->now_p[NI_comm->phase];
+        if (NI_comm->now_p[NI_comm->phase] + NI_comm->payloadSize > NI_comm->src + NI_comm->dataSize)
+            payloadSize = NI_comm->src + NI_comm->dataSize - NI_comm->now_p[NI_comm->phase];
         else
             payloadSize = NI_comm->payloadSize;
     }
