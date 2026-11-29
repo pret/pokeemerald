@@ -187,7 +187,7 @@ u16 rfu_initializeAPI(u32 *APIBuffer, u16 buffByteSize, IntrFunc *sioIntrTable_p
 #if LIBRFU_VERSION < 1026
         buffByteSizeMax = ((uintptr_t)rfu_REQ_changeMasterSlave - (uintptr_t)rfu_STC_fastCopy) / sizeof(u16);
 #else
-        buffByteSizeMax = sizeof(gRfuFixed->fastCopyBuffer) / sizeof(u16);
+        buffByteSizeMax = ARRAY_COUNT(gRfuFixed->fastCopyBuffer);
 #endif
         while (buffByteSizeMax--)
             *dst++ = *src++;
@@ -200,9 +200,9 @@ static void rfu_STC_clearAPIVariables(void)
 {
     u8 flags;
     u8 i;
-    u16 IMEBackup;
+    u16 imeBak;
 
-    IMEBackup = REG_IME;
+    imeBak = REG_IME;
     REG_IME = 0;
     flags = gRfuStatic->flags;
     CpuFill16(0, gRfuStatic, sizeof(struct RfuStatic));
@@ -215,7 +215,7 @@ static void rfu_STC_clearAPIVariables(void)
     gRfuStatic->SCStartFlag = 0;
     for (i = 0; i < RFU_CHILD_MAX; i++)
         gRfuStatic->cidBak[i] = 0;
-    REG_IME = IMEBackup;
+    REG_IME = imeBak;
 }
 
 void rfu_REQ_PARENT_resumeRetransmitAndChange(void)
@@ -382,7 +382,7 @@ void rfu_REQ_stopMode(void)
             timerReg = &REG_TMCNT(gSTWIStatus->timerSelect);
             *timerReg = 0;
             *timerReg = (TIMER_ENABLE | TIMER_1024CLK) << 16;
-            while (*timerReg << 16 < 262 << 16) // the counter is the low half
+            while ((*timerReg << 16) < (262 << 16)) // the counter is the low half
                 ;
             *timerReg = 0;
             STWI_set_Callback_M(rfu_CB_stopMode);
@@ -733,13 +733,9 @@ static void rfu_STC_readParentCandidateList(void)
             packet_p += 2;
             target->serialNo = *(u16alias *)packet_p & 0x7FFF;
             if (*(u16alias *)packet_p & 0x8000)
-            {
                 target->mbootFlag = TRUE;
-            }
             else
-            {
                 target->mbootFlag = FALSE;
-            }
             packet_p += 2;
             for (j = 0; j < RFU_GAME_NAME_LENGTH; j++)
                 target->gname[j] = *packet_p++;
@@ -1283,9 +1279,9 @@ bool8 rfu_getMasterSlave(void)
 void rfu_clearAllSlot(void)
 {
     u16 i;
-    u16 IMEBackup;
+    u16 imeBak;
 
-    IMEBackup = REG_IME;
+    imeBak = REG_IME;
     REG_IME = 0;
     for (i = 0; i < RFU_CHILD_MAX; i++)
     {
@@ -1298,7 +1294,7 @@ void rfu_clearAllSlot(void)
     gRfuLinkStatus->recvSlotNIFlag = 0;
     gRfuLinkStatus->sendSlotUNIFlag = 0;
     gRfuStatic->recvRenewalFlag = 0;
-    REG_IME = IMEBackup;
+    REG_IME = imeBak;
 }
 
 static void rfu_STC_releaseFrame(u8 bm_slot_id, u8 send_recv, struct NIComm *NI_comm)
@@ -1816,10 +1812,8 @@ static u16 rfu_STC_NI_constructLLSF(u8 bm_slot_id, u8 **dest_pp, struct NIComm *
 
     if (NI_comm->state == SLOT_STATE_SENDING)
     {
-        while (TRUE)
+        while (NI_comm->now_p[NI_comm->phase] >= (const u8 *)NI_comm->src + NI_comm->dataSize)
         {
-            if (NI_comm->now_p[NI_comm->phase] < (const u8 *)NI_comm->src + NI_comm->dataSize)
-                break;
             NI_comm->phase++;
             if (NI_comm->phase == WINDOW_COUNT)
                 NI_comm->phase = 0;
@@ -1828,17 +1822,15 @@ static u16 rfu_STC_NI_constructLLSF(u8 bm_slot_id, u8 **dest_pp, struct NIComm *
     if (NI_comm->state & SLOT_RECV_FLAG)
     {
         payloadSize = 0;
-    } else if (NI_comm->state == SLOT_STATE_SENDING)
+    }
+    else if (NI_comm->state == SLOT_STATE_SENDING)
     {
         if (NI_comm->now_p[NI_comm->phase] + NI_comm->payloadSize > (const u8 *)NI_comm->src + NI_comm->dataSize)
-        {
             payloadSize = (const u8 *)NI_comm->src + NI_comm->dataSize - NI_comm->now_p[NI_comm->phase];
-        }
         else
-        {
             payloadSize = NI_comm->payloadSize;
-        }
-    } else if (NI_comm->remainSize >= NI_comm->payloadSize)
+    }
+    else if (NI_comm->remainSize >= NI_comm->payloadSize)
     {
         payloadSize = NI_comm->payloadSize;
     }
