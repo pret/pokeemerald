@@ -1423,17 +1423,20 @@ void ResetAffineAnimData(void)
 
 u8 AllocOamMatrix(void)
 {
-    u8 i;
-    u32 bit;
-    u32 bitmap;
+    u8 i = 0;
+    u32 bit = 1;
+    u32 bitmap = gOamMatrixAllocBitmap;
 
-    for (i = 0, bit = 1, bitmap = gOamMatrixAllocBitmap; i < OAM_MATRIX_COUNT; i++, bit <<= 1)
+    while (i < OAM_MATRIX_COUNT)
     {
         if (!(bitmap & bit))
         {
             gOamMatrixAllocBitmap |= bit;
             return i;
         }
+
+        i++;
+        bit <<= 1;
     }
 
     return 0xFF;
@@ -1674,12 +1677,6 @@ bool8 AddSubspritesToOamBuffer(struct Sprite *sprite, struct OamData *destOam, u
 {
     const struct SubspriteTable *subspriteTable;
     struct OamData *oam;
-    u16 tileNum;
-    s16 baseX, baseY;
-    u8 subspriteCount;
-    u8 hFlip;
-    u8 vFlip;
-    u8 i;
 
     if (*oamIndex >= gOamLimit)
         return TRUE;
@@ -1693,48 +1690,57 @@ bool8 AddSubspritesToOamBuffer(struct Sprite *sprite, struct OamData *destOam, u
         (*oamIndex)++;
         return FALSE;
     }
-
-    tileNum = oam->tileNum;
-    subspriteCount = subspriteTable->subspriteCount;
-    hFlip = (oam->matrixNum >> 3) & 1;
-    vFlip = (oam->matrixNum >> 4) & 1;
-    baseX = (s16)oam->x - (s16)sprite->centerToCornerVecX;
-    baseY = (s16)oam->y - (s16)sprite->centerToCornerVecY;
-
-    for (i = 0; i < subspriteCount; i++, (*oamIndex)++)
+    else
     {
-        s16 x, y;
-        if (*oamIndex >= gOamLimit)
-            return 1;
+        u16 tileNum;
+        s16 baseX, baseY;
+        u8 subspriteCount;
+        u8 hFlip;
+        u8 vFlip;
+        u8 i;
 
-        x = (s16)subspriteTable->subsprites[i].x;
-        y = (s16)subspriteTable->subsprites[i].y;
+        tileNum = oam->tileNum;
+        subspriteCount = subspriteTable->subspriteCount;
+        hFlip = (oam->matrixNum >> 3) & 1;
+        vFlip = (oam->matrixNum >> 4) & 1;
+        baseX = (s16)oam->x - (s16)sprite->centerToCornerVecX;
+        baseY = (s16)oam->y - (s16)sprite->centerToCornerVecY;
 
-        if (hFlip)
+        for (i = 0; i < subspriteCount; i++, (*oamIndex)++)
         {
-            x += (s16)sOamDimensions[subspriteTable->subsprites[i].shape]
-                                    [subspriteTable->subsprites[i].size]
-                                        .width;
-            x = ~x + 1;
+            s16 x, y;
+            if (*oamIndex >= gOamLimit)
+                return TRUE;
+
+            x = (s16)subspriteTable->subsprites[i].x;
+            y = (s16)subspriteTable->subsprites[i].y;
+
+            if (hFlip)
+            {
+                x += (s16)sOamDimensions[subspriteTable->subsprites[i].shape]
+                                        [subspriteTable->subsprites[i].size]
+                                            .width;
+                x = ~x + 1;
+            }
+
+            if (vFlip)
+            {
+                y += (s16)sOamDimensions[subspriteTable->subsprites[i].shape]
+                                        [subspriteTable->subsprites[i].size]
+                                            .height;
+                y = ~y + 1;
+            }
+
+            destOam[i] = *oam;
+            destOam[i].shape = subspriteTable->subsprites[i].shape;
+            destOam[i].size = subspriteTable->subsprites[i].size;
+            destOam[i].x = baseX + x;
+            destOam[i].y = baseY + y;
+            destOam[i].tileNum = tileNum + subspriteTable->subsprites[i].tileOffset;
+
+            if (sprite->subspriteMode != SUBSPRITES_IGNORE_PRIORITY)
+                destOam[i].priority = subspriteTable->subsprites[i].priority;
         }
-
-        if (vFlip)
-        {
-            y += (s16)sOamDimensions[subspriteTable->subsprites[i].shape]
-                                    [subspriteTable->subsprites[i].size]
-                                        .height;
-            y = ~y + 1;
-        }
-
-        destOam[i] = *oam;
-        destOam[i].shape = subspriteTable->subsprites[i].shape;
-        destOam[i].size = subspriteTable->subsprites[i].size;
-        destOam[i].x = baseX + x;
-        destOam[i].y = baseY + y;
-        destOam[i].tileNum = tileNum + subspriteTable->subsprites[i].tileOffset;
-
-        if (sprite->subspriteMode != SUBSPRITES_IGNORE_PRIORITY)
-            destOam[i].priority = subspriteTable->subsprites[i].priority;
     }
 
     return FALSE;
