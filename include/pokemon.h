@@ -247,8 +247,8 @@ struct MonSpritesGfxManager
 
 enum {
     MON_SPR_GFX_MODE_NORMAL,
-    MON_SPR_GFX_MODE_BATTLE,
-    MON_SPR_GFX_MODE_FULL_PARTY,
+    MON_SPR_GFX_MODE_PARTY_LIST, // Never implemented, set up the same as MON_SPR_GFX_MODE_NORMAL
+    MON_SPR_GFX_MODE_HALL_OF_FAME,
 };
 
 enum {

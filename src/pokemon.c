@@ -7007,9 +7007,10 @@ static bool8 ShouldSkipFriendshipChange(void)
 // sprites (unless gMonSpritesGfxPtr is in use), but were set up for more general use.
 // Only the 'default' mode (MON_SPR_GFX_MODE_NORMAL) is used, which is set
 // up to allocate 4 sprites using the battler sprite templates (gBattlerSpriteTemplates).
-// MON_SPR_GFX_MODE_BATTLE is identical but never used.
-// MON_SPR_GFX_MODE_FULL_PARTY is set up to allocate 7 sprites (party + trainer?)
-// using a generic 64x64 template, and is also never used.
+// MON_SPR_GFX_MODE_PARTY_LIST was meant for the party menu but never got its own
+// setup, so it is identical and also never used.
+// MON_SPR_GFX_MODE_HALL_OF_FAME is set up to allocate 7 sprites using a generic
+// 64x64 template, and is also never used.
 
 // Between the unnecessarily large sizes below, a mistake allocating the spritePointers
 // field, and the fact that ultimately only 1 of the 4 sprite positions is used, this
@@ -7032,7 +7033,7 @@ static void InitMonSpritesGfx_Battle(struct MonSpritesGfxManager *gfx)
     }
 }
 
-static void InitMonSpritesGfx_FullParty(struct MonSpritesGfxManager *gfx)
+static void InitMonSpritesGfx_HallOfFame(struct MonSpritesGfxManager *gfx)
 {
     u16 i, j;
     for (i = 0; i < gfx->numSprites; i++)
@@ -7061,14 +7062,14 @@ struct MonSpritesGfxManager *CreateMonSpritesGfxManager(u8 managerId, u8 mode)
 
     switch (mode)
     {
-    case MON_SPR_GFX_MODE_FULL_PARTY:
+    case MON_SPR_GFX_MODE_HALL_OF_FAME:
         gfx->numSprites = PARTY_SIZE + 1;
         gfx->numSprites2 = PARTY_SIZE + 1;
         gfx->numFrames = MAX_MON_PIC_FRAMES;
         gfx->dataSize = 1;
-        gfx->mode = MON_SPR_GFX_MODE_FULL_PARTY;
+        gfx->mode = MON_SPR_GFX_MODE_HALL_OF_FAME;
         break;
- // case MON_SPR_GFX_MODE_BATTLE:
+ // case MON_SPR_GFX_MODE_PARTY_LIST:
     case MON_SPR_GFX_MODE_NORMAL:
     default:
         gfx->numSprites = MAX_BATTLERS_COUNT;
@@ -7106,11 +7107,11 @@ struct MonSpritesGfxManager *CreateMonSpritesGfxManager(u8 managerId, u8 mode)
 
         switch (gfx->mode)
         {
-        case MON_SPR_GFX_MODE_FULL_PARTY:
-            InitMonSpritesGfx_FullParty(gfx);
+        case MON_SPR_GFX_MODE_HALL_OF_FAME:
+            InitMonSpritesGfx_HallOfFame(gfx);
             break;
         case MON_SPR_GFX_MODE_NORMAL:
-        case MON_SPR_GFX_MODE_BATTLE:
+        case MON_SPR_GFX_MODE_PARTY_LIST:
         default:
             InitMonSpritesGfx_Battle(gfx);
             break;
