@@ -726,16 +726,16 @@ static void AnimSwirlingSnowball(struct Sprite *sprite)
 
 static void AnimSwirlingSnowball_Step1(struct Sprite *sprite)
 {
-    s16 battlerSide;
+    s16 amplitude;
 
     sprite->x += sprite->x2;
     sprite->y += sprite->y2;
     sprite->x2 = sprite->y2 = 0;
     sprite->data[0] = 128;
 
-    battlerSide = GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER ? 20 : -20;
+    amplitude = GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER ? 20 : -20;
 
-    sprite->data[3] = Sin(sprite->data[0], battlerSide);
+    sprite->data[3] = Sin(sprite->data[0], amplitude);
     sprite->data[4] = Cos(sprite->data[0], 0xF);
     sprite->data[5] = 0;
     sprite->callback = AnimSwirlingSnowball_Step2;
@@ -744,12 +744,12 @@ static void AnimSwirlingSnowball_Step1(struct Sprite *sprite)
 
 static void AnimSwirlingSnowball_Step2(struct Sprite *sprite)
 {
-    s16 battlerSide;
-    battlerSide = GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER ? 20 : -20;
+    s16 amplitude;
+    amplitude = GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER ? 20 : -20;
 
     if (sprite->data[5] <= 31)
     {
-        sprite->x2 = Sin(sprite->data[0], battlerSide) - sprite->data[3];
+        sprite->x2 = Sin(sprite->data[0], amplitude) - sprite->data[3];
         sprite->y2 = Cos(sprite->data[0], 15)      - sprite->data[4];
         sprite->data[0] = (sprite->data[0] + 16) & 0xFF;
         sprite->data[5]++;
@@ -1240,7 +1240,7 @@ static void MovePoisonGasCloud(struct Sprite *sprite)
     {
     case 0:
         AnimTranslateLinear(sprite);
-        sprite->x2 += (16 * gSineTable[sprite->data[5]]) >> 8;
+        sprite->x2 += Q_24_8_TO_INT(16 * gSineTable[sprite->data[5]]);
         if (sprite->data[6])
             sprite->data[5] = (sprite->data[5] - 8) & 0xFF;
         else
@@ -1264,15 +1264,15 @@ static void MovePoisonGasCloud(struct Sprite *sprite)
                 sprite->data[5] = 80;
 
             sprite->y2 = 0;
-            sprite->x2 = (gSineTable[sprite->data[5]] * 32) >> 8;
+            sprite->x2 = Q_24_8_TO_INT(32 * gSineTable[sprite->data[5]]);
             sprite->data[5] = (sprite->data[5] + 2) & 0xFF;
             InitAnimLinearTranslation(sprite);
         }
         break;
     case 1:
         AnimTranslateLinear(sprite);
-        sprite->x2 += (32 * gSineTable[sprite->data[5]]) >> 8;
-        sprite->y2 += (gSineTable[sprite->data[5] + 0x40] * -3) >> 8;
+        sprite->x2 += Q_24_8_TO_INT(32 * gSineTable[sprite->data[5]]);
+        sprite->y2 += Q_24_8_TO_INT(-3 * gSineTable[sprite->data[5] + 0x40]);
         if (!IsContest())
         {
             if (sprite->data[5] > 63 && sprite->data[5] < 192)
