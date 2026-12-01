@@ -205,7 +205,7 @@ void STWI_send_GameConfigREQ(const u8 *serial_gname, const u8 *uname)
         gSTWIStatus->reqLength = 6;
         packetBytes = (u8 *)gSTWIStatus->txPacket;
         packetBytes += sizeof(u32);
-        *(u16alias *)packetBytes = *(const u16alias *)serial_gname;
+        *(u16 *)packetBytes = *(const u16 *)serial_gname;
         packetBytes += sizeof(u16);
         serial_gname += sizeof(u16);
         for (i = 0; i < RFU_GAME_NAME_LENGTH + 1; i++)
@@ -235,7 +235,7 @@ void STWI_send_SystemConfigREQ(u16 availSlotFlag, u8 maxMFrame, u8 mcTimer)
         packetBytes += sizeof(u32);
         *packetBytes++ = mcTimer;
         *packetBytes++ = maxMFrame;
-        *(u16alias *)packetBytes = availSlotFlag;
+        *(u16 *)packetBytes = availSlotFlag;
         STWI_start_Command();
     }
 }

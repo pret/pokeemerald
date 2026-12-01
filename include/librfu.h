@@ -6,16 +6,6 @@
 
 #define LIBRFU_VERSION 1026
 
-// The API buffer is shared by the RFU structures and raw packet accesses.
-#if MODERN
-#define RFU_MAY_ALIAS __attribute__((may_alias))
-#else
-#define RFU_MAY_ALIAS
-#endif
-
-// Halfword accesses into the word-based packet buffers need the same aliasing rule.
-typedef u16 u16alias RFU_MAY_ALIAS;
-
 // --------------------------------------------------------------------------
 //
 // Restrictions When Using RFU
@@ -279,7 +269,7 @@ typedef u16 u16alias RFU_MAY_ALIAS;
 #define SLOT_STATE_SEND_UNI             (SLOT_BUSY_FLAG | SLOT_SEND_FLAG | LCOM_UNI)        // Transmitting
 
 // Data Structure for Transmitting UNI-Type Data
-struct RFU_MAY_ALIAS UNISend
+struct UNISend
 {
     u16 state;         // Slot communication state (SLOT_STATE_READY, SLOT_STATE_SEND_UNI)
     u8 dataReadyFlag;  // Flag indicating transmission data is prepared (0: data sent; 1: transmission data ready)
@@ -290,7 +280,7 @@ struct RFU_MAY_ALIAS UNISend
 };
 
 // Data Structure for Receiving UNI Data
-struct RFU_MAY_ALIAS UNIRecv
+struct UNIRecv
 {
     u16 state;         // Slot communication state (SLOT_STATE_READY, SLOT_STATE_RECEIVING, SLOT_STATE_RECV_IGNORE)
     u16 errorCode;     // Error code during reception
@@ -301,7 +291,7 @@ struct RFU_MAY_ALIAS UNIRecv
 };
 
 // Slot Status Data Structure for UNI-Type Communication
-struct RFU_MAY_ALIAS RfuSlotStatusUNI
+struct RfuSlotStatusUNI
 {
     struct UNISend send;    // Transmission Status
     struct UNIRecv recv;    // Reception Status
@@ -311,7 +301,7 @@ struct RFU_MAY_ALIAS RfuSlotStatusUNI
 
 #define WINDOW_COUNT    4
 
-struct RFU_MAY_ALIAS NIComm
+struct NIComm
 {
     u16 state;                     // Communication state of slot
     u16 failCounter;               // Count of failed transmissions/receptions (Count is increased when transmission/reception of data does not succeed within 1PF=16.7 ms)
@@ -333,7 +323,7 @@ struct RFU_MAY_ALIAS NIComm
     u32 dataSize;                  // Size of transmission/reception data
 };
 
-struct RFU_MAY_ALIAS RfuSlotStatusNI
+struct RfuSlotStatusNI
 {
     struct NIComm send;              // Transmission Status
     struct NIComm recv;              // Reception Status
@@ -342,7 +332,7 @@ struct RFU_MAY_ALIAS RfuSlotStatusNI
 };
 
 // Game Identification Information Data Structure
-struct RFU_MAY_ALIAS RfuTgtData
+struct RfuTgtData
 {
     u16 id;                                    // ID of parent candidate                                 ID of connection partner
     u8  slot;                                  // Slot number where parent candidate can enter           Connection slot number
@@ -354,7 +344,7 @@ struct RFU_MAY_ALIAS RfuTgtData
     u8 padding[2];
 };
 
-struct RFU_MAY_ALIAS RfuLinkStatus
+struct RfuLinkStatus
 {
     u8  parentChild;                            // Connection status (0x01:MODE_PARENT  0x00:MODE_CHILD  0xff:MODE_NEUTRAL)
     u8  connCount;                              // Number of connections

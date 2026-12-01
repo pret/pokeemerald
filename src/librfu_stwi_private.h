@@ -29,7 +29,7 @@ enum comm_state
     ID_CHECK = 10,
 };
 
-struct RFU_MAY_ALIAS STWIStatus
+struct STWIStatus
 {
     vs32 state;
     u8 reqLength;
@@ -56,15 +56,16 @@ struct RFU_MAY_ALIAS STWIStatus
     vu8 sending;
 };
 
+#define STWI_INTR_CODE_SIZE 0x960 // Size of the SIO interrupt code copied to RAM
 #define STWI_PACKET_WORDS 29 // 1 command word + 28 parameter words
 
 // Layout of the STWI region at the end of the API buffer. In the SDK this is
 // a plain u32 array (RFU_FIXED.STWI_buf is a u32 *).
-struct RFU_MAY_ALIAS RfuIntrStruct
+struct RfuIntrStruct
 {
     u32 rxPacketAlloc[STWI_PACKET_WORDS];
     u32 txPacketAlloc[STWI_PACKET_WORDS];
-    u8 ALIGNED(2) block1[0x960]; // size of librfu_intr.s binary
+    u8 ALIGNED(2) block1[STWI_INTR_CODE_SIZE];
     struct STWIStatus block2;
 };
 
