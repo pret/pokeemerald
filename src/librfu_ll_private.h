@@ -3,7 +3,7 @@
 
 #include "librfu.h"
 
-struct RFU_MAY_ALIAS RfuFixed
+struct RfuFixed
 {
     void (*reqCallback)(u16, u16);
     void (*fastCopyPtr)(const u8 **, u8 **, u32);
@@ -19,7 +19,7 @@ struct RFU_MAY_ALIAS RfuFixed
 
 #define RFU_WATCHDOG_FRAMES 360 // 6 seconds as the clock slave before a watchdog timer error
 
-struct RFU_MAY_ALIAS RfuStatic
+struct RfuStatic
 {
     u8 flags;
     u8 NIEndRecvFlag;
