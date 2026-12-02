@@ -222,7 +222,7 @@ static void ShuffleApprenticeSpecies(void)
 
 // Pick one of the Apprentice's mons to ask the question about
 // Picking a move chooses a random mon, picking a held item is sequential (so that none are repeated)
-static u8 GetMonIdForQuestion(u8 questionId, u8 *party, u8 *partySlot)
+static u8 GetMonIdForQuestion(u8 questionId, const u8 *party, u8 *partySlot)
 {
     u8 i, count;
     u8 monId = 0;
@@ -232,12 +232,13 @@ static u8 GetMonIdForQuestion(u8 questionId, u8 *party, u8 *partySlot)
         do
         {
             monId = Random() % (MULTI_PARTY_SIZE);
-            for (count = 0, i = 0; i < NUM_WHICH_MOVE_QUESTIONS; i++)
+            count = 0;
+            for (i = 0; i < NUM_WHICH_MOVE_QUESTIONS; i++)
             {
                 if (gApprenticePartyMovesData->moves[monId][i] != MOVE_NONE)
                     count++;
             }
-        } while (count > MULTI_PARTY_SIZE);
+        } while (count >= MAX_MON_MOVES);
     }
     else if (questionId == QUESTION_ID_WHAT_ITEM)
     {
@@ -327,16 +328,18 @@ static void SetRandomQuestionData(void)
     monId = ((PLAYER_APPRENTICE.party >> count) & 1); \
     monId = ((PLAYER_APPRENTICE.speciesIds[count]) >> (monId << 2)) & 0xF; \
 
+#define MAX_MOVE_TRIALS 5
+
 // Get the second move choice for the "Which move" question
 // Unlike the first move choice, this can be either a level up move or a TM/HM move
 static u16 GetRandomAlternateMove(u8 monId)
 {
-    u8 i, j;
+    u8 attempts, j;
     u8 id;
     u8 numLearnsetMoves;
     u16 species;
     const u16 *learnset;
-    bool32 needTMs = FALSE;
+    bool8 needTMs = FALSE;
     u16 move = MOVE_NONE;
     bool32 shouldUseMove;
     u8 level;
@@ -358,45 +361,42 @@ static u16 GetRandomAlternateMove(u8 monId)
     }
 
     numLearnsetMoves = j;
-    i = 0;
+    attempts = 0;
 
-    // i < 5 here is arbitrary, i isnt used and is only incremented when the selected move isnt in sValidApprenticeMoves
-    // This while loop contains 3 potential infinite loops, though none of them would occur in the base game
-    while (i < 5)
+    // Only a newly selected move outside the preferred list counts against the limit.
+    while (attempts < MAX_MOVE_TRIALS)
     {
         if (Random() % 2 == 0 || needTMs == TRUE)
         {
             // Get TM move
-            // NOTE: Below is an infinite loop if a species that only learns TMs for moves
-            //       that are also in its level up learnset is assigned to an Apprentice
-            do
+            // This requires a learnable TM/HM move outside the four default moves.
+            for (;;)
             {
-                // NOTE: Below is an infinite loop if a species which cannot learn TMs is assigned to an Apprentice
-                do
+                id = Random() % (NUM_TECHNICAL_MACHINES + NUM_HIDDEN_MACHINES);
+                shouldUseMove = CanSpeciesLearnTMHM(species, id);
+                if (shouldUseMove)
                 {
-                    id = Random() % (NUM_TECHNICAL_MACHINES + NUM_HIDDEN_MACHINES);
-                    shouldUseMove = CanSpeciesLearnTMHM(species, id);
-                }
-                while (!shouldUseMove);
+                    move = ItemIdToBattleMoveId(ITEM_TM01 + id);
+                    shouldUseMove = TRUE;
 
-                move = ItemIdToBattleMoveId(ITEM_TM01 + id);
-                shouldUseMove = TRUE;
+                    if (numLearnsetMoves <= MAX_MON_MOVES)
+                        j = 0;
+                    else
+                        j = numLearnsetMoves - MAX_MON_MOVES;
 
-                if (numLearnsetMoves <= MAX_MON_MOVES)
-                    j = 0;
-                else
-                    j = numLearnsetMoves - MAX_MON_MOVES;
-
-                for (; j < numLearnsetMoves; j++)
-                {
-                    // Keep looking for TMs until one not in the level up learnset is found
-                    if ((learnset[j] & LEVEL_UP_MOVE_ID) == move)
+                    for (; j < numLearnsetMoves; j++)
                     {
-                        shouldUseMove = FALSE;
-                        break;
+                        // Keep looking for TMs until one not in the level up learnset is found
+                        if ((learnset[j] & LEVEL_UP_MOVE_ID) == move)
+                        {
+                            shouldUseMove = FALSE;
+                            break;
+                        }
                     }
+                    if (shouldUseMove == TRUE)
+                        break;
                 }
-            } while (shouldUseMove != TRUE);
+            }
         }
         else
         {
@@ -434,13 +434,15 @@ static u16 GetRandomAlternateMove(u8 monId)
         {
             if (sValidApprenticeMoves[move])
                 break;
-            i++;
+            attempts++;
         }
     }
 
     gApprenticePartyMovesData->moveCounter++;
     return move;
 }
+
+#undef MAX_MOVE_TRIALS
 
 static bool8 TrySetMove(u8 monId, u16 move)
 {
