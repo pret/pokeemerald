@@ -339,7 +339,7 @@ static void Task_LinkupConfirm(u8 taskId)
 static void Task_LinkupExchangeDataWithLeader(u8 taskId)
 {
     u8 minPlayers, maxPlayers;
-    struct TrainerCard *card;
+    struct LinkTrainerCard *card;
 
     minPlayers = gTasks[taskId].tMinPlayers;
     maxPlayers = gTasks[taskId].tMaxPlayers;
@@ -370,7 +370,7 @@ static void Task_LinkupExchangeDataWithLeader(u8 taskId)
         gFieldLinkPlayerCount = GetLinkPlayerCount_2();
         gLocalLinkPlayerId = GetMultiplayerId();
         SaveLinkPlayers(gFieldLinkPlayerCount);
-        card = (struct TrainerCard *)gBlockSendBuffer;
+        card = (struct LinkTrainerCard *)gBlockSendBuffer;
         TrainerCard_GenerateCardForLinkPlayer(card);
         card->monSpecies[0] = GetMonData(&gPlayerParty[gSelectedOrderFromParty[0] - 1], MON_DATA_SPECIES, NULL);
         card->monSpecies[1] = GetMonData(&gPlayerParty[gSelectedOrderFromParty[1] - 1], MON_DATA_SPECIES, NULL);
@@ -380,7 +380,7 @@ static void Task_LinkupExchangeDataWithLeader(u8 taskId)
 
 static void Task_LinkupCheckStatusAfterConfirm(u8 taskId)
 {
-    struct TrainerCard *card;
+    struct LinkTrainerCard *card;
 
     if (CheckLinkErrored(taskId) == TRUE)
         return;
@@ -418,7 +418,7 @@ static void Task_LinkupCheckStatusAfterConfirm(u8 taskId)
         gFieldLinkPlayerCount = GetLinkPlayerCount_2();
         gLocalLinkPlayerId = GetMultiplayerId();
         SaveLinkPlayers(gFieldLinkPlayerCount);
-        card = (struct TrainerCard *)gBlockSendBuffer;
+        card = (struct LinkTrainerCard *)gBlockSendBuffer;
         TrainerCard_GenerateCardForLinkPlayer(card);
         card->monSpecies[0] = GetMonData(&gPlayerParty[gSelectedOrderFromParty[0] - 1], MON_DATA_SPECIES, NULL);
         card->monSpecies[1] = GetMonData(&gPlayerParty[gSelectedOrderFromParty[1] - 1], MON_DATA_SPECIES, NULL);
@@ -517,7 +517,7 @@ static void Task_LinkupAwaitTrainerCardData(u8 taskId)
 
     for (index = 0; index < GetLinkPlayerCount(); index++)
     {
-        CopyTrainerCardData(&gTrainerCards[index], (struct TrainerCard *)gBlockRecvBuffer[index], gLinkPlayers[index].version);
+        CopyTrainerCardData(&gTrainerCards[index], (struct LinkTrainerCard *)gBlockRecvBuffer[index], gLinkPlayers[index].version);
     }
 
     SetSuppressLinkErrorMessage(FALSE);
