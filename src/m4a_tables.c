@@ -1,9 +1,7 @@
 #include "gba/m4a_internal.h"
 
-// Some of these functions have different signatures, so we need to make this
-// an array of void pointers or a struct. It's simpler to just make it an array
-// for now.
-void *const gMPlayJumpTableTemplate[] =
+// Mostly ply_* command handlers; the few routines with other signatures are cast.
+const MPlayFunc gMPlayJumpTableTemplate[] =
 {
     ply_fine,
     ply_goto,
@@ -35,12 +33,12 @@ void *const gMPlayJumpTableTemplate[] =
     ply_port,
     ply_fine,
     ply_endtie,
-    SampleFreqSet,
+    (MPlayFunc)SampleFreqSet,
     TrackStop,
-    FadeOutBody,
+    (MPlayFunc)FadeOutBody,
     TrkVolPitSet,
-    RealClearChain,
-    SoundMainBTM,
+    (MPlayFunc)RealClearChain,
+    (MPlayFunc)SoundMainBTM,
 };
 
 // This is a table of deltas between sample values in compressed PCM data.
@@ -274,8 +272,8 @@ const struct PokemonCrySong gPokemonCrySongTemplate =
     .cont = {VOICE, 0}, // part0 jumps here with gotoCmd
     .volCmd = VOL,
     .volumeValue = 127,
-    .unkCmd0D = {XCMD, 0x0D},
-    .unkCmd0DParam = 0,
+    .xadctCmd = {XCMD, 0x0D},
+    .sampleOffsetValue = 0,
     .xreleCmd = {XCMD, xRELE},
     .releaseValue = 0,
     .panCmd = PAN,
@@ -303,5 +301,5 @@ const XcmdFunc gXcmdTable[] =
     ply_xleng,
     ply_xswee,
     ply_xwait,
-    ply_xcmd_0D,
+    ply_xadct,
 };

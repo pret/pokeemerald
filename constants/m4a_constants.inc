@@ -41,6 +41,29 @@
 	.equiv MPT_FLG_START,  0x40
 	.equiv MPT_FLG_EXIST,  0x80
 
+	.equiv MUSICPLAYER_STATUS_PAUSE, 0x80000000
+
+	.equiv TEMPOBASE, 150
+
+	.equiv MTRACK_PATSIZ, 3
+
+	.equiv MPLYJMPTBLSIZ, 36
+
+	.equiv MOD_VIB, 0
+	.equiv MOD_TRE, 1
+	.equiv MOD_PAN, 2
+
+	@ sequence commands
+	.equiv W00,    0x80 @ wait
+	.equiv W96,    0xB0
+	.equiv RUNSTT, 0xBD @ first command that sets the running status
+	.equiv TIE,    0xCF
+
+	@ compressed samples
+	.equiv PAC_BLK_SIZ, 64 @ samples per block
+	.equiv PAC_BLK_4b,  33 @ bytes per block
+	.equiv PAC_BLK_lsr, 6
+
 	.macro struct_begin
 	.struct 0
 	.endm
@@ -133,8 +156,7 @@
 	struct_field o_SoundChannel_prevChannelPointer, 4
 	struct_field o_SoundChannel_nextChannelPointer, 4
 	struct_field o_SoundChannel_dummy4, 4
-	struct_field o_SoundChannel_xpi, 2
-	struct_field o_SoundChannel_xpc, 2
+	struct_field o_SoundChannel_decodedBlock, 4
 	struct_field SoundChannel_size, 0
 
 	struct_begin
@@ -182,7 +204,7 @@
 	struct_field o_MusicPlayerTrack_ToneData_release, 1
 	struct_field o_MusicPlayerTrack_gap, 10
 	struct_field o_MusicPlayerTrack_timer, 2
-	struct_field o_MusicPlayerTrack_unk_3C, 4
+	struct_field o_MusicPlayerTrack_sampleOffset, 4
 	struct_field o_MusicPlayerTrack_cmdPtr, 4
 	struct_field o_MusicPlayerTrack_patternStack, 12
 	struct_field MusicPlayerTrack_size, 0
@@ -195,7 +217,7 @@
 	struct_field o_MusicPlayerInfo_trackCount, 1
 	struct_field o_MusicPlayerInfo_priority, 1
 	struct_field o_MusicPlayerInfo_cmd, 1
-	struct_field o_MusicPlayerInfo_unk_B, 1
+	struct_field o_MusicPlayerInfo_usePriority, 1
 	struct_field o_MusicPlayerInfo_clock, 4
 	struct_field o_MusicPlayerInfo_gap, 8
 	struct_field o_MusicPlayerInfo_memAccArea, 4
@@ -253,5 +275,23 @@
 	struct_field o_CgbChannel_nextChannelPointer, 4
 	struct_field o_CgbChannel_dummy4, 8
 	struct_field CgbChannel_size, 0
+
+@ SoundMain stack frame
+	.equiv o_i,    0x00
+	.equiv o_ic,   0x04 @ channels left to mix
+	.equiv o_Rpi,  0x08
+	.equiv o_ch,   0x0C
+	.equiv o_ct,   0x10
+	.equiv o_ml,   0x14 @ scanline to stop at, or 0 for none
+	.equiv o_sa,   0x18 @ the SoundInfo pointer pushed on entry
+
+@ ply_note stack frame
+	.equiv o_ma,         0x00 @ mplayInfo
+	.equiv o3_sa,        0x04 @ the SoundInfo pointer
+	.equiv o_cpky,       0x08
+	.equiv o_cp,         0x0C
+	.equiv o_prio,       0x10
+	.equiv o_panR,       0x14
+	.equiv o3_stacksize, 0x18
 
 #endif  @ GUARD_CONSTANTS_M4A_CONSTANTS_INC
