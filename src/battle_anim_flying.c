@@ -392,11 +392,10 @@ static void AnimTask_AnimateGustTornadoPalette_Step(u8 taskId)
         i = 7;
         base = PLTT_ID(data2);
 
-        do
+        for (; i > 0; i--)
         {
             gPlttBufferFaded[base + OBJ_PLTT_OFFSET + 1 + i] = gPlttBufferFaded[base + OBJ_PLTT_OFFSET + i];
-            i--;
-        } while (i > 0);
+        }
 
         gPlttBufferFaded[base + OBJ_PLTT_OFFSET + 1] = temp;
     }
@@ -553,27 +552,75 @@ void DestroyAnimSpriteAfterTimer(struct Sprite *sprite)
 
 struct FeatherDanceData
 {
-    u16 unk0_0a:1;
-    u16 unk0_0b:1;
-    u16 unk0_0c:1;
-    u16 unk0_0d:1;
-    u16 unk0_1:4;
-    u16 unk1:8;
-    u16 unk2;
-    s16 unk4;
-    u16 unk6;
-    u16 unk8;
-    u16 unkA;
-    u8 unkC[2];
-    u16 unkE_0:1;
-    u16 unkE_1:15;
+    u16 waiting:1;
+    u16 swayAmplitudeIndex:1;
+    u16 adjustPriorityOnFlip:1;
+    u16 flipPending:1;
+    u16 previousQuadrant:4;
+    u16 waitTimer:8;
+    u16 swayPhase;
+    s16 swayRate; // The high bit selects decreasing phase.
+    u16 fallSpeed;
+    u16 yFixed; // Screen Y with eight fractional bits.
+    u16 baseRotation;
+    u8 swayAmplitudes[2];
+    u16 inFront:1;
+    u16 stopY:15;
 };
+
+#define START_FEATHER_WAIT(data)                \
+{                                               \
+    (data)->waiting = 1;                        \
+    (data)->waitTimer = 0;                      \
+}
+
+// Flip the feather to face its new direction of travel
+#define FLIP_FEATHER(sprite)                    \
+{                                               \
+    (sprite)->hFlip ^= 1;                       \
+    (sprite)->animNum = (sprite)->hFlip;        \
+    (sprite)->animBeginning = TRUE;             \
+    (sprite)->animEnded = FALSE;                \
+}
+
+// Move the feather in front of or behind the battler as it sways past
+#define SWAP_FEATHER_PRIORITY(sprite, data)     \
+{                                               \
+    if ((data)->adjustPriorityOnFlip)           \
+    {                                           \
+        if (!IsContest())                       \
+        {                                       \
+            if (!(data)->inFront)               \
+            {                                   \
+                (sprite)->oam.priority--;       \
+                (data)->inFront ^= 1;           \
+            }                                   \
+            else                                \
+            {                                   \
+                (sprite)->oam.priority++;       \
+                (data)->inFront ^= 1;           \
+            }                                   \
+        }                                       \
+        else                                    \
+        {                                       \
+            if (!(data)->inFront)               \
+            {                                   \
+                (sprite)->subpriority -= 12;    \
+                (data)->inFront ^= 1;           \
+            }                                   \
+            else                                \
+            {                                   \
+                (sprite)->subpriority += 12;    \
+                (data)->inFront ^= 1;           \
+            }                                   \
+        }                                       \
+    }                                           \
+}
 
 static void AnimFallingFeather(struct Sprite *sprite)
 {
     u8 battler, matrixNum, sinIndex;
     s16 spriteCoord;
-
     struct FeatherDanceData *data = (struct FeatherDanceData *)sprite->data;
 
     if (gBattleAnimArgs[7] & 0x100)
@@ -583,60 +630,45 @@ static void AnimFallingFeather(struct Sprite *sprite)
 
     if (GetBattlerSide(battler) == B_SIDE_PLAYER)
         gBattleAnimArgs[0] = -gBattleAnimArgs[0];
+    sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X) + gBattleAnimArgs[0];
 
-    sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_ATTR_HEIGHT) + gBattleAnimArgs[0];
-    spriteCoord = GetBattlerSpriteCoord(battler, BATTLER_COORD_ATTR_WIDTH);
+    // spriteCoord is reused below for the sine of the rotation
+    spriteCoord = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y);
     sprite->y = spriteCoord + gBattleAnimArgs[1];
+    data->yFixed = sprite->y << 8;
+    data->stopY = spriteCoord + gBattleAnimArgs[6];
 
-    data->unk8 = sprite->y << 8;
-    data->unkE_1 = spriteCoord + gBattleAnimArgs[6];
-    data->unk0_0c = 1;
-    data->unk2 = gBattleAnimArgs[2] & 0xFF;
-    data->unkA = (gBattleAnimArgs[2] >> 8) & 0xFF;
-    data->unk4 = gBattleAnimArgs[3];
-    data->unk6 = gBattleAnimArgs[4];
-    *(u16 *)(data->unkC) = gBattleAnimArgs[5];
+    data->adjustPriorityOnFlip = 1;
+    data->swayPhase = gBattleAnimArgs[2] & 0xFF;
+    data->baseRotation = (u16)gBattleAnimArgs[2] >> 8;
+    data->swayRate = gBattleAnimArgs[3];
+    data->fallSpeed = gBattleAnimArgs[4];
+    *(u16 *)(data->swayAmplitudes) = gBattleAnimArgs[5];
 
-    if (data->unk2 >= 64 && data->unk2 <= 191)
+    if (data->swayPhase >= 64 && data->swayPhase < 192)
     {
         if (!IsContest())
             sprite->oam.priority = GetBattlerSpriteBGPriority(battler) + 1;
         else
             sprite->oam.priority = GetBattlerSpriteBGPriority(battler);
-
-        data->unkE_0 = 0;
-
-        if (!(data->unk4 & 0x8000))
-        {
-            sprite->hFlip ^= 1;
-            sprite->animNum = sprite->hFlip;
-
-            sprite->animBeginning = 1;
-            sprite->animEnded = 0;
-        }
+        data->inFront = 0;
+        if (!(data->swayRate & 0x8000))
+            FLIP_FEATHER(sprite);
     }
     else
     {
         sprite->oam.priority = GetBattlerSpriteBGPriority(battler);
-        data->unkE_0 = 1;
-
-        if (data->unk4 & 0x8000)
-        {
-            sprite->hFlip ^= 1;
-            sprite->animNum = sprite->hFlip;
-
-            sprite->animBeginning = 1;
-            sprite->animEnded = 0;
-        }
+        data->inFront = 1;
+        if (data->swayRate & 0x8000)
+            FLIP_FEATHER(sprite);
     }
 
-    data->unk0_1 = data->unk2 >> 6;
-    sprite->x2 = (gSineTable[data->unk2] * data->unkC[0]) >> 8;
+    data->previousQuadrant = data->swayPhase / 64;
+    sprite->x2 = (gSineTable[data->swayPhase] * (s32)data->swayAmplitudes[0]) >> 8;
+
     matrixNum = sprite->oam.matrixNum;
-
-    sinIndex = (-sprite->x2 >> 1) + data->unkA;
+    sinIndex = ((-sprite->x2 >> 1) + data->baseRotation) & 0xFF;
     spriteCoord = gSineTable[sinIndex];
-
     gOamMatrices[matrixNum].a = gOamMatrices[matrixNum].d = gSineTable[sinIndex + 64];
     gOamMatrices[matrixNum].b = spriteCoord;
     gOamMatrices[matrixNum].c = -spriteCoord;
@@ -646,250 +678,121 @@ static void AnimFallingFeather(struct Sprite *sprite)
 
 static void AnimFallingFeather_Step(struct Sprite *sprite)
 {
-    u8 matrixNum, sinIndex;
+    u8 matrixNum = 0, sinIndex = 0;
     s16 sinVal = 0;
     struct FeatherDanceData *data = (struct FeatherDanceData *)sprite->data;
-    if (data->unk0_0a)
+    if (data->waiting)
     {
-        if (data->unk1-- % 256 == 0)
-        {
-            data->unk0_0a = 0;
-            data->unk1 = 0;
-        }
+        if (data->waitTimer-- > 0)
+            return;
+        data->waiting = 0;
+        data->waitTimer = 0;
+        return;
     }
+
+    switch (data->swayPhase / 64)
+    {
+    case 0:
+        if ((u8)data->previousQuadrant == 1) // casts to u8 here are necessary for matching
+        {
+            data->flipPending = 1;
+            START_FEATHER_WAIT(data);
+        }
+        else if ((u8)data->previousQuadrant == 3)
+        {
+            data->swayAmplitudeIndex ^= 1;
+            START_FEATHER_WAIT(data);
+        }
+        else if (data->flipPending)
+        {
+            FLIP_FEATHER(sprite);
+            SWAP_FEATHER_PRIORITY(sprite, data);
+            data->flipPending = 0;
+        }
+        data->previousQuadrant = 0;
+        break;
+    case 1:
+        if ((u8)data->previousQuadrant == 0)
+        {
+            data->flipPending = 1;
+            START_FEATHER_WAIT(data);
+        }
+        else if ((u8)data->previousQuadrant == 2)
+        {
+            START_FEATHER_WAIT(data);
+        }
+        else if (data->flipPending)
+        {
+            FLIP_FEATHER(sprite);
+            SWAP_FEATHER_PRIORITY(sprite, data);
+            data->flipPending = 0;
+        }
+        data->previousQuadrant = 1;
+        break;
+    case 2:
+        if ((u8)data->previousQuadrant == 3)
+        {
+            data->flipPending = 1;
+            START_FEATHER_WAIT(data);
+        }
+        else if ((u8)data->previousQuadrant == 1)
+        {
+            START_FEATHER_WAIT(data);
+        }
+        else if (data->flipPending)
+        {
+            FLIP_FEATHER(sprite);
+            SWAP_FEATHER_PRIORITY(sprite, data);
+            data->flipPending = 0;
+        }
+        data->previousQuadrant = 2;
+        break;
+    case 3:
+        if ((u8)data->previousQuadrant == 2)
+        {
+            data->flipPending = 1;
+        }
+        else if ((u8)data->previousQuadrant == 0)
+        {
+            data->swayAmplitudeIndex ^= 1;
+            START_FEATHER_WAIT(data);
+        }
+        else if (data->flipPending)
+        {
+            FLIP_FEATHER(sprite);
+            SWAP_FEATHER_PRIORITY(sprite, data);
+            data->flipPending = 0;
+        }
+        data->previousQuadrant = 3;
+        break;
+    }
+
+    // Apply the selected horizontal sway amplitude to the current sine phase.
+    // The result is in pixel units, while the sine table uses 8-bit fixed point.
+    sprite->x2 = ((s32)data->swayAmplitudes[data->swayAmplitudeIndex] * gSineTable[data->swayPhase]) >> 8;
+
+    // Rotate the feather around its center based on its current horizontal travel.
+    matrixNum = sprite->oam.matrixNum;
+    sinIndex = (-sprite->x2 >> 1) + data->baseRotation;
+    sinVal = gSineTable[sinIndex];
+    gOamMatrices[matrixNum].a = gOamMatrices[matrixNum].d = gSineTable[sinIndex + 64];
+    gOamMatrices[matrixNum].b = sinVal;
+    gOamMatrices[matrixNum].c = -sinVal;
+
+    data->yFixed += data->fallSpeed;
+    sprite->y = (s16)(data->yFixed >> 8);
+
+    // Advance or reverse the sway phase.
+    if (data->swayRate & 0x8000)
+        data->swayPhase = (data->swayPhase - (data->swayRate & 0x7FFF)) & 0xFF;
     else
-    {
-        switch (data->unk2 / 64)
-        {
-        case 0:
-            if ((u8)data->unk0_1 == 1) //casts to u8 here are necessary for matching
-            {
-                data->unk0_0d = 1;
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if ((u8)data->unk0_1 == 3)
-            {
-                data->unk0_0b ^= 1;
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if (data->unk0_0d)
-            {
-                sprite->hFlip ^= 1;
-                sprite->animNum = sprite->hFlip;
-                sprite->animBeginning = TRUE;
-                sprite->animEnded = FALSE;
-                if (data->unk0_0c)
-                {
-                    if (!IsContest())
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->oam.priority--;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->oam.priority++;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                    else
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->subpriority -= 12;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->subpriority += 12;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                }
-                data->unk0_0d = 0;
-            }
-            data->unk0_1 = 0;
-            break;
-        case 1:
-            if ((u8)data->unk0_1 == 0)
-            {
-                data->unk0_0d = 1;
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if ((u8)data->unk0_1 == 2)
-            {
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if (data->unk0_0d)
-            {
-                sprite->hFlip ^= 1;
-                sprite->animNum = sprite->hFlip;
-                sprite->animBeginning = TRUE;
-                sprite->animEnded = FALSE;
-                if (data->unk0_0c)
-                {
-                    if (!IsContest())
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->oam.priority--;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->oam.priority++;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                    else
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->subpriority -= 12;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->subpriority += 12;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                }
-                data->unk0_0d = 0;
-            }
-            data->unk0_1 = 1;
-            break;
-        case 2:
-            if ((u8)data->unk0_1 == 3)
-            {
-                data->unk0_0d = 1;
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if ((u8)data->unk0_1 == 1)
-            {
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if (data->unk0_0d)
-            {
-                sprite->hFlip ^= 1;
-                sprite->animNum = sprite->hFlip;
-                sprite->animBeginning = TRUE;
-                sprite->animEnded = FALSE;
-                if (data->unk0_0c)
-                {
-                    if (!IsContest())
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->oam.priority--;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->oam.priority++;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                    else
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->subpriority -= 12;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->subpriority += 12;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                }
-                data->unk0_0d = 0;
-            }
-            data->unk0_1 = 2;
-            break;
-        case 3:
-            if ((u8)data->unk0_1 == 2)
-            {
-                data->unk0_0d = 1;
-            }
-            else if ((u8)data->unk0_1 == 0)
-            {
-                data->unk0_0b ^= 1;
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if (data->unk0_0d)
-            {
-                sprite->hFlip ^= 1;
-                sprite->animNum = sprite->hFlip;
-                sprite->animBeginning = TRUE;
-                sprite->animEnded = FALSE;
-                if (data->unk0_0c)
-                {
-                    if (!IsContest())
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->oam.priority--;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->oam.priority++;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                    else
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->subpriority -= 12;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->subpriority += 12;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                }
-                data->unk0_0d = 0;
-            }
-            data->unk0_1 = 3;
-            break;
-        }
+        data->swayPhase = (data->swayPhase + (data->swayRate & 0x7FFF)) & 0xFF;
 
-        sprite->x2 = ((s32)data->unkC[data->unk0_0b] * gSineTable[data->unk2]) >> 8;
-        matrixNum = sprite->oam.matrixNum;
-
-        sinIndex = (-sprite->x2 >> 1) + data->unkA;
-        sinVal = gSineTable[sinIndex];
-
-        gOamMatrices[matrixNum].a = gOamMatrices[matrixNum].d = gSineTable[sinIndex + 64];
-        gOamMatrices[matrixNum].b = sinVal;
-        gOamMatrices[matrixNum].c = -sinVal;
-
-        data->unk8 += data->unk6;
-        sprite->y = data->unk8 >> 8;
-        if (data->unk4 & 0x8000)
-            data->unk2 = (data->unk2 - (data->unk4 & 0x7FFF)) & 0xFF;
-        else
-            data->unk2 = (data->unk2 + (data->unk4 & 0x7FFF)) & 0xFF;
-
-        if (sprite->y + sprite->y2 >= data->unkE_1)
-        {
-            sprite->data[0] = 0;
-            sprite->callback = DestroyAnimSpriteAfterTimer;
-        }
-    }
+    // Keep the feather active until it reaches the target stopping height.
+    if (sprite->y + sprite->y2 < data->stopY)
+        return;
+    sprite->data[0] = 0;
+    sprite->callback = DestroyAnimSpriteAfterTimer;
 }
 
 static void AnimUnusedBubbleThrow(struct Sprite *sprite)
