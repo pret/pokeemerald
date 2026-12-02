@@ -1054,11 +1054,6 @@ static void Cmd_return(void)
 
 static void Cmd_setarg(void)
 {
-    // Save original address to return to
-    // after the T1_READ_16, + 4.
-    // They could have equivalently just advanced
-    // sBattleAnimScriptPtr by 2 afterwards.
-    const u8 *addr = sBattleAnimScriptPtr;
     u16 value;
     u8 argId;
 
@@ -1066,7 +1061,7 @@ static void Cmd_setarg(void)
     argId = sBattleAnimScriptPtr[0];
     sBattleAnimScriptPtr++;
     value = T1_READ_16(sBattleAnimScriptPtr);
-    sBattleAnimScriptPtr = addr + 4;
+    sBattleAnimScriptPtr += 2;
     gBattleAnimArgs[argId] = value;
 }
 
