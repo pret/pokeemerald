@@ -1,5 +1,6 @@
 #include "global.h"
 #include "battle_anim.h"
+#include "battle_anim_internal.h"
 #include "constants/rgb.h"
 #include "trig.h"
 #include "constants/songs.h"
@@ -36,6 +37,19 @@ static bool8 CreateShockWaveBoltSprite(struct Task *task, u8 taskId);
 static void AnimShockWaveProgressingBolt(struct Sprite *);
 static bool8 CreateShockWaveLightningSprite(struct Task *task, u8 taskId);
 static void AnimShockWaveLightning(struct Sprite *sprite);
+
+// Directions for shaking up/down or left/right in AnimTask_ShakeTargetInPattern
+// Only first 10 values are ever accessed.
+// First pattern results in larger shakes, second results in faster oscillation
+static const s8 sShakeDirsPattern0[16] =
+{
+    -1, -1, 0, 1, 1, 0, 0, -1, -1, 1, 1, 0, 0, -1, 0, 1,
+};
+
+static const s8 sShakeDirsPattern1[16] =
+{
+    -1, 0, 1, 0, -1, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, 1,
+};
 
 static const union AnimCmd sAnim_Lightning[] =
 {
@@ -456,14 +470,65 @@ const struct SpriteTemplate gShockWaveProgressingBoltSpriteTemplate =
     .callback = AnimShockWaveProgressingBolt,
 };
 
+#define tShakeNum    data[0]
+#define tMaxShakes   data[1]
+#define tShakeOffset data[2] // Never read, gBattleAnimArgs[1] is used directly instead
+#define tVertical    data[3]
+#define tPatternId   data[4]
+
+// Shakes target horizontally or vertically tMaxShakes times, following a set pattern of alternations
+void AnimTask_ShakeTargetInPattern(u8 taskId)
+{
+    CMD_ARGS(maxShakes, shakeOffset, vertical, patternId);
+
+    s8 dir;
+    u8 spriteId;
+
+    if (gTasks[taskId].tShakeNum == 0)
+    {
+        gTasks[taskId].tMaxShakes = cmd->maxShakes;
+        gTasks[taskId].tShakeOffset = cmd->shakeOffset;
+        gTasks[taskId].tVertical = cmd->vertical;
+        gTasks[taskId].tPatternId = cmd->patternId;
+    }
+    gTasks[taskId].tShakeNum++;
+
+    spriteId = gBattlerSpriteIds[gBattleAnimTarget];
+
+    if (gTasks[taskId].tPatternId == 0)
+        dir = sShakeDirsPattern0[gTasks[taskId].tShakeNum % 10];
+    else
+        dir = sShakeDirsPattern1[gTasks[taskId].tShakeNum % 10];
+
+    if (gTasks[taskId].tVertical == TRUE)
+        gSprites[spriteId].y2 = cmd->shakeOffset * dir < 0 ? -(cmd->shakeOffset * dir) : cmd->shakeOffset * dir;
+    else
+        gSprites[spriteId].x2 = cmd->shakeOffset * dir;
+
+    if (gTasks[taskId].tShakeNum == gTasks[taskId].tMaxShakes)
+    {
+        gSprites[spriteId].x2 = 0;
+        gSprites[spriteId].y2 = 0;
+        DestroyAnimVisualTask(taskId);
+    }
+}
+
+#undef tShakeNum
+#undef tMaxShakes
+#undef tShakeOffset
+#undef tVertical
+#undef tPatternId
+
 static void AnimLightning(struct Sprite *sprite)
 {
-    if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        sprite->x -= gBattleAnimArgs[0];
-    else
-        sprite->x += gBattleAnimArgs[0];
+    CMD_ARGS(x, y);
 
-    sprite->y += gBattleAnimArgs[1];
+    if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
+        sprite->x -= cmd->x;
+    else
+        sprite->x += cmd->x;
+
+    sprite->y += cmd->y;
     sprite->callback = AnimLightning_Step;
 }
 
@@ -475,10 +540,12 @@ static void AnimLightning_Step(struct Sprite *sprite)
 
 static void AnimUnusedSpinningFist(struct Sprite *sprite)
 {
+    CMD_ARGS(x);
+
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        sprite->x -= gBattleAnimArgs[0];
+        sprite->x -= cmd->x;
     else
-        sprite->x += gBattleAnimArgs[0];
+        sprite->x += cmd->x;
 
     sprite->callback = AnimUnusedSpinningFist_Step;
 }
@@ -491,34 +558,38 @@ static void AnimUnusedSpinningFist_Step(struct Sprite *sprite)
 
 static void AnimUnusedCirclingShock(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, amplitude, speed, duration);
+
     sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
 
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
     {
-        sprite->x -= gBattleAnimArgs[0];
-        sprite->y -= gBattleAnimArgs[1];
+        sprite->x -= cmd->x;
+        sprite->y -= cmd->y;
     }
     else
     {
-        sprite->x += gBattleAnimArgs[0];
-        sprite->y += gBattleAnimArgs[1];
+        sprite->x += cmd->x;
+        sprite->y += cmd->y;
     }
-    sprite->data[0] = 0;
-    sprite->data[1] = gBattleAnimArgs[2];
-    sprite->data[2] = gBattleAnimArgs[3];
-    sprite->data[3] = gBattleAnimArgs[4];
+    sprite->sCircle_Pos = 0;
+    sprite->sCircle_Amplitude = cmd->amplitude;
+    sprite->sCircle_Speed = cmd->speed;
+    sprite->sCircle_Duration = cmd->duration;
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
     sprite->callback = TranslateSpriteInCircle;
 }
 
 static void AnimSparkElectricity(struct Sprite *sprite)
 {
+    CMD_ARGS(angle, radius, rotation, duration, relativeTo, useCenter, behindMon);
+
     u8 battler;
     u32 matrixNum;
     s16 sineVal;
 
-    switch (gBattleAnimArgs[4])
+    switch (cmd->relativeTo)
     {
     case ANIM_ATTACKER:
         battler = gBattleAnimAttacker;
@@ -541,7 +612,7 @@ static void AnimSparkElectricity(struct Sprite *sprite)
         break;
     }
 
-    if (gBattleAnimArgs[5] == 0)
+    if (cmd->useCenter == 0)
     {
         sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X);
         sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y);
@@ -552,36 +623,42 @@ static void AnimSparkElectricity(struct Sprite *sprite)
         sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET);
     }
 
-    sprite->x2 = (gSineTable[gBattleAnimArgs[0]] * gBattleAnimArgs[1]) >> 8;
-    sprite->y2 = (gSineTable[gBattleAnimArgs[0] + 64] * gBattleAnimArgs[1]) >> 8;
+    sprite->x2 = (gSineTable[cmd->angle] * cmd->radius) >> 8;
+    sprite->y2 = (gSineTable[cmd->angle + 64] * cmd->radius) >> 8;
 
-    if (gBattleAnimArgs[6] & 1)
+    if (cmd->behindMon & 1)
         sprite->oam.priority = GetBattlerSpriteBGPriority(battler) + 1;
 
     matrixNum = sprite->oam.matrixNum;
-    sineVal = gSineTable[gBattleAnimArgs[2]];
+    sineVal = gSineTable[cmd->rotation];
 
-    gOamMatrices[matrixNum].a = gOamMatrices[matrixNum].d =  gSineTable[gBattleAnimArgs[2] + 64];
+    gOamMatrices[matrixNum].a = gOamMatrices[matrixNum].d =  gSineTable[cmd->rotation + 64];
     gOamMatrices[matrixNum].b =  sineVal;
     gOamMatrices[matrixNum].c = -sineVal;
 
-    sprite->data[0] = gBattleAnimArgs[3];
+    sprite->sWait_Duration = cmd->duration;
     sprite->callback = DestroyAnimSpriteAfterTimer;
 }
 
+#define sRadius     data[5]
+#define sAngleSpeed data[6]
+#define sAngle      data[7]
+
 static void AnimZapCannonSpark(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, radius, duration, angle, angleSpeed, tileOffset);
+
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[0] = gBattleAnimArgs[3];
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     InitAnimLinearTranslation(sprite);
-    sprite->data[5] = gBattleAnimArgs[2];
-    sprite->data[6] = gBattleAnimArgs[5];
-    sprite->data[7] = gBattleAnimArgs[4];
-    sprite->oam.tileNum += gBattleAnimArgs[6] * 4;
+    sprite->sRadius = cmd->radius;
+    sprite->sAngleSpeed = cmd->angleSpeed;
+    sprite->sAngle = cmd->angle;
+    sprite->oam.tileNum += cmd->tileOffset * 4;
     sprite->callback = AnimZapCannonSpark_Step;
     sprite->callback(sprite);
 }
@@ -590,10 +667,10 @@ static void AnimZapCannonSpark_Step(struct Sprite *sprite)
 {
     if (!AnimTranslateLinear(sprite))
     {
-        sprite->x2 += Sin(sprite->data[7], sprite->data[5]);
-        sprite->y2 += Cos(sprite->data[7], sprite->data[5]);
-        sprite->data[7] = (sprite->data[7] + sprite->data[6]) & 0xFF;
-        if(!(sprite->data[7] % 3))
+        sprite->x2 += Sin(sprite->sAngle, sprite->sRadius);
+        sprite->y2 += Cos(sprite->sAngle, sprite->sRadius);
+        sprite->sAngle = (sprite->sAngle + sprite->sAngleSpeed) & 0xFF;
+        if(!(sprite->sAngle % 3))
             sprite->invisible ^= 1;
     }
     else
@@ -602,166 +679,211 @@ static void AnimZapCannonSpark_Step(struct Sprite *sprite)
     }
 }
 
+#undef sRadius
+#undef sAngleSpeed
+#undef sAngle
+
+#define sDuration     data[3]
+#define sFlickerDelay data[4]
+#define sFlickerTimer data[5]
+
 static void AnimThunderboltOrb_Step(struct Sprite *sprite)
 {
-    if (--sprite->data[5] == -1)
+    if (sprite->sFlickerTimer-- == 0)
     {
         sprite->invisible ^= 1;
-        sprite->data[5] = sprite->data[4];
+        sprite->sFlickerTimer = sprite->sFlickerDelay;
     }
-    if (sprite->data[3]-- <= 0)
+    if (sprite->sDuration-- <= 0)
         DestroyAnimSprite(sprite);
 }
 
 static void AnimThunderboltOrb(struct Sprite *sprite)
 {
-    if (IsContest() || GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
-        gBattleAnimArgs[1] = -gBattleAnimArgs[1];
+    CMD_ARGS(duration, x, y, flickerDelay);
 
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + gBattleAnimArgs[1];
-    sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[2];
-    sprite->data[3] = gBattleAnimArgs[0];
-    sprite->data[4] = gBattleAnimArgs[3];
-    sprite->data[5] = gBattleAnimArgs[3];
+    if (IsContest() || GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
+        cmd->x = -cmd->x;
+
+    sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->x;
+    sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y;
+    sprite->sDuration = cmd->duration;
+    sprite->sFlickerDelay = cmd->flickerDelay;
+    sprite->sFlickerTimer = cmd->flickerDelay;
     sprite->callback = AnimThunderboltOrb_Step;
 }
 
+#undef sDuration
+#undef sFlickerDelay
+#undef sFlickerTimer
+
+#define sDuration        data[0]
+#define sFlickerInterval data[4]
+#define sRadius          data[5]
+#define sAngleSpeed      data[6]
+#define sAngle           data[7]
+
 static void AnimSparkElectricityFlashing(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, radius, duration, angle, angleSpeed, tileOffset, flags);
+
     u8 battler;
 
-    sprite->data[0] = gBattleAnimArgs[3];
-    if (gBattleAnimArgs[7] & 0x8000)
+    sprite->sDuration = cmd->duration;
+    if (cmd->flags & 0x8000)
         battler = gBattleAnimTarget;
     else
         battler = gBattleAnimAttacker;
 
     if (IsContest() || GetBattlerSide(battler) == B_SIDE_PLAYER)
-        gBattleAnimArgs[0] = -gBattleAnimArgs[0];
+        cmd->x = -cmd->x;
 
-    sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2) + gBattleAnimArgs[0];
-    sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[1];
+    sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2) + cmd->x;
+    sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y;
 
-    sprite->data[4] = gBattleAnimArgs[7] & 0x7FFF;
-    sprite->data[5] = gBattleAnimArgs[2];
-    sprite->data[6] = gBattleAnimArgs[5];
-    sprite->data[7] = gBattleAnimArgs[4];
+    sprite->sFlickerInterval = cmd->flags & 0x7FFF;
+    sprite->sRadius = cmd->radius;
+    sprite->sAngleSpeed = cmd->angleSpeed;
+    sprite->sAngle = cmd->angle;
 
-    sprite->oam.tileNum += gBattleAnimArgs[6] * 4;
+    sprite->oam.tileNum += cmd->tileOffset * 4;
     sprite->callback = AnimSparkElectricityFlashing_Step;
     sprite->callback(sprite);
 }
 
 static void AnimSparkElectricityFlashing_Step(struct Sprite *sprite)
 {
-    sprite->x2 = Sin(sprite->data[7], sprite->data[5]);
-    sprite->y2 = Cos(sprite->data[7], sprite->data[5]);
+    sprite->x2 = Sin(sprite->sAngle, sprite->sRadius);
+    sprite->y2 = Cos(sprite->sAngle, sprite->sRadius);
 
-    sprite->data[7] = (sprite->data[7] + sprite->data[6]) & 0xFF;
-    if (sprite->data[7] % sprite->data[4] == 0)
+    sprite->sAngle = (sprite->sAngle + sprite->sAngleSpeed) & 0xFF;
+    if (sprite->sAngle % sprite->sFlickerInterval == 0)
         sprite->invisible ^= TRUE;
 
-    if (sprite->data[0]-- <= 0)
+    if (sprite->sDuration-- <= 0)
         DestroyAnimSprite(sprite);
 }
+
+#undef sDuration
+#undef sFlickerInterval
+#undef sRadius
+#undef sAngleSpeed
+#undef sAngle
 
 // Electricity arcs around the target. Used for Paralysis and various electric move hits
 static void AnimElectricity(struct Sprite *sprite)
 {
-    InitSpritePosToAnimTarget(sprite, FALSE);
-    sprite->oam.tileNum += gBattleAnimArgs[3] * 4;
+    CMD_ARGS(x, y, duration, orientation);
 
-    if (gBattleAnimArgs[3] == 1)
+    InitSpritePosToAnimTarget(sprite, FALSE);
+    sprite->oam.tileNum += cmd->orientation * 4;
+
+    if (cmd->orientation == 1)
         sprite->oam.matrixNum = ST_OAM_HFLIP;
-    else if (gBattleAnimArgs[3] == 2)
+    else if (cmd->orientation == 2)
         sprite->oam.matrixNum = ST_OAM_VFLIP;
 
-    sprite->data[0] = gBattleAnimArgs[2];
+    sprite->sWait_Duration = cmd->duration;
     sprite->callback = WaitAnimForDuration;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
+#define tX        data[0]
+#define tY        data[1]
+#define tBoltType data[2]
+#define tFrame    data[10]
+
 // The vertical falling thunder bolt used in Thunder Wave/Shock/Bolt
 void AnimTask_ElectricBolt(u8 taskId)
 {
-    gTasks[taskId].data[0] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) + gBattleAnimArgs[0];
-    gTasks[taskId].data[1] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + gBattleAnimArgs[1];
-    gTasks[taskId].data[2] = gBattleAnimArgs[2];
+    CMD_ARGS(x, y, boltType);
+
+    gTasks[taskId].tX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) + cmd->x;
+    gTasks[taskId].tY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + cmd->y;
+    gTasks[taskId].tBoltType = cmd->boltType;
     gTasks[taskId].func = AnimTask_ElectricBolt_Step;
 }
 
+#define sBoltType data[0] // 0 for 8x16 segments, otherwise 16x16
+#define sTimer    data[1]
+
 static void AnimTask_ElectricBolt_Step(u8 taskId)
 {
-    u16 r8;
-    u16 r2;
-    s16 r12;
+    u16 tileOffset;
+    u16 tileStride;
+    s16 yOffset;
     u8 spriteId = 0;
-    u8 r7 = 0;
-    u8 sp = gTasks[taskId].data[2];
-    s16 x = gTasks[taskId].data[0];
-    s16 y = gTasks[taskId].data[1];
+    u8 segmentRequested = 0;
+    u8 boltType = gTasks[taskId].tBoltType;
+    s16 x = gTasks[taskId].tX;
+    s16 y = gTasks[taskId].tY;
 
-    if (!gTasks[taskId].data[2])
+    if (!gTasks[taskId].tBoltType)
     {
-        r8 = 0;
-        r2 = 1;
-        r12 = 16;
+        tileOffset = 0;
+        tileStride = 1;
+        yOffset = 16;
     }
     else
     {
-        r12 = 16;
-        r8 = 8;
-        r2 = 4;
+        yOffset = 16;
+        tileOffset = 8;
+        tileStride = 4;
     }
 
-    switch (gTasks[taskId].data[10])
+    switch (gTasks[taskId].tFrame)
     {
     case 0:
-        r12 *= 1;
-        spriteId = CreateSprite(&gElectricBoltSegmentSpriteTemplate, x, y + r12, 2);
-        r7++;
+        yOffset *= 1;
+        spriteId = CreateSprite(&gElectricBoltSegmentSpriteTemplate, x, y + yOffset, 2);
+        segmentRequested++;
         break;
     case 2:
-        r12 *= 2;
-        r8 += r2;
-        spriteId = CreateSprite(&gElectricBoltSegmentSpriteTemplate, x, y + r12, 2);
-        r7++;
+        yOffset *= 2;
+        tileOffset += tileStride;
+        spriteId = CreateSprite(&gElectricBoltSegmentSpriteTemplate, x, y + yOffset, 2);
+        segmentRequested++;
         break;
     case 4:
-        r12 *= 3;
-        r8 += r2 * 2;
-        spriteId = CreateSprite(&gElectricBoltSegmentSpriteTemplate, x, y + r12, 2);
-        r7++;
+        yOffset *= 3;
+        tileOffset += tileStride * 2;
+        spriteId = CreateSprite(&gElectricBoltSegmentSpriteTemplate, x, y + yOffset, 2);
+        segmentRequested++;
         break;
     case 6:
-        r12 *= 4;
-        r8 += r2 * 3;
-        spriteId = CreateSprite(&gElectricBoltSegmentSpriteTemplate, x, y + r12, 2);
-        r7++;
+        yOffset *= 4;
+        tileOffset += tileStride * 3;
+        spriteId = CreateSprite(&gElectricBoltSegmentSpriteTemplate, x, y + yOffset, 2);
+        segmentRequested++;
         break;
     case 8:
-        r12 *= 5;
-        spriteId = CreateSprite(&gElectricBoltSegmentSpriteTemplate, x, y + r12, 2);
-        r7++;
+        yOffset *= 5;
+        spriteId = CreateSprite(&gElectricBoltSegmentSpriteTemplate, x, y + yOffset, 2);
+        segmentRequested++;
         break;
     case 10:
         DestroyAnimVisualTask(taskId);
         return;
     }
 
-    if (r7)
+    if (segmentRequested)
     {
-        gSprites[spriteId].oam.tileNum += r8;
-        gSprites[spriteId].data[0] = sp;
+        gSprites[spriteId].oam.tileNum += tileOffset;
+        gSprites[spriteId].sBoltType = boltType;
         gSprites[spriteId].callback(&gSprites[spriteId]);
     }
 
-    gTasks[taskId].data[10]++;
+    gTasks[taskId].tFrame++;
 }
+
+#undef tX
+#undef tY
+#undef tBoltType
+#undef tFrame
 
 static void AnimElectricBoltSegment(struct Sprite *sprite)
 {
-    if (!sprite->data[0])
+    if (!sprite->sBoltType)
     {
         sprite->oam.shape = SPRITE_SHAPE(8x16);
         sprite->oam.size = SPRITE_SIZE(8x16);
@@ -771,17 +893,22 @@ static void AnimElectricBoltSegment(struct Sprite *sprite)
         sprite->oam.shape = SPRITE_SHAPE(16x16);
         sprite->oam.size = SPRITE_SIZE(16x16);
     }
-    if (++sprite->data[1] == 15)
+    if (++sprite->sTimer == 15)
         DestroySprite(sprite);
 }
+
+#undef sBoltType
+#undef sTimer
 
 // The horizontal bands of electricity used in Thunder Wave
 static void AnimThunderWave(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y);
+
     u8 spriteId;
 
-    sprite->x += gBattleAnimArgs[0];
-    sprite->y += gBattleAnimArgs[1];
+    sprite->x += cmd->x;
+    sprite->y += cmd->y;
     spriteId = CreateSprite(&gThunderWaveSpriteTemplate, sprite->x + 32, sprite->y, sprite->subpriority);
     gSprites[spriteId].oam.tileNum += 8;
     gAnimVisualTaskCount++;
@@ -789,89 +916,110 @@ static void AnimThunderWave(struct Sprite *sprite)
     sprite->callback = AnimThunderWave_Step;
 }
 
+#define sFlickerTimer data[0]
+#define sTimer        data[1]
+
 static void AnimThunderWave_Step(struct Sprite *sprite)
 {
-    if (++sprite->data[0] == 3)
+    if (++sprite->sFlickerTimer == 3)
     {
-        sprite->data[0] = 0;
+        sprite->sFlickerTimer = 0;
         sprite->invisible ^= 1;
     }
 
-    if (++sprite->data[1] == 51)
+    if (++sprite->sTimer == 51)
         DestroyAnimSprite(sprite);
 }
+
+#undef sFlickerTimer
+#undef sTimer
+
+#define tParticlesLeft   data[6]
+#define tActiveSprites   data[7]
+#define tSpeedUp         data[8]
+#define tCoordIdx        data[9]
+#define tSpeedUpTimer    data[10]
+#define tSpeedUpInterval data[11]
+#define tSpawnTimer      data[12]
+#define tSpawnDelay      data[13]
+#define tX               data[14]
+#define tY               data[15]
 
 // Animates small electric orbs moving from around the battler inward. For Charge/Shock Wave
 void AnimTask_ElectricChargingParticles(u8 taskId)
 {
+    CMD_ARGS(relativeTo, numParticles, spawnDelay, speedUpInterval);
+
     struct Task *task = &gTasks[taskId];
 
-    if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+    if (cmd->relativeTo == ANIM_ATTACKER)
     {
-        task->data[14] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-        task->data[15] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
+        task->tX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+        task->tY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
     }
     else
     {
-        task->data[14] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        task->data[15] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+        task->tX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+        task->tY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     }
 
-    task->data[6] = gBattleAnimArgs[1];
-    task->data[7] = 0;
-    task->data[8] = 0;
-    task->data[9] = 0;
-    task->data[10] = 0;
-    task->data[11] = gBattleAnimArgs[3];
-    task->data[12] = 0;
-    task->data[13] = gBattleAnimArgs[2];
+    task->tParticlesLeft = cmd->numParticles;
+    task->tActiveSprites = 0;
+    task->tSpeedUp = 0;
+    task->tCoordIdx = 0;
+    task->tSpeedUpTimer = 0;
+    task->tSpeedUpInterval = cmd->speedUpInterval;
+    task->tSpawnTimer = 0;
+    task->tSpawnDelay = cmd->spawnDelay;
     task->func = AnimTask_ElectricChargingParticles_Step;
 }
+
+#define sTaskId data[5]
 
 static void AnimTask_ElectricChargingParticles_Step(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    if (task->data[6])
+    if (task->tParticlesLeft)
     {
-        if (++task->data[12] > task->data[13])
+        if (++task->tSpawnTimer > task->tSpawnDelay)
         {
             u8 spriteId;
-            task->data[12] = 0;
-            spriteId = CreateSprite(&gElectricChargingParticlesSpriteTemplate, task->data[14], task->data[15], 2);
+            task->tSpawnTimer = 0;
+            spriteId = CreateSprite(&gElectricChargingParticlesSpriteTemplate, task->tX, task->tY, 2);
             if (spriteId != MAX_SPRITES)
             {
                 struct Sprite *sprite = &gSprites[spriteId];
-                sprite->x += sElectricChargingParticleCoordOffsets[task->data[9]][0];
-                sprite->y += sElectricChargingParticleCoordOffsets[task->data[9]][1];
+                sprite->x += sElectricChargingParticleCoordOffsets[task->tCoordIdx][0];
+                sprite->y += sElectricChargingParticleCoordOffsets[task->tCoordIdx][1];
 
-                sprite->data[0] = 40 - task->data[8] * 5;
-                sprite->data[1] = sprite->x;
-                sprite->data[2] = task->data[14];
-                sprite->data[3] = sprite->y;
-                sprite->data[4] = task->data[15];
-                sprite->data[5] = taskId;
+                sprite->sTransl_Duration = 40 - task->tSpeedUp * 5;
+                sprite->sTransl_InitX = sprite->x;
+                sprite->sTransl_DestX = task->tX;
+                sprite->sTransl_InitY = sprite->y;
+                sprite->sTransl_DestY = task->tY;
+                sprite->sTaskId = taskId;
 
                 InitAnimLinearTranslation(sprite);
                 StoreSpriteCallbackInData6(sprite, AnimElectricChargingParticles);
                 sprite->callback = RunStoredCallbackWhenAnimEnds;
 
-                if (++task->data[9] > 15)
-                    task->data[9] = 0;
+                if (++task->tCoordIdx > 15)
+                    task->tCoordIdx = 0;
 
-                if (++task->data[10] >= task->data[11])
+                if (++task->tSpeedUpTimer >= task->tSpeedUpInterval)
                 {
-                    task->data[10] = 0;
-                    if (task->data[8] <= 5)
-                        task->data[8]++;
+                    task->tSpeedUpTimer = 0;
+                    if (task->tSpeedUp <= 5)
+                        task->tSpeedUp++;
                 }
 
-                task->data[7]++;
-                task->data[6]--;
+                task->tActiveSprites++;
+                task->tParticlesLeft--;
             }
         }
     }
-    else if(task->data[7] == 0)
+    else if(task->tActiveSprites == 0)
     {
         DestroyAnimVisualTask(taskId);
     }
@@ -881,10 +1029,23 @@ static void AnimElectricChargingParticles_Step(struct Sprite *sprite)
 {
     if (AnimTranslateLinear(sprite))
     {
-        gTasks[sprite->data[5]].data[7]--;
+        gTasks[sprite->sTaskId].tActiveSprites--;
         DestroySprite(sprite);
     }
 }
+
+#undef tParticlesLeft
+#undef tActiveSprites
+#undef tSpeedUp
+#undef tCoordIdx
+#undef tSpeedUpTimer
+#undef tSpeedUpInterval
+#undef tSpawnTimer
+#undef tSpawnDelay
+#undef tX
+#undef tY
+
+#undef sTaskId
 
 static void AnimElectricChargingParticles(struct Sprite *sprite)
 {
@@ -894,7 +1055,9 @@ static void AnimElectricChargingParticles(struct Sprite *sprite)
 
 static void AnimGrowingChargeOrb(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+    CMD_ARGS(relativeTo);
+
+    if (cmd->relativeTo == ANIM_ATTACKER)
     {
         sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
         sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
@@ -912,7 +1075,9 @@ static void AnimGrowingChargeOrb(struct Sprite *sprite)
 // The quick electric burst at the end of Charge / during the Volt Tackle hit
 static void AnimElectricPuff(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+    CMD_ARGS(relativeTo, x, y);
+
+    if (cmd->relativeTo == ANIM_ATTACKER)
     {
         sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
         sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
@@ -923,11 +1088,16 @@ static void AnimElectricPuff(struct Sprite *sprite)
         sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     }
 
-    sprite->x2 = gBattleAnimArgs[1];
-    sprite->y2 = gBattleAnimArgs[2];
+    sprite->x2 = cmd->x;
+    sprite->y2 = cmd->y;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     sprite->callback = RunStoredCallbackWhenAnimEnds;
 }
+
+#define sState       data[0]
+#define sTimer       data[1]
+#define sMonSpriteId data[6]
+#define sSpeedX      data[7]
 
 // Creates an orb of electricity that grows then slides off-screen. The attacker slides with it
 static void AnimVoltTackleOrbSlide(struct Sprite *sprite)
@@ -935,212 +1105,260 @@ static void AnimVoltTackleOrbSlide(struct Sprite *sprite)
     StartSpriteAffineAnim(sprite, 1);
     sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    sprite->data[6] = GetAnimBattlerSpriteId(ANIM_ATTACKER);
-    sprite->data[7] = 16;
+    sprite->sMonSpriteId = GetAnimBattlerSpriteId(ANIM_ATTACKER);
+    sprite->sSpeedX = 16;
 
     if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_OPPONENT)
-        sprite->data[7] *= -1;
+        sprite->sSpeedX *= -1;
 
     sprite->callback = AnimVoltTackleOrbSlide_Step;
 }
 
 static void AnimVoltTackleOrbSlide_Step(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
-        if (++sprite->data[1] > 40)
-            sprite->data[0]++;
+        if (++sprite->sTimer > 40)
+            sprite->sState++;
         break;
     case 1:
-        sprite->x += sprite->data[7];
-        gSprites[sprite->data[6]].x2 += sprite->data[7];
+        sprite->x += sprite->sSpeedX;
+        gSprites[sprite->sMonSpriteId].x2 += sprite->sSpeedX;
         if ((u16)(sprite->x + 80) > 400)
             DestroySpriteAndMatrix(sprite);
     }
 }
 
+#undef sState
+#undef sTimer
+#undef sMonSpriteId
+#undef sSpeedX
+
+#define tState        data[0]
+#define tTimer        data[1]
+#define tFlickerCount data[2]
+#define tSpeed        data[13]
+#define tX            data[14]
+#define tSpriteId     data[15]
+
 void AnimTask_VoltTackleAttackerReappear(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        task->data[15] = GetAnimBattlerSpriteId(ANIM_ATTACKER);
-        task->data[14] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+        task->tSpriteId = GetAnimBattlerSpriteId(ANIM_ATTACKER);
+        task->tX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
         if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER)
         {
-            task->data[14] = -32;
-            task->data[13] = 2;
+            task->tX = -32;
+            task->tSpeed = 2;
         }
         else
         {
-            task->data[14] = 32;
-            task->data[13] = -2;
+            task->tX = 32;
+            task->tSpeed = -2;
         }
 
-        gSprites[task->data[15]].x2 = task->data[14];
-        task->data[0]++;
+        gSprites[task->tSpriteId].x2 = task->tX;
+        task->tState++;
         break;
     case 1:
-        if (++task->data[1] > 1)
+        if (++task->tTimer > 1)
         {
-            task->data[1] = 0;
-            gSprites[task->data[15]].invisible ^= 1;
+            task->tTimer = 0;
+            gSprites[task->tSpriteId].invisible ^= 1;
 
-            if (task->data[14])
+            if (task->tX)
             {
-                task->data[14] += task->data[13];
-                gSprites[task->data[15]].x2 = task->data[14];
+                task->tX += task->tSpeed;
+                gSprites[task->tSpriteId].x2 = task->tX;
             }
             else
             {
-                task->data[0]++;
+                task->tState++;
             }
 
         }
         break;
     case 2:
-        if (++task->data[1] > 1)
+        if (++task->tTimer > 1)
         {
-            task->data[1] = 0;
-            gSprites[task->data[15]].invisible ^= 1;
+            task->tTimer = 0;
+            gSprites[task->tSpriteId].invisible ^= 1;
 
-            if (++task->data[2] == 8)
-                task->data[0]++;
+            if (++task->tFlickerCount == 8)
+                task->tState++;
         }
         break;
     case 3:
-        gSprites[task->data[15]].invisible = FALSE;
+        gSprites[task->tSpriteId].invisible = FALSE;
         DestroyAnimVisualTask(taskId);
     }
 }
 
+#undef tState
+#undef tTimer
+#undef tFlickerCount
+#undef tSpeed
+#undef tX
+#undef tSpriteId
+
+#define tState         data[0]
+#define tDirection     data[1]
+#define tTimer         data[2]
+#define tX             data[3]
+#define tEndX          data[4]
+#define tY             data[5]
+#define tAnimNum       data[6]
+#define tActiveSprites data[7]
+
 // The horizontal bolts of electricity for Volt Tackle
 void AnimTask_VoltTackleBolt(u8 taskId)
 {
+    CMD_ARGS(boltId);
+
     struct Task *task = &gTasks[taskId];
 
-    switch(task->data[0])
+    switch (task->tState)
     {
     case 0:
-        task->data[1] = GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER ? 1 : -1;
-
-        switch (gBattleAnimArgs[0])
+        task->tDirection = GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER ? 1 : -1;
+        switch (cmd->boltId)
         {
         case 0:
-            task->data[3] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-            task->data[5] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-            task->data[4] = (task->data[1] * 128) + 120;
+            task->tX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+            task->tY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
+            task->tEndX = (task->tDirection * 128) + 120;
             break;
         case 4:
-            task->data[3] = 120 - (task->data[1] * 128);
-            task->data[5] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-            task->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) - (task->data[1] * 32);
+            task->tX = 120 - (task->tDirection * 128);
+            task->tY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+            task->tEndX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) - (task->tDirection * 32);
             break;
         default:
-            if ((gBattleAnimArgs[0] & 1) != 0)
+            if (cmd->boltId & 1)
             {
-                task->data[3] = 256;
-                task->data[4] = -16;
+                task->tX = 256;
+                task->tEndX = -16;
             }
             else
             {
-                task->data[3] = -16;
-                task->data[4] = 256;
+                task->tX = -16;
+                task->tEndX = 256;
             }
+            if (task->tDirection == 1)
+            {
+                task->tY = 80 - cmd->boltId * 10;
+            }
+            else
+            {
+                s16 temp;
 
-            if (task->data[1] == 1)
-            {
-                task->data[5] = 80 - gBattleAnimArgs[0] * 10;
+                task->tY = cmd->boltId * 10 + 40;
+                temp = task->tX;
+                task->tX = task->tEndX;
+                task->tEndX = temp;
             }
-            else
-            {
-                u16 temp;
-                task->data[5] = gBattleAnimArgs[0] * 10 + 40;
-                temp = task->data[3];
-                task->data[3] = task->data[4];
-                task->data[4] = temp;
-            }
+            break;
         }
-
-        if (task->data[3] < task->data[4])
+        if (task->tX < task->tEndX)
         {
-            task->data[1] = 1;
-            task->data[6] = 0;
+            task->tDirection = 1;
+            task->tAnimNum = 0;
         }
         else
         {
-            task->data[1] = -1;
-            task->data[6] = 3;
+            task->tDirection = -1;
+            task->tAnimNum = 3;
         }
-
-        task->data[0]++;
+        task->tState++;
         break;
     case 1:
-        if (++task->data[2] > 0)
+        if (++task->tTimer > 0)
         {
-            task->data[2] = 0;
-            if (CreateVoltTackleBolt(task, taskId) || CreateVoltTackleBolt(task, taskId))
-                task->data[0]++;
+            task->tTimer = 0;
+            // Two bolts are added per frame to speed it up
+            if (CreateVoltTackleBolt(task, taskId))
+            {
+                task->tState++;
+                break;
+            }
+            if (CreateVoltTackleBolt(task, taskId))
+            {
+                task->tState++;
+                break;
+            }
         }
         break;
     case 2:
-        if (task->data[7] == 0)
+        if (task->tActiveSprites == 0)
             DestroyAnimVisualTask(taskId);
+        break;
     }
 }
+
+#define sTimer     data[0]
+#define sTaskId    data[6]
+#define sCountSlot data[7] // Task data slot counting the active sprites
 
 static bool8 CreateVoltTackleBolt(struct Task *task, u8 taskId)
 {
-    u8 spriteId = CreateSprite(&gVoltTackleBoltSpriteTemplate, task->data[3], task->data[5], 35);
+    u8 spriteId = CreateSprite(&gVoltTackleBoltSpriteTemplate, task->tX, task->tY, 35);
     if (spriteId != MAX_SPRITES)
     {
-        gSprites[spriteId].data[6] = taskId;
-        gSprites[spriteId].data[7] = 7;
-        task->data[7]++;
+        gSprites[spriteId].sTaskId = taskId;
+        gSprites[spriteId].sCountSlot = 7;
+        task->tActiveSprites++;
     }
-
-    task->data[6] += task->data[1];
-    if (task->data[6] < 0)
-        task->data[6] = 3;
-
-    if (task->data[6] > 3)
-        task->data[6] = 0;
-
-    task->data[3] += task->data[1] * 16;
-
-    if ((task->data[1] == 1 && task->data[3] >= task->data[4])
-        || (task->data[1] == -1 && task->data[3] <= task->data[4]))
-    {
+    task->tAnimNum += task->tDirection;
+    if (task->tAnimNum < 0)
+        task->tAnimNum = 3;
+    if (task->tAnimNum > 3)
+        task->tAnimNum = 0;
+    task->tX += task->tDirection * 16;
+    if ((task->tDirection == 1 && task->tX >= task->tEndX)
+     || (task->tDirection == -1 && task->tX <= task->tEndX))
         return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    return FALSE;
 }
+
+#undef tState
+#undef tDirection
+#undef tTimer
+#undef tX
+#undef tEndX
+#undef tY
+#undef tAnimNum
+#undef tActiveSprites
 
 static void AnimVoltTackleBolt(struct Sprite *sprite)
 {
-    if (++sprite->data[0] > 12)
+    if (++sprite->sTimer > 12)
     {
-        gTasks[sprite->data[6]].data[sprite->data[7]]--;
+        gTasks[sprite->sTaskId].data[sprite->sCountSlot]--;
         FreeOamMatrix(sprite->oam.matrixNum);
         DestroySprite(sprite);
     }
 }
 
+#undef sTimer
+#undef sTaskId
+#undef sCountSlot
+
+#define sState data[0]
+
 static void AnimGrowingShockWaveOrb(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
         sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
         StartSpriteAffineAnim(sprite, 2);
-        sprite->data[0]++;
+        sprite->sState++;
         break;
     case 1:
         if (sprite->affineAnimEnded)
@@ -1149,160 +1367,216 @@ static void AnimGrowingShockWaveOrb(struct Sprite *sprite)
     }
 }
 
+#undef sState
+
+#define tState         data[0]
+#define tTimer         data[1]
+#define tSegments      data[2]
+#define tActiveSprites data[3]
+#define tTileOffset    data[4]
+#define tDirection     data[5]
+#define tX             data[6]
+#define tY             data[7]
+#define tEndY          data[8]
+#define tStepX         data[9]
+#define tTargetX       data[10]
+#define tDelay         data[11]
+#define tPanStart      data[12]
+#define tPanEnd        data[13]
+#define tPan           data[14]
+#define tPanStep       data[15]
+
 // Thin bolt of electricity that moves up and down toward the target. Used by Shock Wave
 void AnimTask_ShockWaveProgressingBolt(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        task->data[6] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-        task->data[7] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-        task->data[8] = 4;
-        task->data[10] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        task->data[9] = (task->data[10] - task->data[6]) / 5;
-        task->data[4] = 7;
-        task->data[5] = -1;
-        task->data[11] = 12;
-        task->data[12] = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
-        task->data[13] = BattleAnimAdjustPanning(SOUND_PAN_TARGET);
-        task->data[14] = task->data[12];
-        task->data[15] = (task->data[13] - task->data[12]) / 3;
-        task->data[0]++;
+        task->tX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+        task->tY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
+        task->tEndY = 4;
+        task->tTargetX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+        task->tStepX = (task->tTargetX - task->tX) / 5;
+        task->tTileOffset = 7;
+        task->tDirection = -1;
+        task->tDelay = 12;
+        task->tPanStart = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
+        task->tPanEnd = BattleAnimAdjustPanning(SOUND_PAN_TARGET);
+        task->tPan = task->tPanStart;
+        task->tPanStep = (task->tPanEnd - task->tPanStart) / 3;
+        task->tState++;
         break;
     case 1:
-        if (++task->data[1] > 0)
+        if (++task->tTimer > 0)
         {
-            task->data[1] = 0;
+            task->tTimer = 0;
             if (CreateShockWaveBoltSprite(task, taskId))
             {
-                if (task->data[2] == 5)
-                    task->data[0] = 3;
+                if (task->tSegments == 5)
+                    task->tState = 3;
                 else
-                    task->data[0]++;
+                    task->tState++;
             }
         }
 
-        if (task->data[11])
-            task->data[11]--;
+        if (task->tDelay)
+            task->tDelay--;
         break;
     case 2:
-        if (task->data[11])
-            task->data[11]--;
+        if (task->tDelay)
+            task->tDelay--;
 
-        if (++task->data[1] > 4)
+        if (++task->tTimer > 4)
         {
-            task->data[1] = 0;
-            if (task->data[2] & 1)
+            task->tTimer = 0;
+            if (task->tSegments & 1)
             {
-                task->data[7] = 4;
-                task->data[8] = 68;
-                task->data[4] = 0;
-                task->data[5] = 1;
+                task->tY = 4;
+                task->tEndY = 68;
+                task->tTileOffset = 0;
+                task->tDirection = 1;
             }
             else
             {
-                task->data[7] = 68;
-                task->data[8] = 4;
-                task->data[4] = 7;
-                task->data[5] = -1;
+                task->tY = 68;
+                task->tEndY = 4;
+                task->tTileOffset = 7;
+                task->tDirection = -1;
             }
 
-            if (task->data[11])
-                task->data[0] = 4;
+            if (task->tDelay)
+                task->tState = 4;
             else
-                task->data[0] = 1;
+                task->tState = 1;
         }
         break;
     case 3:
-        if (task->data[3] == 0)
+        if (task->tActiveSprites == 0)
             DestroyAnimVisualTask(taskId);
         break;
     case 4:
-        if (task->data[11])
-            task->data[11]--;
+        if (task->tDelay)
+            task->tDelay--;
         else
-            task->data[0] = 1;
+            task->tState = 1;
         break;
     }
 }
 
+#define sTimer     data[0]
+#define sTaskId    data[6]
+#define sCountSlot data[7] // Task data slot counting the active sprites
+
 static bool8 CreateShockWaveBoltSprite(struct Task *task, u8 taskId)
 {
-    u8 spriteId = CreateSprite(&gShockWaveProgressingBoltSpriteTemplate, task->data[6], task->data[7], 35);
+    u8 spriteId = CreateSprite(&gShockWaveProgressingBoltSpriteTemplate, task->tX, task->tY, 35);
     if (spriteId != MAX_SPRITES)
     {
-        gSprites[spriteId].oam.tileNum += task->data[4];
-        task->data[4] += task->data[5];
-        if (task->data[4] < 0)
-            task->data[4] = 7;
-        if (task->data[4] > 7)
-            task->data[4] = 0;
+        gSprites[spriteId].oam.tileNum += task->tTileOffset;
+        task->tTileOffset += task->tDirection;
+        if (task->tTileOffset < 0)
+            task->tTileOffset = 7;
+        if (task->tTileOffset > 7)
+            task->tTileOffset = 0;
 
-        gSprites[spriteId].data[6] = taskId;
-        gSprites[spriteId].data[7] = 3;
-        task->data[3]++;
+        gSprites[spriteId].sTaskId = taskId;
+        gSprites[spriteId].sCountSlot = 3;
+        task->tActiveSprites++;
     }
 
-    if (task->data[4] == 0 && task->data[5] > 0)
+    if (task->tTileOffset == 0 && task->tDirection > 0)
     {
-        task->data[14] += task->data[15];
-        PlaySE12WithPanning(SE_M_THUNDERBOLT, task->data[14]);
+        task->tPan += task->tPanStep;
+        PlaySE12WithPanning(SE_M_THUNDERBOLT, task->tPan);
     }
 
-    if ((task->data[5] < 0 && task->data[7] <= task->data[8])
-        || (task->data[5] > 0 && task->data[7] >= task->data[8]))
+    if ((task->tDirection < 0 && task->tY <= task->tEndY)
+        || (task->tDirection > 0 && task->tY >= task->tEndY))
     {
-        task->data[2]++;
-        task->data[6] += task->data[9];
+        task->tSegments++;
+        task->tX += task->tStepX;
         return TRUE;
     }
     else
     {
-        task->data[7] += task->data[5] * 8;
+        task->tY += task->tDirection * 8;
         return FALSE;
     }
 }
 
+#undef tState
+#undef tTimer
+#undef tSegments
+#undef tActiveSprites
+#undef tTileOffset
+#undef tDirection
+#undef tX
+#undef tY
+#undef tEndY
+#undef tStepX
+#undef tTargetX
+#undef tDelay
+#undef tPanStart
+#undef tPanEnd
+#undef tPan
+#undef tPanStep
+
 // Just runs timer for sprite. See AnimTask_ShockWaveProgressingBolt
 static void AnimShockWaveProgressingBolt(struct Sprite *sprite)
 {
-    if (++sprite->data[0] > 12)
+    if (++sprite->sTimer > 12)
     {
-        gTasks[sprite->data[6]].data[sprite->data[7]]--;
+        gTasks[sprite->sTaskId].data[sprite->sCountSlot]--;
         DestroySprite(sprite);
     }
 }
+
+#undef sTimer
+#undef sTaskId
+#undef sCountSlot
+
+#define SHOCK_WAVE_ACTIVE_SPRITES_SLOT 10
+#define tState                  data[0]
+#define tSpawnTimer             data[1]
+#define tActiveSprites          data[SHOCK_WAVE_ACTIVE_SPRITES_SLOT]
+#define tSubpriority            data[12]
+#define tBoltX                  data[13]
+#define tBoltY                  data[14]
+#define tLastBoltY              data[15]
+
+#define sTaskId    data[6]
+#define sCountSlot data[7]
 
 void AnimTask_ShockWaveLightning(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        task->data[15] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + 32;
-        task->data[14] = task->data[15];
-        while (task->data[14] > 16)
+        task->tLastBoltY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + 32;
+        task->tBoltY = task->tLastBoltY;
+        while (task->tBoltY > 16)
         {
-            task->data[14] -= 32;
+            task->tBoltY -= 32;
         }
 
-        task->data[13] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        task->data[12] = GetBattlerSpriteSubpriority(gBattleAnimTarget) - 2;
-        task->data[0]++;
+        task->tBoltX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+        task->tSubpriority = GetBattlerSpriteSubpriority(gBattleAnimTarget) - 2;
+        task->tState++;
         break;
     case 1:
-        if (++task->data[1] > 1)
+        if (++task->tSpawnTimer > 1)
         {
-            task->data[1] = 0;
+            task->tSpawnTimer = 0;
             if (CreateShockWaveLightningSprite(task, taskId))
-                task->data[0]++;
+                task->tState++;
         }
         break;
     case 2:
-        if (task->data[10] == 0)
+        if (task->tActiveSprites == 0)
             DestroyAnimVisualTask(taskId);
         break;
     }
@@ -1310,18 +1584,18 @@ void AnimTask_ShockWaveLightning(u8 taskId)
 
 static bool8 CreateShockWaveLightningSprite(struct Task *task, u8 taskId)
 {
-    u8 spriteId = CreateSprite(&gLightningSpriteTemplate, task->data[13], task->data[14], task->data[12]);
+    u8 spriteId = CreateSprite(&gLightningSpriteTemplate, task->tBoltX, task->tBoltY, task->tSubpriority);
 
     if (spriteId != MAX_SPRITES)
     {
         gSprites[spriteId].callback = AnimShockWaveLightning;
-        gSprites[spriteId].data[6] = taskId;
-        gSprites[spriteId].data[7] = 10;
-        task->data[10]++;
+        gSprites[spriteId].sTaskId = taskId;
+        gSprites[spriteId].sCountSlot = SHOCK_WAVE_ACTIVE_SPRITES_SLOT;
+        task->tActiveSprites++;
     }
-    if (task->data[14] >= task->data[15])
+    if (task->tBoltY >= task->tLastBoltY)
         return TRUE;
-    task->data[14] += 32;
+    task->tBoltY += 32;
     return FALSE;
 }
 
@@ -1329,7 +1603,19 @@ static void AnimShockWaveLightning(struct Sprite *sprite)
 {
     if (sprite->animEnded)
     {
-        gTasks[sprite->data[6]].data[sprite->data[7]]--;
+        gTasks[sprite->sTaskId].data[sprite->sCountSlot]--;
         DestroySprite(sprite);
     }
 }
+
+#undef tState
+#undef tSpawnTimer
+#undef tActiveSprites
+#undef tSubpriority
+#undef tBoltX
+#undef tBoltY
+#undef tLastBoltY
+
+#undef sTaskId
+#undef sCountSlot
+#undef SHOCK_WAVE_ACTIVE_SPRITES_SLOT
