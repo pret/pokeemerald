@@ -201,5 +201,9 @@ void rfu_LMAN_manager_entity(u32 rand);
 void rfu_LMAN_syncVBlank(void);
 u8 rfu_LMAN_initializeManager(void (*LMAN_callback_p)(u8, u8), void (*MSC_callback_p)(u16));
 void rfu_LMAN_forceChangeSP(void);
+void rfu_LMAN_setLMANCallback(void (*LMAN_callback_p)(u8, u8));
+u8 rfu_LMAN_setNIFailCounterLimit(u16 NI_failCounter_limit);
+u8 rfu_LMAN_setFastSearchParent(u8 enable_flag);
+void rfu_LMAN_PARENT_stopWaitLinkRecoveryAndDisconnect(u8 bm_targetSlot);
 
 #endif //GUARD_LINKMANAGER_H
