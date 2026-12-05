@@ -1314,7 +1314,7 @@ void PutNewBattleTowerRecord(struct EmeraldBattleTowerRecord *newRecordEm)
     u16 slotIds[6];
     s32 i, j, k;
     s32 slotsCount = 0;
-    struct EmeraldBattleTowerRecord *newRecord = newRecordEm; // Needed to match.
+    struct EmeraldBattleTowerRecord *newRecord = newRecordEm;
 
     // Find a record slot of the same player and replace it.
     for (i = 0; i < BATTLE_TOWER_RECORD_COUNT; i++)

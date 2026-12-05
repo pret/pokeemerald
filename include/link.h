@@ -331,7 +331,14 @@ extern u16 gLinkSavedIme;
 extern struct LinkPlayer gLocalLinkPlayer;
 
 bool32 Link_AnyPartnersPlayingRubyOrSapphire(void);
-u32 LinkDummy_Return2(void);
+// Return values for GetLinkLanguageMismatch
+enum {
+    LINK_LANGUAGE_SAME,         // Every player's game is the same language
+    LINK_LANGUAGE_JAPANESE,     // This game is Japanese, and a partner's isn't
+    LINK_LANGUAGE_NOT_JAPANESE, // This game isn't Japanese, and a partner's is
+};
+
+u32 GetLinkLanguageMismatch(void);
 void SetLocalLinkPlayerId(u8 playerId);
 u8 GetSavedPlayerCount(void);
 bool8 SendBlockRequest(u8 blockReqType);

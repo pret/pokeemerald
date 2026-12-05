@@ -36,6 +36,12 @@
 
 #define JUMP_PEAK (-30)
 
+#define JUMP_DELAY  4  // Frames between a jump being registered and the Pokémon starting to jump, to allow for link lag
+#define JUMP_LENGTH 48 // Number of frames a jump lasts
+#define JUMP_TIME_WRAP 65000
+
+#define MIN_PLAYERS_FOR_BONUS 2 // Number of players who need to jump at the same time for a bonus
+
 enum {
     BG_INTERFACE,
     BG_BONUSES,
@@ -1023,31 +1029,33 @@ static bool32 GameRound_Leader(void)
     {
         sPokemonJump->comm.data = sPokemonJump->vineTimer;
         sPokemonJump->nextFuncId = FUNC_WAIT_ROUND;
+        return FALSE;
     }
-    else if (UpdateVineHitStates())
-    {
-        return TRUE;
-    }
-    else
+
+    if (!UpdateVineHitStates())
     {
         // Someone hit the vine
         ResetVineAfterHit();
         sPokemonJump->nextFuncId = FUNC_GAME_OVER;
+        return FALSE;
     }
 
-    return FALSE;
+    return TRUE;
 }
 
 static bool32 GameRound_Member(void)
 {
     if (!HandleSwingRound())
-        ;
-    else if (UpdateVineHitStates())
-        return TRUE;
-    else // Someone hit the vine
-        ResetVineAfterHit();
+        return FALSE;
 
-    return FALSE;
+    if (!UpdateVineHitStates())
+    {
+        // Someone hit the vine
+        ResetVineAfterHit();
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
 static bool32 GameOver_Leader(void)
@@ -1376,10 +1384,10 @@ static bool32 HandleSwingRound(void)
     switch (sPokemonJump->helperState)
     {
     case 0:
-        if (IsPlayersMonState(MONSTATE_NORMAL))
-            sPokemonJump->helperState++;
-        else
-            break;
+        if (!IsPlayersMonState(MONSTATE_NORMAL))
+            return TRUE;
+
+        sPokemonJump->helperState++;
         // fall through
     case 1:
         if (JOY_NEW(A_BUTTON))
@@ -1496,7 +1504,6 @@ static bool32 TryGivePrize(void)
                 else
                 {
                     sPokemonJump->helperState = 6; // Exit
-                    break;
                 }
             }
             else
@@ -1958,7 +1965,7 @@ static void HandleMonState(void)
         PlaySE(SE_LEDGE);
 }
 
-static const s8 sJumpOffsets[][48] =
+static const s8 sJumpOffsets[][JUMP_LENGTH] =
 {
     [JUMP_TYPE_NORMAL] = { -3,  -6,  -8, -10, -13, -15, -17, -19,
                           -21, -23, -25, -27, -28, -29,
@@ -1992,25 +1999,24 @@ static void UpdateJump(int multiplayerId)
     player = &sPokemonJump->players[multiplayerId];
     if (player->jumpOffsetIdx != INT_MAX)
     {
-        player->jumpOffsetIdx++;
-        jumpOffsetIdx = player->jumpOffsetIdx;
+        jumpOffsetIdx = ++player->jumpOffsetIdx;
     }
     else
     {
         jumpOffsetIdx = sPokemonJump->vineTimer - player->jumpTimeStart;
-        if (jumpOffsetIdx >= 65000)
+        if (jumpOffsetIdx >= JUMP_TIME_WRAP)
         {
-            jumpOffsetIdx -= 65000;
+            jumpOffsetIdx -= JUMP_TIME_WRAP;
             jumpOffsetIdx += sPokemonJump->vineTimer;
         }
 
         player->jumpOffsetIdx = jumpOffsetIdx;
     }
 
-    if (jumpOffsetIdx < 4)
+    if (jumpOffsetIdx < JUMP_DELAY)
         return;
 
-    jumpOffsetIdx -= 4;
+    jumpOffsetIdx -= JUMP_DELAY;
     if (jumpOffsetIdx < (int)ARRAY_COUNT(sJumpOffsets[0]))
         jumpOffset = sJumpOffsets[player->monJumpType][jumpOffsetIdx];
     else
@@ -2050,7 +2056,7 @@ static void TryUpdateScore(void)
                 sPokemonJump->excellentsInRow = 0;
             }
 
-            if (sPokemonJump->numPlayersAtPeak > 1)
+            if (sPokemonJump->numPlayersAtPeak >= MIN_PLAYERS_FOR_BONUS)
             {
                 sPokemonJump->giveBonus = TRUE;
                 // Unclear why atJumpPeak needed to be copied over twice
@@ -2207,11 +2213,9 @@ static bool32 AreLinkQueuesEmpty(void)
 
 static int GetNumPlayersForBonus(u8 *atJumpPeak)
 {
-    int i = 0;
-    int flags = 0;
-    int count = 0;
+    int i, flags, count;
 
-    for (; i < MAX_RFU_PLAYERS; i++)
+    for (i = 0, flags = 0, count = 0; i < MAX_RFU_PLAYERS; i++)
     {
         if (atJumpPeak[i])
         {
@@ -2408,15 +2412,22 @@ static const struct SpriteTemplate sSpriteTemplate_JumpMon =
     .callback = SpriteCallbackDummy,
 };
 
+#define VINE_X 16
+#define VINE_Y 96
+
 static const s16 sVineYCoords[VINE_SPRITES_PER_SIDE][NUM_VINESTATES] =
 {
-    {96, 96, 96, 114, 120, 120, 120, 114, 96, 96},
-    {70, 80, 96, 114, 120, 128, 120, 114, 96, 80},
-    {50, 72, 96, 114, 128, 136, 128, 114, 96, 72},
-    {42, 72, 96, 114, 128, 136, 128, 114, 96, 72},
+    {VINE_Y,      VINE_Y,      VINE_Y, VINE_Y + 18, VINE_Y + 24, VINE_Y + 24, VINE_Y + 24, VINE_Y + 18, VINE_Y, VINE_Y},
+    {VINE_Y - 26, VINE_Y - 16, VINE_Y, VINE_Y + 18, VINE_Y + 24, VINE_Y + 32, VINE_Y + 24, VINE_Y + 18, VINE_Y, VINE_Y - 16},
+    {VINE_Y - 46, VINE_Y - 24, VINE_Y, VINE_Y + 18, VINE_Y + 32, VINE_Y + 40, VINE_Y + 32, VINE_Y + 18, VINE_Y, VINE_Y - 24},
+    {VINE_Y - 54, VINE_Y - 24, VINE_Y, VINE_Y + 18, VINE_Y + 32, VINE_Y + 40, VINE_Y + 32, VINE_Y + 18, VINE_Y, VINE_Y - 24},
 };
 
-static const s16 sVineXCoords[VINE_SPRITES_PER_SIDE * 2] = {16, 40, 72, 104, 136, 168, 200, 224};
+static const s16 sVineXCoords[VINE_SPRITES_PER_SIDE * 2] =
+{
+    VINE_X,       VINE_X + 24,  VINE_X + 56,  VINE_X + 88,
+    VINE_X + 120, VINE_X + 152, VINE_X + 184, VINE_X + 208,
+};
 
 static const struct SpriteTemplate *const sSpriteTemplates_Vine[VINE_SPRITES_PER_SIDE] =
 {
@@ -2759,12 +2770,15 @@ static void CreateJumpMonSprite(struct PokemonJumpGfx *jumpGfx, struct PokemonJu
 #define sTimer data[1]
 #define sOffset data[7] // Never read
 
+#define STAR_Y_START 96
+#define STAR_Y_END   72
+
 static void DoStarAnim(struct PokemonJumpGfx *jumpGfx, int multiplayerId)
 {
     ResetPokeJumpSpriteData(jumpGfx->starSprites[multiplayerId]);
     jumpGfx->starSprites[multiplayerId]->sOffset = jumpGfx->monSprites[multiplayerId] - gSprites;
     jumpGfx->starSprites[multiplayerId]->invisible = FALSE;
-    jumpGfx->starSprites[multiplayerId]->y = 96;
+    jumpGfx->starSprites[multiplayerId]->y = STAR_Y_START;
     jumpGfx->starSprites[multiplayerId]->callback = SpriteCB_Star;
     StartSpriteAnim(jumpGfx->starSprites[multiplayerId], 1);
 }
@@ -2783,9 +2797,9 @@ static void SpriteCB_Star(struct Sprite *sprite)
     case 1:
         sprite->y--;
         sprite->sTimer++;
-        if (sprite->y <= 72)
+        if (sprite->y <= STAR_Y_END)
         {
-            sprite->y = 72;
+            sprite->y = STAR_Y_END;
             sprite->sState++;
         }
         break;
@@ -3007,9 +3021,12 @@ static void UpdateVineAnim(struct PokemonJumpGfx *jumpGfx, int vineState)
     }
 }
 
+#define COUNTDOWN_X 120
+#define COUNTDOWN_Y 80
+
 static void StartPokeJumpCountdown(struct PokemonJumpGfx *jumpGfx)
 {
-    StartMinigameCountdown(GFXTAG_COUNTDOWN, PALTAG_COUNTDOWN, 120, 80, 0);
+    StartMinigameCountdown(GFXTAG_COUNTDOWN, PALTAG_COUNTDOWN, COUNTDOWN_X, COUNTDOWN_Y, 0);
     Gfx_ResetMonSpriteSubpriorities(jumpGfx);
 }
 
@@ -3469,8 +3486,9 @@ static bool32 ResetVineGfx(void)
             }
         }
         UpdateVineSwing(sPokemonJumpGfx->vineState);
-        if (sPokemonJumpGfx->vineState != VINE_UPSWING_LOW)
-            break;
+        if (sPokemonJumpGfx->vineState == VINE_UPSWING_LOW)
+            return FALSE;
+        break;
     case 1:
         return FALSE;
     }
@@ -3571,14 +3589,13 @@ static bool32 RemoveMessageWindow(void)
     switch (sPokemonJumpGfx->msgWindowState)
     {
     case 0:
-        if (!IsDma3ManagerBusyWithBgCopy())
-        {
-            RemoveWindow(sPokemonJumpGfx->msgWindowId);
-            sPokemonJumpGfx->msgWindowId = WINDOW_NONE;
-            sPokemonJumpGfx->msgWindowState++;
-        }
-        else
+        if (IsDma3ManagerBusyWithBgCopy())
             break;
+
+        RemoveWindow(sPokemonJumpGfx->msgWindowId);
+        sPokemonJumpGfx->msgWindowId = WINDOW_NONE;
+        sPokemonJumpGfx->msgWindowState++;
+        // fall through
     case 1:
         return FALSE;
     }
@@ -3707,6 +3724,8 @@ static const s16 *const sMonXCoords[MAX_RFU_PLAYERS - 1] =
     sMonXCoords_5Players,
 };
 
+#define MON_Y 112
+
 static void CreateJumpMonSprites(void)
 {
     int i, y, playersCount = GetNumPokeJumpPlayers();
@@ -3717,8 +3736,8 @@ static void CreateJumpMonSprites(void)
         struct PokemonJump_MonInfo *monInfo = GetMonInfoByMultiplayerId(i);
 
         y = gMonFrontPicCoords[monInfo->species].y_offset;
-        CreateJumpMonSprite(sPokemonJumpGfx, monInfo, *xCoords, y + 112, i);
-        CreateStarSprite(sPokemonJumpGfx, *xCoords, 112, i);
+        CreateJumpMonSprite(sPokemonJumpGfx, monInfo, *xCoords, MON_Y + y, i);
+        CreateStarSprite(sPokemonJumpGfx, *xCoords, MON_Y, i);
         xCoords++;
     }
 }
@@ -3750,9 +3769,14 @@ static int DoSameJumpTimeBonus(u8 flags)
         flags >>= 1;
     }
 
-    ShowBonus(numPlayers - 2);
+    ShowBonus(numPlayers - MIN_PLAYERS_FOR_BONUS);
     return numPlayers;
 }
+
+#define SCORE_X 108
+#define SCORE_Y 6
+#define JUMPS_IN_ROW_X 30
+#define JUMPS_IN_ROW_Y SCORE_Y
 
 static void InitDigitPrinters(void)
 {
@@ -3763,8 +3787,8 @@ static void InitDigitPrinters(void)
         .priority = 1,
         .oamCount = 5,
         .xDelta = 8,
-        .x = 108,
-        .y = 6,
+        .x = SCORE_X,
+        .y = SCORE_Y,
         .spriteSheet = (void *) &sSpriteSheet_Digits,
         .spritePal = &sSpritePalette_Digits,
     };
@@ -3773,8 +3797,8 @@ static void InitDigitPrinters(void)
     DigitObjUtil_CreatePrinter(WIN_POINTS, 0, &template);
 
     template.oamCount = 4;
-    template.x = 30;
-    template.y = 6;
+    template.x = JUMPS_IN_ROW_X;
+    template.y = JUMPS_IN_ROW_Y;
     DigitObjUtil_CreatePrinter(WIN_TIMES, 0, &template);
 }
 
@@ -3892,25 +3916,29 @@ static void DrawPlayerNameWindows(void)
     CopyBgTilemapBufferToVram(BG_INTERFACE);
 }
 
+#define BONUS_Y_OFFSET     40
+#define BONUS_SCROLL_SPEED 0x80
+#define BONUS_DURATION     32
+
 static void ShowBonus(u8 bonusId)
 {
     sPokemonJumpGfx->bonusTimer = 0;
     ChangeBgX(BG_BONUSES, (bonusId / 2) * 256 * 256, BG_COORD_SET);
-    ChangeBgY(BG_BONUSES, (((bonusId % 2) * 256) - 40) * 256, BG_COORD_SET);
+    ChangeBgY(BG_BONUSES, (((bonusId % 2) * 256) - BONUS_Y_OFFSET) * 256, BG_COORD_SET);
     ShowBg(BG_BONUSES);
     CreateTask(Task_UpdateBonus, 4);
 }
 
 static bool32 UpdateBonus(void)
 {
-    if (sPokemonJumpGfx->bonusTimer >= 32)
+    if (sPokemonJumpGfx->bonusTimer >= BONUS_DURATION)
     {
         return FALSE;
     }
     else
     {
-        ChangeBgY(BG_BONUSES, 128, BG_COORD_ADD);
-        if (++sPokemonJumpGfx->bonusTimer >= 32)
+        ChangeBgY(BG_BONUSES, BONUS_SCROLL_SPEED, BG_COORD_ADD);
+        if (++sPokemonJumpGfx->bonusTimer >= BONUS_DURATION)
             HideBg(BG_BONUSES);
         return TRUE;
     }
@@ -3933,10 +3961,10 @@ struct MonInfoPacket
 static void SendPacket_MonInfo(struct PokemonJump_MonInfo *monInfo)
 {
     struct MonInfoPacket packet;
-    packet.id = PACKET_MON_INFO,
-    packet.species = monInfo->species,
-    packet.otId = monInfo->otId,
-    packet.personality = monInfo->personality,
+    packet.id = PACKET_MON_INFO;
+    packet.species = monInfo->species;
+    packet.otId = monInfo->otId;
+    packet.personality = monInfo->personality;
     Rfu_SendPacket(&packet);
 }
 
@@ -4113,11 +4141,20 @@ static bool32 TryUpdateRecords(u32 jumpScore, u16 jumpsInRow, u16 excellentsInRo
     bool32 newRecord = FALSE;
 
     if (records->bestJumpScore < jumpScore && jumpScore <= MAX_JUMP_SCORE)
-        records->bestJumpScore = jumpScore, newRecord = TRUE;
+    {
+        records->bestJumpScore = jumpScore;
+        newRecord = TRUE;
+    }
     if (records->jumpsInRow < jumpsInRow && jumpsInRow <= MAX_JUMPS)
-        records->jumpsInRow = jumpsInRow, newRecord = TRUE;
+    {
+        records->jumpsInRow = jumpsInRow;
+        newRecord = TRUE;
+    }
     if (records->excellentsInRow < excellentsInRow && excellentsInRow <= MAX_JUMPS)
-        records->excellentsInRow = excellentsInRow, newRecord = TRUE;
+    {
+        records->excellentsInRow = excellentsInRow;
+        newRecord = TRUE;
+    }
 
     return newRecord;
 }
@@ -4151,6 +4188,10 @@ static const u8 *const sRecordsTexts[] = {gText_JumpsInARow, gText_BestScore2, g
 #define tState data[0]
 #define tWindowId data[1]
 
+#define RECORD_DIGITS 5
+#define RECORD_TEXT_Y 25
+#define RECORD_TEXT_SPACING 16
+
 static void Task_ShowPokemonJumpRecords(u8 taskId)
 {
     struct WindowTemplate window;
@@ -4164,7 +4205,7 @@ static void Task_ShowPokemonJumpRecords(u8 taskId)
         width = GetStringWidth(FONT_NORMAL, gText_PkmnJumpRecords, 0);
         for (i = 0; i < ARRAY_COUNT(sRecordsTexts); i++)
         {
-            widthCurr = GetStringWidth(FONT_NORMAL, sRecordsTexts[i], 0) + 38;
+            widthCurr = GetStringWidth(FONT_NORMAL, sRecordsTexts[i], 0) + 8 + RECORD_DIGITS * 6; // Space, then digits 6 pixels wide
             if (widthCurr > width)
                 width = widthCurr;
         }
@@ -4219,11 +4260,11 @@ static void PrintRecordsText(u16 windowId, int width)
     AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_PkmnJumpRecords, GetStringCenterAlignXOffset(FONT_NORMAL, gText_PkmnJumpRecords, width * 8), 1, TEXT_SKIP_DRAW, NULL);
     for (i = 0; i < ARRAY_COUNT(sRecordsTexts); i++)
     {
-        AddTextPrinterParameterized(windowId, FONT_NORMAL, sRecordsTexts[i], 0, 25 + (i * 16), TEXT_SKIP_DRAW, NULL);
-        ConvertIntToDecimalStringN(gStringVar1, recordNums[i], STR_CONV_MODE_LEFT_ALIGN, 5);
+        AddTextPrinterParameterized(windowId, FONT_NORMAL, sRecordsTexts[i], 0, RECORD_TEXT_Y + (i * RECORD_TEXT_SPACING), TEXT_SKIP_DRAW, NULL);
+        ConvertIntToDecimalStringN(gStringVar1, recordNums[i], STR_CONV_MODE_LEFT_ALIGN, RECORD_DIGITS);
         TruncateToFirstWordOnly(gStringVar1);
         x = (width * 8) - GetStringWidth(FONT_NORMAL, gStringVar1, 0);
-        AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar1, x, 25 + (i * 16), TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar1, x, RECORD_TEXT_Y + (i * RECORD_TEXT_SPACING), TEXT_SKIP_DRAW, NULL);
     }
     PutWindowTilemap(windowId);
 }

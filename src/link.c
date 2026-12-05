@@ -772,9 +772,11 @@ static int AreAnyLinkPlayersUsingVersions(u32 version1, u32 version2)
     return -1;
 }
 
-u32 LinkDummy_Return2(void)
+// In GF's code, a Japanese build checks every player's language.
+// Other builds always return LINK_LANGUAGE_NOT_JAPANESE.
+u32 GetLinkLanguageMismatch(void)
 {
-    return 2;
+    return LINK_LANGUAGE_NOT_JAPANESE;
 }
 
 static bool32 UNUSED IsFullLinkGroupWithNoRS(void)

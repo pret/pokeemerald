@@ -3262,8 +3262,7 @@ static void SpriteCB_LogoLetter(struct Sprite *sprite)
         if (sprite->sLetterId < 4)
         {
             // Is in first 4 letters, i.e. "Game"
-            s16 temp = sprite->x2;
-            sprite->x2 = -temp;
+            sprite->x2 *= -1;
         }
         if (sprite->affineAnimEnded)
             DestroySprite(sprite);
