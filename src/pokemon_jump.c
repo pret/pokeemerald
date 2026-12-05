@@ -1023,31 +1023,33 @@ static bool32 GameRound_Leader(void)
     {
         sPokemonJump->comm.data = sPokemonJump->vineTimer;
         sPokemonJump->nextFuncId = FUNC_WAIT_ROUND;
+        return FALSE;
     }
-    else if (UpdateVineHitStates())
-    {
-        return TRUE;
-    }
-    else
+
+    if (!UpdateVineHitStates())
     {
         // Someone hit the vine
         ResetVineAfterHit();
         sPokemonJump->nextFuncId = FUNC_GAME_OVER;
+        return FALSE;
     }
 
-    return FALSE;
+    return TRUE;
 }
 
 static bool32 GameRound_Member(void)
 {
     if (!HandleSwingRound())
-        ;
-    else if (UpdateVineHitStates())
-        return TRUE;
-    else // Someone hit the vine
-        ResetVineAfterHit();
+        return FALSE;
 
-    return FALSE;
+    if (!UpdateVineHitStates())
+    {
+        // Someone hit the vine
+        ResetVineAfterHit();
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
 static bool32 GameOver_Leader(void)
@@ -1376,10 +1378,10 @@ static bool32 HandleSwingRound(void)
     switch (sPokemonJump->helperState)
     {
     case 0:
-        if (IsPlayersMonState(MONSTATE_NORMAL))
-            sPokemonJump->helperState++;
-        else
-            break;
+        if (!IsPlayersMonState(MONSTATE_NORMAL))
+            return TRUE;
+
+        sPokemonJump->helperState++;
         // fall through
     case 1:
         if (JOY_NEW(A_BUTTON))
@@ -1496,7 +1498,6 @@ static bool32 TryGivePrize(void)
                 else
                 {
                     sPokemonJump->helperState = 6; // Exit
-                    break;
                 }
             }
             else
@@ -2207,11 +2208,9 @@ static bool32 AreLinkQueuesEmpty(void)
 
 static int GetNumPlayersForBonus(u8 *atJumpPeak)
 {
-    int i = 0;
-    int flags = 0;
-    int count = 0;
+    int i, flags, count;
 
-    for (; i < MAX_RFU_PLAYERS; i++)
+    for (i = 0, flags = 0, count = 0; i < MAX_RFU_PLAYERS; i++)
     {
         if (atJumpPeak[i])
         {
@@ -3469,8 +3468,9 @@ static bool32 ResetVineGfx(void)
             }
         }
         UpdateVineSwing(sPokemonJumpGfx->vineState);
-        if (sPokemonJumpGfx->vineState != VINE_UPSWING_LOW)
-            break;
+        if (sPokemonJumpGfx->vineState == VINE_UPSWING_LOW)
+            return FALSE;
+        break;
     case 1:
         return FALSE;
     }
@@ -3571,14 +3571,13 @@ static bool32 RemoveMessageWindow(void)
     switch (sPokemonJumpGfx->msgWindowState)
     {
     case 0:
-        if (!IsDma3ManagerBusyWithBgCopy())
-        {
-            RemoveWindow(sPokemonJumpGfx->msgWindowId);
-            sPokemonJumpGfx->msgWindowId = WINDOW_NONE;
-            sPokemonJumpGfx->msgWindowState++;
-        }
-        else
+        if (IsDma3ManagerBusyWithBgCopy())
             break;
+
+        RemoveWindow(sPokemonJumpGfx->msgWindowId);
+        sPokemonJumpGfx->msgWindowId = WINDOW_NONE;
+        sPokemonJumpGfx->msgWindowState++;
+        // fall through
     case 1:
         return FALSE;
     }
@@ -3933,10 +3932,10 @@ struct MonInfoPacket
 static void SendPacket_MonInfo(struct PokemonJump_MonInfo *monInfo)
 {
     struct MonInfoPacket packet;
-    packet.id = PACKET_MON_INFO,
-    packet.species = monInfo->species,
-    packet.otId = monInfo->otId,
-    packet.personality = monInfo->personality,
+    packet.id = PACKET_MON_INFO;
+    packet.species = monInfo->species;
+    packet.otId = monInfo->otId;
+    packet.personality = monInfo->personality;
     Rfu_SendPacket(&packet);
 }
 
@@ -4113,11 +4112,20 @@ static bool32 TryUpdateRecords(u32 jumpScore, u16 jumpsInRow, u16 excellentsInRo
     bool32 newRecord = FALSE;
 
     if (records->bestJumpScore < jumpScore && jumpScore <= MAX_JUMP_SCORE)
-        records->bestJumpScore = jumpScore, newRecord = TRUE;
+    {
+        records->bestJumpScore = jumpScore;
+        newRecord = TRUE;
+    }
     if (records->jumpsInRow < jumpsInRow && jumpsInRow <= MAX_JUMPS)
-        records->jumpsInRow = jumpsInRow, newRecord = TRUE;
+    {
+        records->jumpsInRow = jumpsInRow;
+        newRecord = TRUE;
+    }
     if (records->excellentsInRow < excellentsInRow && excellentsInRow <= MAX_JUMPS)
-        records->excellentsInRow = excellentsInRow, newRecord = TRUE;
+    {
+        records->excellentsInRow = excellentsInRow;
+        newRecord = TRUE;
+    }
 
     return newRecord;
 }

@@ -1351,21 +1351,17 @@ void DrawTextWindowAndBufferTiles(const u8 *string, void *dst, u8 zero1, u8 zero
     tileBytesToBuffer = bytesToBuffer;
     if (tileBytesToBuffer > 6u)
         tileBytesToBuffer = 6;
-    remainingBytes = bytesToBuffer - 6;
-    if (tileBytesToBuffer > 0)
+    for (i = 0; i < tileBytesToBuffer; i++)
     {
-        for (i = tileBytesToBuffer; i != 0; i--)
-        {
-            CpuCopy16(tileData1, dst, 0x80);
-            CpuCopy16(tileData2, dst + 0x80, 0x80);
-            tileData1 += 0x80;
-            tileData2 += 0x80;
-            dst += 0x100;
-        }
+        CpuCopy16(tileData1, dst, 0x80);
+        CpuCopy16(tileData2, dst + 0x80, 0x80);
+        tileData1 += 0x80;
+        tileData2 += 0x80;
+        dst += 0x100;
     }
 
     // Never used. bytesToBuffer is always passed <= 6, so remainingBytes is always <= 0 here
-    if (remainingBytes > 0)
+    if ((remainingBytes = bytesToBuffer - 6) > 0)
         CpuFill16((zero2 << 4) | zero2, dst, (u32)(remainingBytes) * 0x100);
 
     RemoveWindow(windowId);
@@ -4200,9 +4196,7 @@ static void SetPartySlotTilemap(u8 partyId, bool8 hasMon)
     else
         data = sPartySlotEmpty_Tilemap;
 
-    index = 3 * (3 * (partyId - 1) + 1);
-    index *= 4;
-    index += 7;
+    index = 7 + (1 + (partyId - 1) * 3) * 12;
     for (i = 0; i < 3; i++)
     {
         for (j = 0; j < 4; j++)
@@ -4874,7 +4868,8 @@ static void DestroyMovingMonIcon(void)
 
 static void MovePartySprites(s16 yDelta)
 {
-    u16 i, posY;
+    u16 i;
+    s16 posY;
 
     for (i = 0; i < PARTY_SIZE; i++)
     {
@@ -4882,8 +4877,7 @@ static void MovePartySprites(s16 yDelta)
         {
             sStorage->partySprites[i]->y += yDelta;
             posY = sStorage->partySprites[i]->y + sStorage->partySprites[i]->y2 + sStorage->partySprites[i]->centerToCornerVecY;
-            posY += 16;
-            if (posY > 192)
+            if (posY < -16 || posY > 176)
                 sStorage->partySprites[i]->invisible = TRUE;
             else
                 sStorage->partySprites[i]->invisible = FALSE;
@@ -5522,11 +5516,10 @@ static void InitBoxTitle(u8 boxId)
 
 static void CreateIncomingBoxTitle(u8 boxId, s8 direction)
 {
-    u16 palOffset;
-    s16 x, adjustedX;
-    u16 i;
     struct SpriteSheet spriteSheet = {sStorage->boxTitleTiles, 0x200, GFXTAG_BOX_TITLE};
     struct SpriteTemplate template = sSpriteTemplate_BoxTitle;
+    u16 palOffset, spriteId, i;
+    s16 x, adjustedX;
 
     sStorage->boxTitleCycleId = (sStorage->boxTitleCycleId == 0);
     if (sStorage->boxTitleCycleId == 0)
@@ -5547,14 +5540,12 @@ static void CreateIncomingBoxTitle(u8 boxId, s8 direction)
     LoadSpriteSheet(&spriteSheet);
     LoadPalette(sBoxTitleColors[GetBoxWallpaper(boxId)], palOffset, sizeof(sBoxTitleColors[0]));
     x = GetBoxTitleBaseX(GetBoxNamePtr(boxId));
-    adjustedX = x;
-    adjustedX += direction * 192;
+    adjustedX = x + direction * 192;
 
     // Title is split across two sprites
     for (i = 0; i < 2; i++)
     {
-        u8 spriteId = CreateSprite(&template, i * 32 + adjustedX, 28, 24);
-
+        spriteId = CreateSprite(&template, adjustedX + i * 32, 28, 24);
         sStorage->nextBoxTitleSprites[i] = &gSprites[spriteId];
         sStorage->nextBoxTitleSprites[i]->sSpeed = (-direction) * 6;
         sStorage->nextBoxTitleSprites[i]->sIncomingX = i * 32 + x;
