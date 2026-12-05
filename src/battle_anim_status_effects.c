@@ -26,187 +26,6 @@ static void Task_DoStatusAnimation(u8 taskId);
 static void AnimFlashingCircleImpact(struct Sprite *sprite);
 static void AnimFlashingCircleImpact_Step(struct Sprite *sprite);
 
-static const union AnimCmd sAnim_FlickeringOrb[] =
-{
-    ANIMCMD_FRAME(0, 3),
-    ANIMCMD_FRAME(4, 3),
-    ANIMCMD_FRAME(8, 3),
-    ANIMCMD_FRAME(12, 3),
-    ANIMCMD_JUMP(0)
-};
-
-static const union AnimCmd *const sAnims_FlickeringOrb[] =
-{
-    sAnim_FlickeringOrb
-};
-
-// Unused
-static const struct SpriteTemplate sFlickeringOrbSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_ORB,
-    .paletteTag = ANIM_TAG_ORB,
-    .oam = &gOamData_AffineOff_ObjNormal_16x16,
-    .anims = sAnims_FlickeringOrb,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimTranslateLinearAndFlicker,
-};
-
-// Unused
-static const struct SpriteTemplate sFlickeringOrbFlippedSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_ORB,
-    .paletteTag = ANIM_TAG_ORB,
-    .oam = &gOamData_AffineOff_ObjNormal_16x16,
-    .anims = sAnims_FlickeringOrb,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimTranslateLinearAndFlicker_Flipped,
-};
-
-static const union AnimCmd sAnim_WeatherBallNormal[] =
-{
-    ANIMCMD_FRAME(0, 3),
-    ANIMCMD_JUMP(0)
-};
-
-static const union AnimCmd *const sAnims_WeatherBallNormal[] =
-{
-    sAnim_WeatherBallNormal
-};
-
-const struct SpriteTemplate gWeatherBallUpSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_WEATHER_BALL,
-    .paletteTag = ANIM_TAG_WEATHER_BALL,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = sAnims_WeatherBallNormal,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimWeatherBallUp,
-};
-
-const struct SpriteTemplate gWeatherBallNormalDownSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_WEATHER_BALL,
-    .paletteTag = ANIM_TAG_WEATHER_BALL,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = sAnims_WeatherBallNormal,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimWeatherBallDown,
-};
-
-static const union AnimCmd sAnim_SpinningSparkle[] =
-{
-    ANIMCMD_FRAME(0, 3),
-    ANIMCMD_FRAME(16, 3),
-    ANIMCMD_FRAME(32, 3),
-    ANIMCMD_FRAME(48, 3),
-    ANIMCMD_FRAME(64, 3),
-    ANIMCMD_END
-};
-
-static const union AnimCmd *const sAnims_SpinningSparkle[] =
-{
-    sAnim_SpinningSparkle
-};
-
-const struct SpriteTemplate gSpinningSparkleSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_SPARKLE_4,
-    .paletteTag = ANIM_TAG_SPARKLE_4,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = sAnims_SpinningSparkle,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimSpinningSparkle,
-};
-
-// Unused
-static const struct SpriteTemplate sFlickeringFootSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_MONSTER_FOOT,
-    .paletteTag = ANIM_TAG_MONSTER_FOOT,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimTranslateLinearAndFlicker,
-};
-
-static const union AnimCmd sAnim_FlickeringImpact_0[] =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_JUMP(0)
-};
-
-static const union AnimCmd sAnim_FlickeringImpact_1[] =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_JUMP(0)
-};
-
-static const union AnimCmd sAnim_FlickeringImpact_2[] =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_JUMP(0)
-};
-
-static const union AnimCmd *const sAnims_FlickeringImpact[] =
-{
-    sAnim_FlickeringImpact_0,
-    sAnim_FlickeringImpact_1,
-    sAnim_FlickeringImpact_2,
-};
-
-// Unused
-static const struct SpriteTemplate sFlickeringImpactSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_IMPACT,
-    .paletteTag = ANIM_TAG_IMPACT,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = sAnims_FlickeringImpact,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimTranslateLinearAndFlicker,
-};
-
-static const union AnimCmd sAnim_FlickeringShrinkOrb[] =
-{
-    ANIMCMD_FRAME(0, 15),
-    ANIMCMD_JUMP(0)
-};
-
-static const union AnimCmd *const sAnims_FlickeringShrinkOrb[] =
-{
-    sAnim_FlickeringShrinkOrb
-};
-
-static const union AffineAnimCmd sAffineAnim_FlickeringShrinkOrb[] =
-{
-    AFFINEANIMCMD_FRAME(96, 96, 0, 0),
-    AFFINEANIMCMD_FRAME(2, 2, 0, 1),
-    AFFINEANIMCMD_JUMP(1)
-};
-
-static const union AffineAnimCmd *const sAffineAnims_FlickeringShrinkOrb[] =
-{
-    sAffineAnim_FlickeringShrinkOrb
-};
-
-// Unused
-static const struct SpriteTemplate sFlickeringShrinkOrbSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_ORB,
-    .paletteTag = ANIM_TAG_ORB,
-    .oam = &gOamData_AffineDouble_ObjNormal_16x16,
-    .anims = sAnims_FlickeringShrinkOrb,
-    .images = NULL,
-    .affineAnims = sAffineAnims_FlickeringShrinkOrb,
-    .callback = AnimTranslateLinearAndFlicker_Flipped,
-};
-
 static const struct Subsprite sFrozenIceCubeSubsprites[] =
 {
     {
@@ -270,6 +89,20 @@ static const struct SpriteTemplate sFlashingCircleImpactSpriteTemplate =
     .callback = AnimFlashingCircleImpact,
 };
 
+#define sAngle         data[0]
+#define sRiseSpeed     data[1] // 8 bits of fraction
+#define sTimer         data[2]
+#define sRiseY         data[5] // 8 bits of fraction
+#define sDelay         data[6]
+#define sFreeResources data[7] // Set on the last circle, which frees the shared graphics
+
+#define tBattler   data[0]
+#define tColor     data[1]
+#define tTimer     data[2]
+#define tCycles    data[3]
+#define tBlend     data[4]
+#define tFadingOut data[5]
+
 static u8 UNUSED Task_FlashingCircleImpacts(u8 battler, bool8 red)
 {
     u8 battlerSpriteId = gBattlerSpriteIds[battler];
@@ -279,73 +112,80 @@ static u8 UNUSED Task_FlashingCircleImpacts(u8 battler, bool8 red)
 
     LoadCompressedSpriteSheetUsingHeap(&gBattleAnimPicTable[GET_TRUE_SPRITE_INDEX(ANIM_TAG_CIRCLE_IMPACT)]);
     LoadCompressedSpritePaletteUsingHeap(&gBattleAnimPaletteTable[GET_TRUE_SPRITE_INDEX(ANIM_TAG_CIRCLE_IMPACT)]);
-    gTasks[taskId].data[0] = battler;
+    gTasks[taskId].tBattler = battler;
     if (red)
     {
-        gTasks[taskId].data[1] = RGB_RED;
+        gTasks[taskId].tColor = RGB_RED;
         for (i = 0; i < 10; i++)
         {
             spriteId = CreateSprite(&sFlashingCircleImpactSpriteTemplate, gSprites[battlerSpriteId].x, gSprites[battlerSpriteId].y + 32, 0);
-            gSprites[spriteId].data[0] = i * 51;
-            gSprites[spriteId].data[1] = -256;
+            gSprites[spriteId].sAngle = i * 51;
+            gSprites[spriteId].sRiseSpeed = -256;
             gSprites[spriteId].invisible = TRUE;
             if (i > 4)
-                gSprites[spriteId].data[6] = 21;
+                gSprites[spriteId].sDelay = 21;
         }
     }
     else
     {
-        gTasks[taskId].data[1] = RGB_BLUE;
+        gTasks[taskId].tColor = RGB_BLUE;
         for (i = 0; i < 10; i++)
         {
             spriteId = CreateSprite(&sFlashingCircleImpactSpriteTemplate, gSprites[battlerSpriteId].x, gSprites[battlerSpriteId].y - 32, 0);
-            gSprites[spriteId].data[0] = i * 51;
-            gSprites[spriteId].data[1] = 256;
+            gSprites[spriteId].sAngle = i * 51;
+            gSprites[spriteId].sRiseSpeed = 256;
             gSprites[spriteId].invisible = TRUE;
             if (i > 4)
-                gSprites[spriteId].data[6] = 21;
+                gSprites[spriteId].sDelay = 21;
         }
     }
-    gSprites[spriteId].data[7] = 1;
+    gSprites[spriteId].sFreeResources = 1;
     return taskId;
 }
 
 static void Task_UpdateFlashingCircleImpacts(u8 taskId)
 {
-    if (gTasks[taskId].data[2] == 2)
+    if (gTasks[taskId].tTimer == 2)
     {
-        gTasks[taskId].data[2] = 0;
-        BlendPalette(OBJ_PLTT_ID(gTasks[taskId].data[0]), 16, gTasks[taskId].data[4], gTasks[taskId].data[1]);
-        if (gTasks[taskId].data[5] == 0)
+        gTasks[taskId].tTimer = 0;
+        BlendPalette(OBJ_PLTT_ID(gTasks[taskId].tBattler), 16, gTasks[taskId].tBlend, gTasks[taskId].tColor);
+        if (gTasks[taskId].tFadingOut == 0)
         {
-            gTasks[taskId].data[4]++;
-            if (gTasks[taskId].data[4] > 8)
-                gTasks[taskId].data[5] ^= 1;
+            gTasks[taskId].tBlend++;
+            if (gTasks[taskId].tBlend > 8)
+                gTasks[taskId].tFadingOut ^= 1;
         }
         else
         {
-            u16 var = gTasks[taskId].data[4];
+            u16 previousCountdown = gTasks[taskId].tBlend;
 
-            gTasks[taskId].data[4]--;
-            if (gTasks[taskId].data[4] < 0)
+            gTasks[taskId].tBlend--;
+            if (gTasks[taskId].tBlend < 0)
             {
-                gTasks[taskId].data[4] = var;
-                gTasks[taskId].data[5] ^= 1;
-                gTasks[taskId].data[3]++;
-                if (gTasks[taskId].data[3] == 2)
+                gTasks[taskId].tBlend = previousCountdown;
+                gTasks[taskId].tFadingOut ^= 1;
+                gTasks[taskId].tCycles++;
+                if (gTasks[taskId].tCycles == 2)
                     DestroyTask(taskId);
             }
         }
     }
     else
     {
-        gTasks[taskId].data[2]++;
+        gTasks[taskId].tTimer++;
     }
 }
 
+#undef tBattler
+#undef tColor
+#undef tTimer
+#undef tCycles
+#undef tBlend
+#undef tFadingOut
+
 static void AnimFlashingCircleImpact(struct Sprite *sprite)
 {
-    if (sprite->data[6] == 0)
+    if (sprite->sDelay == 0)
     {
         sprite->invisible = FALSE;
         sprite->callback = AnimFlashingCircleImpact_Step;
@@ -353,30 +193,43 @@ static void AnimFlashingCircleImpact(struct Sprite *sprite)
     }
     else
     {
-        sprite->data[6]--;
+        sprite->sDelay--;
     }
 }
 
 static void AnimFlashingCircleImpact_Step(struct Sprite *sprite)
 {
-    sprite->x2 = Cos(sprite->data[0], 32);
-    sprite->y2 = Sin(sprite->data[0], 8);
-    if (sprite->data[0] < 128)
+    sprite->x2 = Cos(sprite->sAngle, 32);
+    sprite->y2 = Sin(sprite->sAngle, 8);
+    if (sprite->sAngle < 128)
         sprite->subpriority = 29;
     else
         sprite->subpriority = 31;
-    sprite->data[0] = (sprite->data[0] + 8) & 0xFF;
-    sprite->data[5] += sprite->data[1];
-    sprite->y2 += sprite->data[5] >> 8;
-    sprite->data[2]++;
-    if (sprite->data[2] == 52)
+    sprite->sAngle = (sprite->sAngle + 8) & 0xFF;
+    sprite->sRiseY += sprite->sRiseSpeed;
+    sprite->y2 += sprite->sRiseY >> 8;
+    sprite->sTimer++;
+    if (sprite->sTimer == 52)
     {
-        if (sprite->data[7])
+        if (sprite->sFreeResources)
             DestroySpriteAndFreeResources(sprite);
         else
             DestroySprite(sprite);
     }
 }
+
+#undef sAngle
+#undef sRiseSpeed
+#undef sTimer
+#undef sRiseY
+#undef sDelay
+#undef sFreeResources
+
+#define tTimer           data[1]
+#define tColorTimer      data[2]
+#define tColorCycles     data[3]
+#define tNumLoops        data[4]
+#define tIceCubeSpriteId data[15]
 
 void AnimTask_FrozenIceCube(u8 taskId)
 {
@@ -392,23 +245,23 @@ void AnimTask_FrozenIceCube(u8 taskId)
     if (GetSpriteTileStartByTag(ANIM_TAG_ICE_CUBE) == 0xFFFF)
         gSprites[spriteId].invisible = TRUE;
     SetSubspriteTables(&gSprites[spriteId], sFrozenIceCubeSubspriteTable);
-    gTasks[taskId].data[15] = spriteId;
+    gTasks[taskId].tIceCubeSpriteId = spriteId;
     gTasks[taskId].func = AnimTask_FrozenIceCube_Step1;
 }
 
 static void AnimTask_FrozenIceCube_Step1(u8 taskId)
 {
-    gTasks[taskId].data[1]++;
-    if (gTasks[taskId].data[1] == 10)
+    gTasks[taskId].tTimer++;
+    if (gTasks[taskId].tTimer == 10)
     {
         gTasks[taskId].func = AnimTask_FrozenIceCube_Step2;
-        gTasks[taskId].data[1] = 0;
+        gTasks[taskId].tTimer = 0;
     }
     else
     {
-        u8 var = gTasks[taskId].data[1];
+        u8 iceAlpha = gTasks[taskId].tTimer;
 
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(var, 16 - var));
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(iceAlpha, 16 - iceAlpha));
     }
 }
 
@@ -416,10 +269,10 @@ static void AnimTask_FrozenIceCube_Step2(u8 taskId)
 {
     u8 palIndex = IndexOfSpritePaletteTag(ANIM_TAG_ICE_CUBE);
 
-    if (gTasks[taskId].data[1]++ > 13)
+    if (gTasks[taskId].tTimer++ > 13)
     {
-        gTasks[taskId].data[2]++;
-        if (gTasks[taskId].data[2] == 3)
+        gTasks[taskId].tColorTimer++;
+        if (gTasks[taskId].tColorTimer == 3)
         {
             u16 temp;
 
@@ -428,16 +281,16 @@ static void AnimTask_FrozenIceCube_Step2(u8 taskId)
             gPlttBufferFaded[OBJ_PLTT_ID(palIndex) + 14] = gPlttBufferFaded[OBJ_PLTT_ID(palIndex) + 15];
             gPlttBufferFaded[OBJ_PLTT_ID(palIndex) + 15] = temp;
 
-            gTasks[taskId].data[2] = 0;
-            gTasks[taskId].data[3]++;
-            if (gTasks[taskId].data[3] == 3)
+            gTasks[taskId].tColorTimer = 0;
+            gTasks[taskId].tColorCycles++;
+            if (gTasks[taskId].tColorCycles == 3)
             {
-                gTasks[taskId].data[3] = 0;
-                gTasks[taskId].data[1] = 0;
-                gTasks[taskId].data[4]++;
-                if (gTasks[taskId].data[4] == 2)
+                gTasks[taskId].tColorCycles = 0;
+                gTasks[taskId].tTimer = 0;
+                gTasks[taskId].tNumLoops++;
+                if (gTasks[taskId].tNumLoops == 2)
                 {
-                    gTasks[taskId].data[1] = 9;
+                    gTasks[taskId].tTimer = 9;
                     gTasks[taskId].func = AnimTask_FrozenIceCube_Step3;
                 }
             }
@@ -447,37 +300,43 @@ static void AnimTask_FrozenIceCube_Step2(u8 taskId)
 
 static void AnimTask_FrozenIceCube_Step3(u8 taskId)
 {
-    gTasks[taskId].data[1]--;
-    if (gTasks[taskId].data[1] == -1)
+    gTasks[taskId].tTimer--;
+    if (gTasks[taskId].tTimer == -1)
     {
         gTasks[taskId].func = AnimTask_FrozenIceCube_Step4;
-        gTasks[taskId].data[1] = 0;
+        gTasks[taskId].tTimer = 0;
     }
     else
     {
-        u8 var = gTasks[taskId].data[1];
+        u8 iceAlpha = gTasks[taskId].tTimer;
 
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(var, 16 - var));
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(iceAlpha, 16 - iceAlpha));
     }
 }
 
 static void AnimTask_FrozenIceCube_Step4(u8 taskId)
 {
-    gTasks[taskId].data[1]++;
-    if (gTasks[taskId].data[1] == 37)
+    gTasks[taskId].tTimer++;
+    if (gTasks[taskId].tTimer == 37)
     {
-        u8 spriteId = gTasks[taskId].data[15];
+        u8 spriteId = gTasks[taskId].tIceCubeSpriteId;
 
         FreeSpriteOamMatrix(&gSprites[spriteId]);
         DestroySprite(&gSprites[spriteId]);
     }
-    else if (gTasks[taskId].data[1] == 39)
+    else if (gTasks[taskId].tTimer == 39)
     {
         SetGpuReg(REG_OFFSET_BLDCNT, 0);
         SetGpuReg(REG_OFFSET_BLDALPHA, 0);
         DestroyAnimVisualTask(taskId);
     }
 }
+
+#undef tTimer
+#undef tColorTimer
+#undef tColorCycles
+#undef tNumLoops
+#undef tIceCubeSpriteId
 
 void AnimTask_StatsChange(u8 taskId)
 {
@@ -540,6 +399,8 @@ void AnimTask_StatsChange(u8 taskId)
 
 #undef CASE
 
+#define tBattler data[0]
+
 void LaunchStatusAnimation(u8 battler, u8 statusAnimId)
 {
     u8 taskId;
@@ -548,7 +409,7 @@ void LaunchStatusAnimation(u8 battler, u8 statusAnimId)
     gBattleAnimTarget = battler;
     LaunchBattleAnimation(gBattleAnims_StatusConditions, statusAnimId, FALSE);
     taskId = CreateTask(Task_DoStatusAnimation, 10);
-    gTasks[taskId].data[0] = battler;
+    gTasks[taskId].tBattler = battler;
 }
 
 static void Task_DoStatusAnimation(u8 taskId)
@@ -556,7 +417,9 @@ static void Task_DoStatusAnimation(u8 taskId)
     gAnimScriptCallback();
     if (!gAnimScriptActive)
     {
-        gBattleSpritesDataPtr->healthBoxesData[gTasks[taskId].data[0]].statusAnimActive = FALSE;
+        gBattleSpritesDataPtr->healthBoxesData[gTasks[taskId].tBattler].statusAnimActive = FALSE;
         DestroyTask(taskId);
     }
 }
+
+#undef tBattler
