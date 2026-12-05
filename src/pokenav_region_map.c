@@ -637,8 +637,11 @@ static u32 LoopedTask_DecompressCityMaps(s32 taskState)
 static void DrawCityMap(struct Pokenav_RegionMapGfx *state, mapsec_s32_t mapSecId, int pos)
 {
     int i;
-    for (i = 0; i < NUM_CITY_MAPS && (sPokenavCityMaps[i].mapSecId != mapSecId || sPokenavCityMaps[i].index != pos); i++)
-        ;
+    for (i = 0; i < NUM_CITY_MAPS; i++)
+    {
+        if (sPokenavCityMaps[i].mapSecId == mapSecId && sPokenavCityMaps[i].index == pos)
+            break;
+    }
 
     if (i == NUM_CITY_MAPS)
         return;
