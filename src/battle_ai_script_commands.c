@@ -575,8 +575,6 @@ static void BattleAI_DoAIProcessing(void)
     {
         switch (AI_THINKING_STRUCT->aiState)
         {
-            case AIState_DoNotProcess: // Needed to match.
-                break;
             case AIState_SettingUp:
                 gAIScriptPtr = gBattleAI_ScriptsTable[AI_THINKING_STRUCT->aiLogicId]; // set AI ptr to logic ID.
                 if (gBattleMons[sBattler_AI].pp[AI_THINKING_STRUCT->movesetIndex] == 0)
@@ -610,6 +608,8 @@ static void BattleAI_DoAIProcessing(void)
 
                     AI_THINKING_STRUCT->aiAction &= ~(AI_ACTION_DONE);
                 }
+                break;
+            case AIState_FinishedProcessing:
                 break;
         }
     }
@@ -1406,8 +1406,11 @@ static void Cmd_get_ability(void)
 
 static void Cmd_check_ability(void)
 {
-    u32 battler = BattleAI_GetWantedBattler(gAIScriptPtr[1]);
-    u32 ability = gAIScriptPtr[2];
+    u8 battler;
+    u8 ability;
+
+    battler = BattleAI_GetWantedBattler(gAIScriptPtr[1]);
+    ability = gAIScriptPtr[2];
 
     if (gAIScriptPtr[1] == AI_TARGET || gAIScriptPtr[1] == AI_TARGET_PARTNER)
     {
@@ -1427,9 +1430,8 @@ static void Cmd_check_ability(void)
         {
             if (gSpeciesInfo[gBattleMons[battler].species].abilities[1] != ABILITY_NONE)
             {
-                u8 abilityDummyVariable = ability; // Needed to match.
-                if (gSpeciesInfo[gBattleMons[battler].species].abilities[0] != abilityDummyVariable
-                && gSpeciesInfo[gBattleMons[battler].species].abilities[1] != abilityDummyVariable)
+                if (gSpeciesInfo[gBattleMons[battler].species].abilities[0] != gAIScriptPtr[2]
+                && gSpeciesInfo[gBattleMons[battler].species].abilities[1] != gAIScriptPtr[2])
                 {
                     ability = gSpeciesInfo[gBattleMons[battler].species].abilities[0];
                 }

@@ -509,11 +509,14 @@ static void ConditionGraph_CalcLine(struct ConditionGraph *graph, u16 *scanline,
     else if (xIncrement > 0)
     {
         overflowScanline += (top - CONDITION_GRAPH_TOP_Y) * 2;
-        // Less readable than the other loops, but it has to be written this way to match.
-        for (i = 0; i < height; overflowScanline[dir] = SHIFT_RIGHT_ADJUSTED(x, 10) + dir, x += xIncrement, overflowScanline += 2, i++)
+        for (i = 0; i < height; i++)
         {
             if (x >= (CONDITION_GRAPH_CENTER_X << 10))
                 break;
+
+            overflowScanline[dir] = SHIFT_RIGHT_ADJUSTED(x, 10) + dir;
+            x += xIncrement;
+            overflowScanline += 2;
         }
 
         graph->bottom = top + i;

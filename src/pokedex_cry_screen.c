@@ -397,11 +397,10 @@ static void DrawWaveformSegment(u8 position, u8 amplitude)
     u8 currentPointY;
     u8 nybble;
     u16 offset;
-    u16 temp;
     u8 y;
 
-    temp = (amplitude + 127) * 256;
-    y = temp / 1152.0;
+    y = amplitude + 127;
+    y = (y << 8) / 1152.0;
     if (y > WAVEFORM_WINDOW_HEIGHT - 1)
         y = WAVEFORM_WINDOW_HEIGHT - 1;
     currentPointY = y;

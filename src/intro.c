@@ -2961,12 +2961,12 @@ static void SpriteCB_WaterDrop_DangleFromLeaf(struct Sprite *sprite)
 {
     if (sprite->data[0] != 2)
     {
-        s16 r2;
+        u16 angle;
 
         sprite->data[4] += 8;
-        r2 = gSineTable[(u8)sprite->data[4]] / 16 + 64;
-        sprite->x2 = gSineTable[(u8)(r2 + 64)] / 64;
-        sprite->y2 = gSineTable[(u8)r2] / 64;
+        angle = 16 * gSineTable[(u8)sprite->data[4]] / 256 + 64;
+        sprite->x2 = 4 * gSineTable[(u8)(angle + 64)] / 256;
+        sprite->y2 = 4 * gSineTable[(u8)angle] / 256;
     }
     else
     {
@@ -3262,8 +3262,7 @@ static void SpriteCB_LogoLetter(struct Sprite *sprite)
         if (sprite->sLetterId < 4)
         {
             // Is in first 4 letters, i.e. "Game"
-            s16 temp = sprite->x2;
-            sprite->x2 = -temp;
+            sprite->x2 *= -1;
         }
         if (sprite->affineAnimEnded)
             DestroySprite(sprite);
