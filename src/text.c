@@ -650,8 +650,7 @@ void ClearTextSpan(struct TextPrinter *textPrinter, u32 width)
 {
     struct Window *window;
     struct Bitmap pixels_data;
-    struct TextGlyph *glyph;
-    u8 *glyphHeight;
+    s32 x, y, w, h;
 
     if (sLastTextBgColor != TEXT_COLOR_TRANSPARENT)
     {
@@ -659,17 +658,12 @@ void ClearTextSpan(struct TextPrinter *textPrinter, u32 width)
         pixels_data.pixels = window->tileData;
         pixels_data.width = window->window.width << 3;
         pixels_data.height = window->window.height << 3;
+        x = textPrinter->printerTemplate.currentX;
+        y = textPrinter->printerTemplate.currentY;
+        w = width;
+        h = gCurGlyph.height;
 
-        glyph = &gCurGlyph;
-        glyphHeight = &glyph->height;
-
-        FillBitmapRect4Bit(
-            &pixels_data,
-            textPrinter->printerTemplate.currentX,
-            textPrinter->printerTemplate.currentY,
-            width,
-            *glyphHeight,
-            sLastTextBgColor);
+        FillBitmapRect4Bit(&pixels_data, x, y, w, h, sLastTextBgColor);
     }
 }
 
@@ -1076,9 +1070,7 @@ static u16 RenderText(struct TextPrinter *textPrinter)
                 return RENDER_REPEAT;
             case EXT_CTRL_CODE_CLEAR_TO:
                 {
-                    widthHelper = *textPrinter->printerTemplate.currentChar;
-                    widthHelper += textPrinter->printerTemplate.x;
-                    textPrinter->printerTemplate.currentChar++;
+                    widthHelper = *textPrinter->printerTemplate.currentChar++ + textPrinter->printerTemplate.x;
                     width = widthHelper - textPrinter->printerTemplate.currentX;
                     if (width > 0)
                     {
@@ -1230,7 +1222,6 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
     int temp;
     int temp2;
     u8 line;
-    int strPos;
     u8 lineWidths[8];
     const u8 *strLocal;
 
@@ -1240,11 +1231,11 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
     width = 0;
     line = 0;
     strLocal = str;
-    strPos = 0;
+    i = 0;
 
     do
     {
-        temp = strLocal[strPos++];
+        temp = strLocal[i++];
         switch (temp)
         {
         case CHAR_NEWLINE:
@@ -1254,14 +1245,14 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
             line++;
             break;
         case EXT_CTRL_CODE_BEGIN:
-            temp2 = strLocal[strPos++];
+            temp2 = strLocal[i++];
             switch (temp2)
             {
             case EXT_CTRL_CODE_COLOR_HIGHLIGHT_SHADOW:
-                ++strPos;
+                ++i;
             case EXT_CTRL_CODE_PLAY_BGM:
             case EXT_CTRL_CODE_PLAY_SE:
-                ++strPos;
+                ++i;
             case EXT_CTRL_CODE_COLOR:
             case EXT_CTRL_CODE_HIGHLIGHT:
             case EXT_CTRL_CODE_SHADOW:
@@ -1275,7 +1266,7 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
             case EXT_CTRL_CODE_SKIP_TO:
             case EXT_CTRL_CODE_CLEAR_TO:
             case EXT_CTRL_CODE_MIN_LETTER_SPACING:
-                ++strPos;
+                ++i;
                 break;
             case EXT_CTRL_CODE_RESET_FONT:
             case EXT_CTRL_CODE_PAUSE_UNTIL_PRESS:
@@ -1289,24 +1280,25 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
             break;
         case CHAR_DYNAMIC:
         case PLACEHOLDER_BEGIN:
-            ++strPos;
+            ++i;
             break;
         case CHAR_PROMPT_SCROLL:
         case CHAR_PROMPT_CLEAR:
             break;
         case CHAR_KEYPAD_ICON:
         case CHAR_EXTRA_SYMBOL:
-            ++strPos;
+            ++i;
         default:
             ++width;
             break;
         }
     } while (temp != EOS);
 
-    for (width = 0, strPos = 0; strPos < 8; ++strPos)
+    width = 0;
+    for (i = 0; i < (int)ARRAY_COUNT(lineWidths); i++)
     {
-        if (width < lineWidths[strPos])
-            width = lineWidths[strPos];
+        if (width < lineWidths[i])
+            width = lineWidths[i];
     }
 
     return (u8)(GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH) + letterSpacing) * width;
@@ -1423,8 +1415,7 @@ s32 GetStringWidth(u8 fontId, const u8 *str, s16 letterSpacing)
                     localLetterSpacing = GetFontAttribute(*str, FONTATTR_LETTER_SPACING);
                 break;
             case EXT_CTRL_CODE_CLEAR:
-                glyphWidth = *++str;
-                lineWidth += glyphWidth;
+                lineWidth += *++str;
                 break;
             case EXT_CTRL_CODE_SKIP_TO:
                 lineWidth = *++str;

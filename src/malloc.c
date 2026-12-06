@@ -46,10 +46,10 @@ void PutFirstMemBlockHeader(void *block, u32 size)
 
 void *AllocInternal(void *heapStart, u32 size)
 {
-    struct MemBlock *pos = (struct MemBlock *)heapStart;
-    struct MemBlock *head = pos;
+    struct MemBlock *head = (struct MemBlock *)heapStart;
+    struct MemBlock *pos = head;
     struct MemBlock *splitBlock;
-    u32 foundBlockSize;
+    u32 remainingSize;
 
     // Alignment
     if (size & 3)
@@ -58,38 +58,31 @@ void *AllocInternal(void *heapStart, u32 size)
     for (;;)
     {
         // Loop through the blocks looking for unused block that's big enough.
-
-        if (!pos->flag)
+        if (!pos->flag && pos->size >= size)
         {
-            foundBlockSize = pos->size;
-
-            if (foundBlockSize >= size)
+            if (pos->size - size < 2 * sizeof(struct MemBlock))
             {
-                if (foundBlockSize - size < 2 * sizeof(struct MemBlock))
-                {
-                    // The block isn't much bigger than the requested size,
-                    // so just use it.
-                    pos->flag = TRUE;
-                }
-                else
-                {
-                    // The block is significantly bigger than the requested
-                    // size, so split the rest into a separate block.
-                    foundBlockSize -= sizeof(struct MemBlock);
-                    foundBlockSize -= size;
+                // The block isn't much bigger than the requested size,
+                // so just use it.
+                pos->flag = TRUE;
+                return pos->data;
+            }
+            else
+            {
+                // The block is significantly bigger than the requested
+                // size, so split the rest into a separate block.
+                remainingSize = pos->size - (size + sizeof(struct MemBlock));
+                splitBlock = (struct MemBlock *)(pos->data + size);
 
-                    splitBlock = (struct MemBlock *)(pos->data + size);
+                pos->flag = TRUE;
+                pos->size = size;
 
-                    pos->flag = TRUE;
-                    pos->size = size;
+                PutMemBlockHeader(splitBlock, pos, pos->next, remainingSize);
 
-                    PutMemBlockHeader(splitBlock, pos, pos->next, foundBlockSize);
+                pos->next = splitBlock;
 
-                    pos->next = splitBlock;
-
-                    if (splitBlock->next != head)
-                        splitBlock->next->prev = splitBlock;
-                }
+                if (splitBlock->next != head)
+                    splitBlock->next->prev = splitBlock;
 
                 return pos->data;
             }

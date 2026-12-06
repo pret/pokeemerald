@@ -391,8 +391,7 @@ void SortSprites(void)
         if (sprite1->oam.affineMode == ST_OAM_AFFINE_DOUBLE
          && sprite1->oam.size == ST_OAM_SIZE_3)
         {
-            u32 shape = sprite1->oam.shape;
-            if (shape == ST_OAM_SQUARE || shape == ST_OAM_V_RECTANGLE)
+            if (sprite1->oam.shape == ST_OAM_SQUARE || sprite1->oam.shape == ST_OAM_V_RECTANGLE)
             {
                 if (sprite1Y > 128)
                     sprite1Y = sprite1Y - 256;
@@ -402,8 +401,7 @@ void SortSprites(void)
         if (sprite2->oam.affineMode == ST_OAM_AFFINE_DOUBLE
          && sprite2->oam.size == ST_OAM_SIZE_3)
         {
-            u32 shape = sprite2->oam.shape;
-            if (shape == ST_OAM_SQUARE || shape == ST_OAM_V_RECTANGLE)
+            if (sprite2->oam.shape == ST_OAM_SQUARE || sprite2->oam.shape == ST_OAM_V_RECTANGLE)
             {
                 if (sprite2Y > 128)
                     sprite2Y = sprite2Y - 256;
@@ -444,8 +442,7 @@ void SortSprites(void)
             if (sprite1->oam.affineMode == ST_OAM_AFFINE_DOUBLE
              && sprite1->oam.size == ST_OAM_SIZE_3)
             {
-                u32 shape = sprite1->oam.shape;
-                if (shape == ST_OAM_SQUARE || shape == ST_OAM_V_RECTANGLE)
+                if (sprite1->oam.shape == ST_OAM_SQUARE || sprite1->oam.shape == ST_OAM_V_RECTANGLE)
                 {
                     if (sprite1Y > 128)
                         sprite1Y = sprite1Y - 256;
@@ -455,8 +452,7 @@ void SortSprites(void)
             if (sprite2->oam.affineMode == ST_OAM_AFFINE_DOUBLE
              && sprite2->oam.size == ST_OAM_SIZE_3)
             {
-                u32 shape = sprite2->oam.shape;
-                if (shape == ST_OAM_SQUARE || shape == ST_OAM_V_RECTANGLE)
+                if (sprite2->oam.shape == ST_OAM_SQUARE || sprite2->oam.shape == ST_OAM_V_RECTANGLE)
                 {
                     if (sprite2Y > 128)
                         sprite2Y = sprite2Y - 256;
