@@ -275,9 +275,15 @@ struct ContestTV
     bool8 madeExcitingAppeal:1;
 };
 
-struct ContestUnused
+struct ContestTvDebugData
 {
-    u8 filler[12];
+    u8 champion;
+    u8 loser;
+    u8 round1Placing;
+    u8 round2Placing;
+    u8 championEvent;
+    u16 mostUsedMove;
+    u8 loserEvent;
 };
 
 struct ContestResources
@@ -290,7 +296,7 @@ struct ContestResources
     struct ContestGraphicsState *gfxState;
     struct ContestMoveAnimData *moveAnim;
     struct ContestTV *tv;
-    struct ContestUnused *unused;
+    struct ContestTvDebugData *tvDebug;
     u8 *contestBgTilemaps[CONTESTANT_COUNT];
     void *boxBlinkTiles1;
     void *boxBlinkTiles2;
@@ -337,6 +343,7 @@ void CreateContestMonFromParty(u8 partyIndex);
 void SetContestants(u8 contestType, u8 rank);
 void SetLinkAIContestants(u8 contestType, u8 rank, bool32 isPostgame);
 u8 GetContestEntryEligibility(struct Pokemon *pkmn);
+u16 CalculateContestantRound1Points(u8 who, u8 contestCategory);
 void CalculateRound1Points(u8 contestCategory);
 bool8 IsSpeciesNotUnown(u16 species);
 bool8 Contest_IsMonsTurnDisabled(u8 contestant);
@@ -354,5 +361,8 @@ bool8 SaveContestWinner(u8 rank);
 u8 GetContestWinnerSaveIdx(u8 rank, bool8 shift);
 void ClearContestWinnerPicsInContestHall(void);
 void StripPlayerAndMonNamesForLinkContest(struct ContestPokemon *mon, s32 language);
+#ifdef DEBUG
+void DebugCalculateContestFinalScores(void);
+#endif
 
 #endif //GUARD_CONTEST_H

@@ -61,22 +61,6 @@ struct SioInfo
     u8 filler[92];
 };
 
-// Struct is mostly empty, presumably because usage of
-// its fields was largely removed before release
-struct RfuDebug
-{
-    u8 unused0[6];
-    u16 recvCount;
-    u8 unused1[6];
-    vu8 unkFlag;
-    u8 childJoinCount;
-    u8 unused2[84];
-    u16 blockSendFailures;
-    u8 unused3[29];
-    u8 blockSendTime;
-    u8 unused4[88];
-};
-
 COMMON_DATA u32 gRfuAPIBuffer[RFU_API_BUFF_SIZE_RAM / 4] = {0};
 COMMON_DATA struct RfuManager gRfu = {0};
 
@@ -87,7 +71,7 @@ static u16 sResendBlock16[CMD_LENGTH];
 EWRAM_DATA struct RfuGameData gHostRfuGameData = {};
 EWRAM_DATA u8 gHostRfuUsername[RFU_USER_NAME_LENGTH] = {};
 static EWRAM_DATA INIT_PARAM sRfuReqConfig = {};
-static EWRAM_DATA struct RfuDebug sRfuDebug = {};
+EWRAM_DATA struct RfuDebug gRfuDebug = {};
 
 static void ResetSendDataManager(struct RfuBlockSend *);
 static void InitChildRecvBuffers(void);
@@ -395,6 +379,9 @@ static void SetLinkPlayerIdsFromSlots(s32 baseSlots, s32 addSlots)
             if (baseSlots & 1)
             {
                 gRfu.linkPlayerIdx[i] = baseId;
+#ifdef DEBUG
+                gRfuDebug.firstStrength[baseId - 1] = gRfuLinkStatus->strength[i];
+#endif
                 baseId++;
             }
         }
@@ -421,7 +408,12 @@ static void SetLinkPlayerIdsFromSlots(s32 baseSlots, s32 addSlots)
         for (addSlots &= ~baseSlots, i = 0; i < RFU_CHILD_MAX; addSlots >>= 1, i++)
         {
             if (addSlots & 1)
+            {
+#ifdef DEBUG
+                gRfuDebug.firstStrength[newId - 1] = gRfuLinkStatus->strength[i];
+#endif
                 gRfu.linkPlayerIdx[i] = newId++;
+            }
         }
     }
 }
@@ -469,10 +461,10 @@ static void Task_ChildSearchForParent(u8 taskId)
         rfu_UNI_setSendData(bmChildSlot, gRfu.childSendBuffer,  sizeof(gRfu.childSendBuffer));
         gTasks[taskId].data[1] = 8;
         DestroyTask(taskId);
-        if (sRfuDebug.childJoinCount == 0)
+        if (gRfuDebug.childJoinCount == 0)
         {
             Debug_PrintEmpty();
-            sRfuDebug.childJoinCount++;
+            gRfuDebug.childJoinCount++;
         }
         CreateTask(Task_PlayerExchange, 5);
         break;
@@ -503,6 +495,13 @@ static void InitParentSendData(void)
     gRfu.parentSlots = acceptSlot;
     SetLinkPlayerIdsFromSlots(acceptSlot, -1);
     gRfu.parentChild = MODE_PARENT;
+#ifdef DEBUG
+    if (gRfuDebug.childJoinCount == 0)
+    {
+        gRfuDebug.childJoinCount++;
+        Debug_PrintEmpty();
+    }
+#endif
 }
 
 #define tConnectingForChat data[7]
@@ -521,6 +520,10 @@ static void Task_UnionRoomListen(u8 taskId)
         rfu_LMAN_initializeRFU(&sRfuReqConfig);
         gRfu.state = RFUSTATE_INIT_END;
         gTasks[taskId].data[1] = 1;
+#ifdef DEBUG
+        gRfuDebug.firstStrength[0] = gRfuDebug.firstStrength[1] = gRfuDebug.firstStrength[2] = gRfuDebug.firstStrength[3] = 0;
+        gRfuDebug.firstChildId[0] = gRfuDebug.firstChildId[1] = gRfuDebug.firstChildId[2] = gRfuDebug.firstChildId[3] = 0;
+#endif
         break;
     case RFUSTATE_INIT_END:
         break;
@@ -588,7 +591,7 @@ static void MSCCallback_Child(u16 REQ_commandID)
     {
         gRfu.childSendCount++;
         RfuRecvQueue_Enqueue(&gRfu.recvQueue, gRfu.childRecvQueue);
-        sRfuDebug.recvCount++;
+        gRfuDebug.recvCount++;
         UpdateBackupQueue();
         rfu_UNI_readySendData(gRfu.childSlot);
         rfu_UNI_clearRecvNewDataFlag(gRfu.childSlot);
@@ -842,7 +845,7 @@ static bool32 RfuMain2_Parent(void)
         if ((lman.parentAck_flag & gRfu.parentSlots) == gRfu.parentSlots)
         {
             gRfu.parentMain2Failed = FALSE;
-            sRfuDebug.recvCount++;
+            gRfuDebug.recvCount++;
             flags = lman.acceptSlot_flag;
             for (i = 0; i < RFU_CHILD_MAX; i++)
             {
@@ -878,7 +881,7 @@ static bool32 RfuMain2_Parent(void)
             CallRfuFunc();
             if (gRfu.nextChildBits && !gRfu.stopNewConnections)
             {
-                sRfuDebug.unkFlag = FALSE;
+                gRfuDebug.unkFlag = FALSE;
                 rfu_clearSlot(TYPE_UNI_SEND | TYPE_UNI_RECV, gRfu.parentSendSlot);
                 for (i = 0; i < RFU_CHILD_MAX; i++)
                 {
@@ -918,6 +921,14 @@ static void ChildBuildSendCmd(u16 *sendCmd, u8 *dst)
             dst[2 * i + 1] = sendCmd[i] >> 8;
             dst[2 * i + 0] = sendCmd[i];
         }
+#ifdef DEBUG
+        for (i = 15; i > 0; i--)
+        {
+            gRfuDebug.sendCmdHistory[i][0] = gRfuDebug.sendCmdHistory[i - 1][0];
+            gRfuDebug.sendCmdHistory[i][1] = gRfuDebug.sendCmdHistory[i - 1][1];
+        }
+        gRfuDebug.sendCmdHistory[0][0] = sendCmd[0];
+#endif
     }
     else
     {
@@ -1050,6 +1061,10 @@ bool32 IsSendingKeysToRfu(void)
 
 void StartSendingKeysToRfu(void)
 {
+#ifndef NDEBUG
+    if (gRfu.callback != NULL)
+        DebugAssert("../../source/rfu.c", 1510, "Rfu.RfuFunc == NULL", TRUE);
+#endif
     gRfu.callback = SendKeysToRfu;
 }
 
@@ -1289,13 +1304,18 @@ void Rfu_SendPacket(void *data)
 bool32 Rfu_InitBlockSend(const u8 *src, size_t size)
 {
     bool8 r4;
+
+#ifndef NDEBUG
+    if (size > 252)
+        DebugAssert("../../source/rfu.c", 1877, "size<=252", TRUE);
+#endif
     if (gRfu.callback != NULL)
         return FALSE;
     if (gSendCmd[0] != 0)
         return FALSE;
     if (gRfu.sendBlock.sending)
     {
-        sRfuDebug.blockSendTime++;
+        gRfuDebug.blockSendTime++;
         return FALSE;
     }
     r4 = (size % 12) != 0;
@@ -1367,7 +1387,7 @@ static void SendLastBlock(void)
             if (gRfu.recvBlock[mpId].receivedFlags != sAllBlocksReceived[gRfu.recvBlock[mpId].count])
             {
                 HandleSendFailure(mpId, gRfu.recvBlock[mpId].receivedFlags);
-                sRfuDebug.blockSendFailures++;
+                gRfuDebug.blockSendFailures++;
             }
             else
             {
@@ -1986,6 +2006,10 @@ static void Task_PlayerExchangeChat(u8 taskId)
 
 static void RfuCheckErrorStatus(void)
 {
+#ifdef DEBUG
+    int i;
+#endif
+
     if (gRfu.errorState == RFU_ERROR_STATE_OCCURRED && lman.childClockSlave_flag == 0)
     {
         if (gMain.callback2 == CB2_MysteryGiftEReader || lman.init_param->mboot_flag)
@@ -1994,6 +2018,10 @@ static void RfuCheckErrorStatus(void)
         gMain.savedCallback = CB2_LinkError;
         SetLinkErrorBuffer((gRfu.errorInfo << 16) | (gRfu.errorParam0 << 8) | gRfu.errorParam1, gRfu.recvQueue.count, gRfu.sendQueue.count, RfuGetStatus() == RFU_STATUS_CONNECTION_ERROR);
         gRfu.errorState = RFU_ERROR_STATE_PROCESSED;
+#ifdef DEBUG
+        for (i = 1; i < MAX_RFU_PLAYERS; i++)
+            gRfuDebug.firstChildId[i - 1] = gLinkPlayers[i].trainerId & 0xFFFF;
+#endif
         CloseLink();
     }
     else if (gRfu.sendQueue.full == TRUE || gRfu.recvQueue.full == TRUE)
@@ -2995,7 +3023,7 @@ static void UNUSED Debug_PrintStatus(void)
     }
 }
 
-static u32 UNUSED GetRfuSendQueueLength(void)
+u32 GetRfuSendQueueLength(void)
 {
     return gRfu.sendQueue.count;
 }
@@ -3009,3 +3037,47 @@ static void Task_Idle(u8 taskId)
 {
 
 }
+
+#ifdef DEBUG
+u8 GetRfuFirstStrength(int id)
+{
+    return gRfuDebug.firstStrength[id];
+}
+
+u16 GetRfuFirstChildId(int n)
+{
+    return gRfuDebug.firstChildId[n];
+}
+
+EWRAM_DATA u16 gDebugRfuQueueWatch[100] = {0};
+EWRAM_DATA u16 *gDebugRfuQueueWatchPtr = NULL;
+
+void Task_DebugRfuQueueWatch(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        gDebugRfuQueueWatchPtr = gDebugRfuQueueWatch;
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        gDebugRfuQueueWatch[gTasks[taskId].data[1]++] = gRfu.recvQueue.count | (gRfu.sendQueue.count << 8);
+        if (gTasks[taskId].data[1] == 100)
+            gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+u32 GetRfuCallback(void)
+{
+    return (u32)gRfu.callback;
+}
+
+u32 GetRfuStandbyFlags(void)
+{
+    return (gRfu.allReadyNum << 24) | (gRfu.readyExitStandby[0] << 0) | (gRfu.readyExitStandby[1] << 4) | (gRfu.readyExitStandby[2] << 8) | (gRfu.readyExitStandby[3] << 12);
+}
+#endif

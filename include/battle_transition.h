@@ -79,4 +79,6 @@ enum {
     B_TRANSITION_GROUP_E_READER,
 };
 
+void TestBattleTransition(u8 transitionId);
+
 #endif // GUARD_BATTLE_TRANSITION_H

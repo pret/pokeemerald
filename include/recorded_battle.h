@@ -7,6 +7,9 @@ extern u8 gRecordedBattleMultiplayerId;
 
 #define B_RECORD_MODE_RECORDING 1
 #define B_RECORD_MODE_PLAYBACK 2
+#ifdef DEBUG
+#define B_RECORD_MODE_REC_PLAY 3
+#endif
 
 void RecordedBattle_Init(u8 mode);
 void RecordedBattle_SetTrainerInfo(void);
@@ -27,6 +30,9 @@ void RecordedBattle_SetFrontierPassFlagFromHword(u16 flags);
 u8 RecordedBattle_GetFrontierPassFlag(void);
 u8 GetBattleSceneInRecordedBattle(void);
 u8 GetTextSpeedInRecordedBattle(void);
+#ifdef DEBUG
+u8 DebugGetBattlerRecordSize(u8 battler);
+#endif
 void RecordedBattle_CopyBattlerMoves(void);
 void RecordedBattle_CheckMovesetChanges(u8 mode);
 u32 GetAiScriptsInRecordedBattle(void);

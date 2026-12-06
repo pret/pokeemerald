@@ -9,6 +9,11 @@
 #include "random.h"
 #include "decompress.h"
 #include "string_util.h"
+#ifdef DEBUG
+#include "battle_main.h"
+#include "debug_menu.h"
+#include "recorded_battle.h"
+#endif
 #include "event_data.h"
 #include "item_menu.h"
 #include "overworld.h"
@@ -123,6 +128,9 @@ static EWRAM_DATA struct {
 } sLinkErrorBuffer = {};
 static EWRAM_DATA u16 sReadyCloseLinkAttempts = 0; // never read
 static EWRAM_DATA void *sLinkErrorBgTilemapBuffer = NULL;
+#ifdef DEBUG
+EWRAM_DATA u16 gDebugSioWatchCount = 0;
+#endif
 
 static void InitLocalLinkPlayer(void);
 static void VBlankCB_LinkError(void);
@@ -136,7 +144,6 @@ static void LinkCB_BlockSend(void);
 static void LinkCB_BlockSendEnd(void);
 static void SetBlockReceivedFlag(u8);
 static u16 LinkTestCalcBlockChecksum(const u16 *, u16);
-static void LinkTest_PrintHex(u32, u8, u8, u8);
 static void LinkCB_RequestPlayerDataExchange(void);
 static void Task_PrintTestData(u8);
 
@@ -232,7 +239,9 @@ static const struct WindowTemplate sLinkErrorWindowTemplates[] = {
 };
 
 static const u8 sTextColors[] = { TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY };
-static const u8 sUnusedData[] = {0x00, 0xFF, 0xFE, 0xFF, 0x00};
+static const u8 sLinkErrorSpace[] = {CHAR_SPACE, EOS};
+static const u8 sLinkErrorNewline[] = {CHAR_NEWLINE, EOS};
+static const u8 sUnusedData = 0;
 
 bool8 IsWirelessAdapterConnected(void)
 {
@@ -255,7 +264,7 @@ void Task_DestroySelf(u8 taskId)
     DestroyTask(taskId);
 }
 
-static void InitLinkTestBG(u8 paletteNum, u8 bgNum, u8 screenBaseBlock, u8 charBaseBlock, u16 baseChar)
+void InitLinkTestBG(u8 paletteNum, u8 bgNum, u8 screenBaseBlock, u8 charBaseBlock, u16 baseChar)
 {
     LoadPalette(sLinkTestDigitsPal, BG_PLTT_ID(paletteNum), PLTT_SIZE_4BPP);
     DmaCopy16(3, sLinkTestDigitsGfx, (u16 *)BG_CHAR_ADDR(charBaseBlock) + (16 * baseChar), sizeof sLinkTestDigitsGfx);
@@ -288,7 +297,7 @@ static void UNUSED LoadLinkTestBgGfx(u8 paletteNum, u8 bgNum, u8 screenBaseBlock
     SetGpuReg(sBGControlRegs[bgNum], BGCNT_SCREENBASE(screenBaseBlock) | BGCNT_CHARBASE(charBaseBlock));
 }
 
-static void UNUSED LinkTestScreen(void)
+void LinkTestScreen(void)
 {
     int i;
 
@@ -622,6 +631,9 @@ static void ProcessRecvCmds(u8 unused)
                     else
                     {
                         SetBlockReceivedFlag(i);
+#ifdef DEBUG
+                        SioCheckFlagOn(i);
+#endif
                     }
                 }
             }
@@ -1143,7 +1155,7 @@ static void LinkTest_PrintChar(char val, u8 x, u8 y)
     vAddr[y * 32 + x] = (gLinkTestBGInfo.paletteNum << 12) | (val + gLinkTestBGInfo.baseChar);
 }
 
-static void LinkTest_PrintHex(u32 num, u8 x, u8 y, u8 length)
+void LinkTest_PrintHex(u32 num, u8 x, u8 y, u8 length)
 {
     char buff[16];
     int i;
@@ -1245,6 +1257,69 @@ static void Task_PrintTestData(u8 taskId)
         LinkTest_PrintHex(gLinkTestBlockChecksums[i], 10, 4 + i, 4);
 }
 
+#ifdef DEBUG
+EWRAM_DATA static int sMovePointsShowPlayer = 0;
+
+void Task_ShowBattleMovePoints(u8 taskId)
+{
+    int mon;
+    int move;
+    struct BattleTvMovePoints *points = &gBattleStruct->tvMovePoints;
+
+    for (mon = 0; mon < PARTY_SIZE; mon++)
+    {
+        for (move = 0; move < MAX_MON_MOVES; move++)
+        {
+            if (sMovePointsShowPlayer)
+            {
+                LinkTest_PrintInt(points->points[B_SIDE_PLAYER][mon * MAX_MON_MOVES + move], 10 + 5 * move, 8 + mon, 4);
+                LinkTest_PrintInt(points->points[B_SIDE_PLAYER][mon * MAX_MON_MOVES + move], 10 + 5 * move, 28 + mon, 4);
+                LinkTest_PrintInt(points->points[B_SIDE_PLAYER][mon * MAX_MON_MOVES + move], 10 + 5 * move, 48 + mon, 4);
+            }
+            else
+            {
+                LinkTest_PrintInt(points->points[B_SIDE_OPPONENT][mon * MAX_MON_MOVES + move], 10 + 5 * move, 1 + mon, 4);
+                LinkTest_PrintInt(points->points[B_SIDE_OPPONENT][mon * MAX_MON_MOVES + move], 10 + 5 * move, 21 + mon, 4);
+                LinkTest_PrintInt(points->points[B_SIDE_OPPONENT][mon * MAX_MON_MOVES + move], 10 + 5 * move, 41 + mon, 4);
+            }
+        }
+    }
+    sMovePointsShowPlayer ^= 1;
+    if (gMain.callback2 != CB2_HandleStartBattle
+     && gMain.callback2 != CB2_HandleStartMultiPartnerBattle
+     && gMain.callback2 != CB2_HandleStartMultiBattle
+     && gMain.callback2 != BattleMainCB2)
+        DestroyTask(taskId);
+}
+
+void Task_ShowBattleRngState(u8 taskId)
+{
+    LinkTest_PrintInt(gRandomCallCount, 0, 7, 4);
+    LinkTest_PrintInt(gRandomCallCount, 0, 27, 4);
+    LinkTest_PrintInt(gRandomCallCount, 0, 47, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(0), 0, 8, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(0), 0, 28, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(0), 0, 48, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(2), 0, 9, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(2), 0, 29, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(2), 0, 49, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(1), 0, 10, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(1), 0, 30, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(1), 0, 50, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(3), 0, 11, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(3), 0, 31, 4);
+    LinkTest_PrintInt(DebugGetBattlerRecordSize(3), 0, 51, 4);
+    LinkTest_PrintHex(gRngValue, 0, 12, 8);
+    LinkTest_PrintHex(gRngValue, 0, 32, 8);
+    LinkTest_PrintHex(gRngValue, 0, 52, 8);
+    if (gMain.callback2 != CB2_HandleStartBattle
+     && gMain.callback2 != CB2_HandleStartMultiPartnerBattle
+     && gMain.callback2 != CB2_HandleStartMultiBattle
+     && gMain.callback2 != BattleMainCB2)
+        DestroyTask(taskId);
+}
+#endif
+
 void SetLinkDebugValues(u32 seed, u32 flags)
 {
     gLinkDebugSeed = seed;
@@ -1299,9 +1374,14 @@ static u8 UNUSED GetSavedMultiplayerId(void)
 
 bool8 DoesLinkPlayerCountMatchSaved(void)
 {
-    int i;
-    u32 count = 0;
+    int i, count;
 
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_DEBUG)
+        return TRUE;
+#endif
+
+    count = 0;
     for (i = 0; i < gSavedLinkPlayerCount; i++)
     {
         if (gLinkPlayers[i].trainerId == sSavedLinkPlayers[i].trainerId)
@@ -1317,13 +1397,8 @@ bool8 DoesLinkPlayerCountMatchSaved(void)
             }
         }
     }
-    if (count == gSavedLinkPlayerCount)
-    {
-        if (GetLinkPlayerCount_2() == gSavedLinkPlayerCount)
-        {
-            return TRUE;
-        }
-    }
+    if (count == gSavedLinkPlayerCount && GetLinkPlayerCount_2() == gSavedLinkPlayerCount)
+        return TRUE;
     return FALSE;
 }
 
@@ -1639,6 +1714,14 @@ void CB2_LinkError(void)
 
 static void ErrorMsg_MoveCloserToPartner(void)
 {
+#ifdef DEBUG
+    u8 str[50];
+    u8 num[30];
+    u8 strength[RFU_CHILD_MAX];
+    u16 id[RFU_CHILD_MAX];
+    int i;
+#endif
+
     LoadBgTiles(0, sCommErrorBg_Gfx, 0x20, 0);
     DecompressAndLoadBgGfxUsingHeap(1, sWirelessLinkDisplayGfx, FALSE, 0, 0);
     CopyToBgTilemapBuffer(1, sWirelessLinkDisplayTilemap, 0, 0);
@@ -1648,6 +1731,43 @@ static void ErrorMsg_MoveCloserToPartner(void)
     FillWindowPixelBuffer(WIN_LINK_ERROR_BOTTOM, PIXEL_FILL(0));
     AddTextPrinterParameterized3(WIN_LINK_ERROR_TOP, FONT_SHORT_COPY_1, 2, 6, sTextColors, 0, gText_CommErrorEllipsis);
     AddTextPrinterParameterized3(WIN_LINK_ERROR_BOTTOM, FONT_SHORT_COPY_1, 2, 1, sTextColors, 0, gText_MoveCloserToLinkPartner);
+#ifdef DEBUG
+    StringCopy(str, sUnusedTransparentWhite);
+    ConvertIntToHexStringN(num, sLinkErrorBuffer.status, STR_CONV_MODE_LEADING_ZEROS, 8);
+    StringAppend(str, num);
+    StringAppend(str, sLinkErrorNewline);
+    ConvertIntToHexStringN(num, sLinkErrorBuffer.lastSendQueueCount, STR_CONV_MODE_LEADING_ZEROS, 2);
+    StringAppend(str, num);
+    StringAppend(str, sLinkErrorSpace);
+    ConvertIntToHexStringN(num, sLinkErrorBuffer.lastRecvQueueCount, STR_CONV_MODE_LEADING_ZEROS, 2);
+    StringAppend(str, num);
+    AddTextPrinterParameterized3(WIN_LINK_ERROR_BOTTOM, FONT_SMALL, 5, 28, sTextColors, 0, str);
+
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+    {
+        strength[i] = GetRfuFirstStrength(i);
+        id[i] = GetRfuFirstChildId(i);
+    }
+    str[0] = EOS;
+    if (strength[0] + strength[1] + strength[2] + strength[3] != 0)
+    {
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+        {
+            ConvertIntToDecimalStringN(num, id[i] % 1000, STR_CONV_MODE_LEADING_ZEROS, 3);
+            StringAppend(str, num);
+            StringAppend(str, sLinkErrorSpace);
+        }
+        StringAppend(str, sLinkErrorNewline);
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+        {
+            ConvertIntToHexStringN(num, strength[i], STR_CONV_MODE_LEADING_ZEROS, 2);
+            StringAppend(str, num);
+            StringAppend(str, sLinkErrorSpace);
+            StringAppend(str, sLinkErrorSpace);
+        }
+        AddTextPrinterParameterized3(WIN_LINK_ERROR_BOTTOM, FONT_SMALL, 100, 24, sTextColors, 0, str);
+    }
+#endif
     PutWindowTilemap(WIN_LINK_ERROR_TOP);
     PutWindowTilemap(WIN_LINK_ERROR_BOTTOM);
     CopyWindowToVram(WIN_LINK_ERROR_TOP, COPYWIN_NONE); // Does nothing
@@ -1656,10 +1776,27 @@ static void ErrorMsg_MoveCloserToPartner(void)
 
 static void ErrorMsg_CheckConnections(void)
 {
+#ifdef DEBUG
+    u8 str[30];
+    u8 num[30];
+#endif
+
     LoadBgTiles(0, sCommErrorBg_Gfx, 0x20, 0);
     FillWindowPixelBuffer(WIN_LINK_ERROR_MID, PIXEL_FILL(0));
     FillWindowPixelBuffer(WIN_LINK_ERROR_BOTTOM, PIXEL_FILL(0));
     AddTextPrinterParameterized3(WIN_LINK_ERROR_MID, FONT_SHORT_COPY_1, 2, 0, sTextColors, 0, gText_CommErrorCheckConnections);
+#ifdef DEBUG
+    StringCopy(str, sUnusedTransparentWhite);
+    ConvertIntToHexStringN(num, sLinkErrorBuffer.status, STR_CONV_MODE_LEADING_ZEROS, 8);
+    StringAppend(str, num);
+    StringAppend(str, sLinkErrorSpace);
+    ConvertIntToHexStringN(num, sLinkErrorBuffer.lastSendQueueCount, STR_CONV_MODE_LEADING_ZEROS, 2);
+    StringAppend(str, num);
+    StringAppend(str, sLinkErrorSpace);
+    ConvertIntToHexStringN(num, sLinkErrorBuffer.lastRecvQueueCount, STR_CONV_MODE_LEADING_ZEROS, 2);
+    StringAppend(str, num);
+    AddTextPrinterParameterized3(WIN_LINK_ERROR_BOTTOM, FONT_SMALL, 5, 32, sTextColors, 0, str);
+#endif
     PutWindowTilemap(WIN_LINK_ERROR_MID);
     PutWindowTilemap(WIN_LINK_ERROR_BOTTOM);
     CopyWindowToVram(WIN_LINK_ERROR_MID, COPYWIN_NONE); // Does nothing

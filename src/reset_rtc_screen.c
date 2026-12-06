@@ -1,4 +1,8 @@
 #include "global.h"
+#ifdef DEBUG
+#include "debug_menu_bmp.h"
+#include "script.h"
+#endif
 #include "reset_rtc_screen.h"
 #include "event_data.h"
 #include "main.h"
@@ -738,3 +742,112 @@ static void Task_ResetRtcScreen(u8 taskId)
         }
     }
 }
+
+#ifdef DEBUG
+void DebugStartResetRtcScreen(void)
+{
+    SetMainCallback2(CB2_InitResetRtcScreen);
+}
+
+static void Task_DebugSetGameTime(u8 no)
+{
+    s16 *twk;
+    twk = gTasks[no].data;
+    switch (twk[0])
+    {
+    case 0:
+        LoadMessageBoxAndBorderGfx();
+        twk[1] = CreateTask(Task_ResetRtc_Init, 80);
+        twk[0]++;
+        break;
+    case 1:
+        if (gTasks[twk[1]].data[0] == FALSE)
+            break;
+
+        if (gTasks[twk[1]].data[1] == TRUE)
+        {
+            RtcCalcLocalTimeOffset(gLocalTime.days, gLocalTime.hours, gLocalTime.minutes, gLocalTime.seconds);
+        }
+        DestroyTask(twk[1]);
+
+        UnlockPlayerFieldControls();
+        DestroyTask(no);
+    }
+}
+
+void DebugSetGameTime(void)
+{
+    RtcCalcLocalTime();
+    CreateTask(Task_DebugSetGameTime, 80);
+    LockPlayerFieldControls();
+}
+
+void DebugSetSavedGameTime(void)
+{
+    gLocalTime = gSaveBlock2Ptr->lastBerryTreeUpdate;
+    CreateTask(Task_DebugSetGameTime, 80);
+    LockPlayerFieldControls();
+}
+
+void Task_DebugRtcWatch(u8 no)
+{
+    s16 *wk = gTasks[no].data;
+    u8 *buf = gStringVar4;
+
+    void PrintDebugClockText(int index, int x, int y, const u8 *text)
+    {
+        AddTextPrinterParameterized(index, FONT_NORMAL, text, x * 8, 1 + y * 16, TEXT_SKIP_DRAW, NULL);
+    }
+
+    switch (wk[0])
+    {
+    case 0:
+        wk[0]++;
+        break;
+    case 1:
+        wk[15] = DebugMenu_CreateWindow(1, 9, 28, 10);
+        DrawStdWindowFrame(wk[15], FALSE);
+        ConvertIntToHexStringN(buf, RtcGetErrorStatus(), STR_CONV_MODE_LEADING_ZEROS, 4);
+        PrintDebugClockText(wk[15], 0, 0, buf);
+        PrintDebugClockText(wk[15], 11, 1, gText_Days);
+        PrintDebugClockText(wk[15], 19, 1, gText_TimeColon2);
+        PrintDebugClockText(wk[15], 0, 2, gText_RTCTime);
+        PrintDebugClockText(wk[15], 0, 3, gText_GameTime);
+        PrintDebugClockText(wk[15], 0, 4, gText_UpdatedTime);
+        ConvertIntToDecimalStringN(buf, gSaveBlock2Ptr->lastBerryTreeUpdate.days, STR_CONV_MODE_RIGHT_ALIGN, 4);
+        PrintDebugClockText(wk[15], 11, 4, buf);
+        FormatDecimalTime(buf, gSaveBlock2Ptr->lastBerryTreeUpdate.hours, gSaveBlock2Ptr->lastBerryTreeUpdate.minutes,
+                          gSaveBlock2Ptr->lastBerryTreeUpdate.seconds);
+        PrintDebugClockText(wk[15], 19, 4, buf);
+        CopyWindowToVram(wk[15], COPYWIN_FULL);
+        wk[0]++;
+        break;
+    case 2:
+        RtcCalcLocalTime();
+        FormatHexRtcTime(buf);
+        FormatDebugRtcDays(buf + 20);
+        FormatDecimalTime(buf + 40, gLocalTime.hours, gLocalTime.minutes, gLocalTime.seconds);
+        ConvertIntToDecimalStringN(buf + 60, gLocalTime.days, STR_CONV_MODE_RIGHT_ALIGN, 4);
+        if (gSaveBlock2Ptr->playTimeVBlanks == 0)
+        {
+            PrintDebugClockText(wk[15], 19, 2, buf);
+            PrintDebugClockText(wk[15], 11, 2, buf + 20);
+            PrintDebugClockText(wk[15], 19, 3, buf + 40);
+            PrintDebugClockText(wk[15], 11, 3, buf + 60);
+            CopyWindowToVram(wk[15], COPYWIN_GFX);
+        }
+        if (wk[1] >= 20)
+        {
+            wk[1]++;
+            break;
+        }
+        if (JOY_NEW(A_BUTTON | B_BUTTON))
+        {
+            HideChooseTimeWindow(wk[15]);
+            DestroyTask(no);
+            UnlockPlayerFieldControls();
+        }
+        break;
+    }
+}
+#endif

@@ -150,7 +150,7 @@ static u32 GetRewardType(struct WonderNewsMetadata *data)
             return NEWS_REWARD_SENT_SMALL;
         return NEWS_REWARD_SENT_BIG;
     default:
-        AGB_ASSERT(0);
+        AGB_ASSERT_EX(0, "../../source/menews_jisan.c", 384);
         return NEWS_REWARD_NONE;
     }
 }

@@ -478,7 +478,7 @@ u16 MysteryGift_GetCardStatFromLinkData(const struct MysteryGiftLinkGameData *da
     case CARD_STAT_MAX_STAMPS:
         return data->maxStamps;
     default:
-        AGB_ASSERT(0);
+        AGB_ASSERT_EX(0, "../../source/mevent.c", 847);
         return 0;
     }
 }
@@ -507,7 +507,7 @@ static void IncrementCardStat(u32 statType)
 
         if (stat == NULL)
         {
-            AGB_ASSERT(0);
+            AGB_ASSERT_EX(0, "../../source/mevent.c", 890);
         }
         else if (++(*stat) > MAX_WONDER_CARD_STAT)
         {
@@ -566,7 +566,7 @@ u16 MysteryGift_GetCardStat(u32 stat)
     }
     }
 
-    AGB_ASSERT(0);
+    AGB_ASSERT_EX(0, "../../source/mevent.c", 935);
     return 0;
 }
 
@@ -616,7 +616,7 @@ void MysteryGift_TryIncrementStat(u32 stat, u32 trainerId)
                                             ARRAY_COUNT(gSaveBlock1Ptr->mysteryGift.trainerIds[0]));
             break;
         default:
-            AGB_ASSERT(0);
+            AGB_ASSERT_EX(0, "../../source/mevent.c", 1010);
             break;
         }
     }
@@ -664,3 +664,63 @@ static void IncrementCardStatForNewTrainer(u32 stat, u32 trainerId, u32 *trainer
     if (RecordTrainerId(trainerId, trainerIds, size))
         IncrementCardStat(stat);
 }
+
+#ifdef DEBUG
+static EWRAM_DATA u32 (*sTestTrainerIds)[2][5] = NULL;
+
+static bool32 CompareTestData(const void *s1, const void *s2, u32 size)
+{
+    u32 i;
+
+    for (i = 0; i < size; i++)
+    {
+        if (((const u8 *)s1)[i] != ((const u8 *)s2)[i])
+            return FALSE;
+    }
+    return TRUE;
+}
+
+static bool32 TestUpdateCount(const u32 *input, const u32 answer[2][5])
+{
+    int i = 0;
+
+    sTestTrainerIds = &gSaveBlock1Ptr->mysteryGift.trainerIds;
+    sStatsEnabled = TRUE;
+    ClearSavedTrainerIds();
+    while (input[i] != 0xFFFFFFFF)
+    {
+        MysteryGift_TryIncrementStat(input[i], input[i + 1]);
+        i += 2;
+    }
+    return CompareTestData(gSaveBlock1Ptr->mysteryGift.trainerIds, answer, sizeof(gSaveBlock1Ptr->mysteryGift.trainerIds));
+}
+
+static const u32 sDebugCountInputs[] = {
+    CARD_STAT_NUM_TRADES,  1,
+    CARD_STAT_NUM_TRADES,  2,
+    CARD_STAT_NUM_TRADES,  3,
+    CARD_STAT_NUM_TRADES,  4,
+    CARD_STAT_NUM_TRADES,  5,
+    CARD_STAT_BATTLES_WON, 1,
+    CARD_STAT_BATTLES_WON, 2,
+    CARD_STAT_BATTLES_WON, 3,
+    CARD_STAT_BATTLES_WON, 4,
+    CARD_STAT_BATTLES_WON, 5,
+    CARD_STAT_NUM_TRADES,  5,
+    CARD_STAT_NUM_TRADES,  4,
+    CARD_STAT_NUM_TRADES,  3,
+    CARD_STAT_NUM_TRADES,  2,
+    CARD_STAT_NUM_TRADES,  1,
+    0xFFFFFFFF,
+};
+
+static const u32 sDebugCountAnswer[2][5] = {
+    {5, 4, 3, 2, 1},
+    {1, 2, 3, 4, 5},
+};
+
+bool32 DebugTestUpdateCount(void)
+{
+    return TestUpdateCount(sDebugCountInputs, sDebugCountAnswer);
+}
+#endif

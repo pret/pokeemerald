@@ -6,7 +6,9 @@
 // still has them in the ROM. This is because the developers forgot
 // to define NDEBUG before release, however this has been changed as
 // Ruby's actual debug build does not use the AGBPrint features.
+#ifndef DEBUG
 #define NDEBUG
+#endif
 
 // To enable printf debugging, comment out "#define NDEBUG". This allows
 // the various AGBPrint functions to be used. (See include/gba/isagbprint.h).
@@ -31,7 +33,11 @@
 //       Some emulators or real hardware might (and is allowed to) crash if they are used.
 //       AGB_PRINT is supported on respective debug units.
 
+#ifdef DEBUG
+#define LOG_HANDLER (LOG_HANDLER_AGB_PRINT)
+#else
 #define LOG_HANDLER (LOG_HANDLER_MGBA_PRINT)
+#endif
 #endif
 
 #define ENGLISH
@@ -42,6 +48,14 @@
 #else
 #define UNITS_METRIC
 #define CHAR_DEC_SEPARATOR CHAR_COMMA
+#endif
+
+// Game Freak kept editing the source after the US release to prepare the
+// European versions (marked localize_spec_mark(LANG_ALL) in their code).
+// These changes apply to every language. No English cartridge has them, but
+// the debug ROM was built from that later source, so DEBUG implies them.
+#ifdef DEBUG
+#define EU_CHANGES
 #endif
 
 // Uncomment to fix some identified minor bugs

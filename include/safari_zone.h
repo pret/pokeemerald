@@ -12,6 +12,10 @@ void ExitSafariMode(void);
 
 bool8 SafariZoneTakeStep(void);
 void SafariZoneRetirePrompt(void);
+#ifdef DEBUG
+extern u16 gSafariZoneStepCounter;
+bool32 GetInFrontFeederPokeblockAndSteps(void);
+#endif
 
 void CB2_EndSafariBattle(void);
 

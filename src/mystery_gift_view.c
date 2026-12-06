@@ -14,6 +14,11 @@
 #include "mystery_gift.h"
 #include "mystery_gift_menu.h"
 #include "mystery_gift_view.h"
+#ifdef DEBUG
+#include "event_data.h"
+#include "main.h"
+#include "constants/species.h"
+#endif
 #include "constants/rgb.h"
 #include "constants/mystery_gift.h"
 
@@ -173,6 +178,16 @@ static const struct SpriteTemplate sSpriteTemplate_StampShadow =
     .callback = SpriteCallbackDummy
 };
 
+#ifdef DEBUG
+static const u8 ALIGNED(4) sDebugDummyWarning[2 * WONDER_CARD_TEXT_LENGTH] = {
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 1,
+    0x06, 0x11, CHAR_DYNAMIC, 0, 8,
+    0x1F, 0x09, CHAR_DYNAMIC, 1, 8,
+    0x0A, 0x03, 0x06, 0x2E, CHAR_DYNAMIC, 2, 8,
+    0x13, 0x0D, 0x14,
+};
+#endif
+
 static const struct WonderGraphics sCardGraphics[NUM_WONDER_BGS] = {
     {.titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 0, .tiles = sWonderCardBgGfx1, .map = sWonderCardBgTilemap1, .pal = sWonderCardBgPal1},
     {.titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 1, .tiles = sWonderCardBgGfx2, .map = sWonderCardBgTilemap2, .pal = sWonderCardBgPal2},
@@ -186,11 +201,48 @@ static const struct WonderGraphics sCardGraphics[NUM_WONDER_BGS] = {
 
 bool32 WonderCard_Init(struct WonderCard *card, struct WonderCardMetadata *metadata)
 {
+#ifndef DEBUG
     if (card == NULL || metadata == NULL)
         return FALSE;
+#endif
     sWonderCardData = AllocZeroed(sizeof(*sWonderCardData));
     if (sWonderCardData == NULL)
         return FALSE;
+#ifdef DEBUG
+    if (card == NULL)
+    {
+        memset(&sWonderCardData->card, 0, sizeof(sWonderCardData->card));
+        memcpy(&sWonderCardData->cardMetadata, metadata, sizeof(sWonderCardData->cardMetadata));
+        sWonderCardData->card.bgType = gSpecialVar_0x8000 % NUM_WONDER_BGS;
+        gSpecialVar_0x8000 = (sWonderCardData->card.bgType + 1) % NUM_WONDER_BGS;
+        sWonderCardData->card.type = gSpecialVar_0x8001 % CARD_TYPE_COUNT;
+        if (JOY_HELD(R_BUTTON))
+            gSpecialVar_0x8001 = (sWonderCardData->card.type + 1) % CARD_TYPE_COUNT;
+        sWonderCardData->gfx = &sCardGraphics[sWonderCardData->card.bgType];
+        sWonderCardData->card.maxStamps = MAX_STAMP_CARD_STAMPS;
+        sWonderCardData->card.iconSpecies = SPECIES_BULBASAUR;
+        sWonderCardData->card.idNumber = 999999;
+        memset(sWonderCardData->card.titleText, 1, WONDER_CARD_TEXT_LENGTH);
+        memset(sWonderCardData->card.subtitleText, 2, WONDER_CARD_TEXT_LENGTH);
+        memset(sWonderCardData->card.bodyText, 3, WONDER_CARD_BODY_TEXT_LINES * WONDER_CARD_TEXT_LENGTH);
+        if (sWonderCardData->card.type == CARD_TYPE_LINK_STAT)
+            memcpy(sWonderCardData->card.footerLine1Text, sDebugDummyWarning, sizeof(sDebugDummyWarning));
+        else
+            memset(sWonderCardData->card.footerLine1Text, 4, sizeof(sDebugDummyWarning));
+    }
+    else
+    {
+        memcpy(&sWonderCardData->card, card, sizeof(sWonderCardData->card));
+        memcpy(&sWonderCardData->cardMetadata, metadata, sizeof(sWonderCardData->cardMetadata));
+        if (sWonderCardData->card.bgType >= NUM_WONDER_BGS)
+            sWonderCardData->card.bgType = 0;
+        if (sWonderCardData->card.type >= CARD_TYPE_COUNT)
+            sWonderCardData->card.type = 0;
+        if (sWonderCardData->card.maxStamps > MAX_STAMP_CARD_STAMPS)
+            sWonderCardData->card.maxStamps = 0;
+        sWonderCardData->gfx = &sCardGraphics[sWonderCardData->card.bgType];
+    }
+#else
     sWonderCardData->card = *card;
     sWonderCardData->cardMetadata = *metadata;
     if (sWonderCardData->card.bgType >= NUM_WONDER_BGS)
@@ -200,6 +252,7 @@ bool32 WonderCard_Init(struct WonderCard *card, struct WonderCardMetadata *metad
     if (sWonderCardData->card.maxStamps > MAX_STAMP_CARD_STAMPS)
         sWonderCardData->card.maxStamps = 0;
     sWonderCardData->gfx = &sCardGraphics[sWonderCardData->card.bgType];
+#endif
     return TRUE;
 }
 
@@ -642,15 +695,34 @@ static const struct WonderGraphics sNewsGraphics[NUM_WONDER_BGS] = {
 
 bool32 WonderNews_Init(const struct WonderNews *news)
 {
+#ifndef DEBUG
     if (news == NULL)
         return FALSE;
+#endif
     sWonderNewsData = AllocZeroed(sizeof(*sWonderNewsData));
     if (sWonderNewsData == NULL)
         return FALSE;
+#ifdef DEBUG
+    if (news == NULL)
+    {
+        memset(&sWonderNewsData->news, 1, sizeof(sWonderNewsData->news));
+        sWonderNewsData->news.bgType = gSpecialVar_0x8000 % NUM_WONDER_BGS;
+        gSpecialVar_0x8000 = (sWonderNewsData->news.bgType + 1) % NUM_WONDER_BGS;
+        sWonderNewsData->gfx = &sNewsGraphics[sWonderNewsData->news.bgType];
+    }
+    else
+    {
+        memcpy(&sWonderNewsData->news, news, sizeof(sWonderNewsData->news));
+        if (sWonderNewsData->news.bgType >= NUM_WONDER_BGS)
+            sWonderNewsData->news.bgType = 0;
+        sWonderNewsData->gfx = &sNewsGraphics[sWonderNewsData->news.bgType];
+    }
+#else
     sWonderNewsData->news = *news;
     if (sWonderNewsData->news.bgType >= NUM_WONDER_BGS)
         sWonderNewsData->news.bgType = 0;
     sWonderNewsData->gfx = &sNewsGraphics[sWonderNewsData->news.bgType];
+#endif
     sWonderNewsData->arrowTaskId = TASK_NONE;
     return TRUE;
 }

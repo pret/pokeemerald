@@ -20,6 +20,7 @@
 #include "menu.h"
 #include "mirage_tower.h"
 #include "metatile_behavior.h"
+#include "new_game.h"
 #include "palette.h"
 #include "overworld.h"
 #include "scanline_effect.h"
@@ -642,6 +643,15 @@ void ReturnFromLinkRoom(void)
 {
     CreateTask(Task_ReturnToWorldFromLinkRoom, 10);
 }
+
+#ifdef DEBUG
+void DoDebugWarp(void)
+{
+    DebugSetNextMap();
+    DoWarp();
+    LockPlayerFieldControls();
+}
+#endif
 
 static void Task_WarpAndLoadMap(u8 taskId)
 {

@@ -40,26 +40,24 @@ struct CableCar
     u8 weather;
     u16 weatherDelay;
     u16 timer;
-    u8 bg0HorizontalOffset;
-    u8 bg0VerticalOffset;
-    u8 unused0[2];
-    u8 bg1HorizontalOffset;
-    u8 bg1VerticalOffset;
-    u8 unused1[6];
-    u8 bg3HorizontalOffset;
-    u8 bg3VerticalOffset;
-    u8 unused2[2];
-    u8 groundTileIdx;
-    u8 groundSegmentXStart;
-    u8 groundSegmentYStart;
-    u8 groundTilemapOffset;
-    u8 groundTimer; // Incremented, but does nothing
-    u8 groundXOffset;
-    u8 groundYOffset;
-    u8 groundXBase;
-    u8 groundYBase;
-    u16 groundTileBuffer[9][12];
-    u8 unused3[2];
+    struct
+    {
+        u8 x;
+        u8 y;
+    } bgScroll[4];
+    struct
+    {
+        u8 tileIdx;
+        u8 segmentXStart;
+        u8 segmentYStart;
+        u8 tilemapOffset;
+        u8 timer; // Incremented, but does nothing
+        u8 xOffset;
+        u8 yOffset;
+        u8 xBase;
+        u8 yBase;
+        u16 tileBuffer[9][12];
+    } ground;
     u16 bgTilemapBuffers[4][BG_SCREEN_SIZE];
     u16 *groundTilemap;
     u16 *treesTilemap;
@@ -477,17 +475,17 @@ static void Task_AnimateBgGoingUp(u8 taskId)
 {
     if (sCableCar->state != STATE_END)
     {
-        sCableCar->bg3HorizontalOffset--;
+        sCableCar->bgScroll[3].x--;
         if ((sCableCar->timer % 2) == 0)
-            sCableCar->bg3VerticalOffset--;
+            sCableCar->bgScroll[3].y--;
 
         if ((sCableCar->timer % 8) == 0)
         {
-            sCableCar->bg1HorizontalOffset--;
-            sCableCar->bg1VerticalOffset--;
+            sCableCar->bgScroll[1].x--;
+            sCableCar->bgScroll[1].y--;
         }
 
-        switch (sCableCar->bg3HorizontalOffset)
+        switch (sCableCar->bgScroll[3].x)
         {
         case 175:
             FillBgTilemapBufferRect(3, 0, 0, 22, 2, 10, 17);
@@ -501,7 +499,7 @@ static void Task_AnimateBgGoingUp(u8 taskId)
         case 16:
             CopyToBgTilemapBufferRect_ChangePalette(3, sCableCar->pylonTopTilemap, 0, 0, 5,  2, 17);
             CopyToBgTilemapBufferRect_ChangePalette(3, sCableCar->pylonPoleTilemap, 0, 2, 2, 30, 17);
-            sCableCar->bg3VerticalOffset = 64;
+            sCableCar->bgScroll[3].y = 64;
             break;
         }
     }
@@ -514,17 +512,17 @@ static void Task_AnimateBgGoingDown(u8 taskId)
 {
     if (sCableCar->state != STATE_END)
     {
-        sCableCar->bg3HorizontalOffset++;
+        sCableCar->bgScroll[3].x++;
         if ((sCableCar->timer % 2) == 0)
-            sCableCar->bg3VerticalOffset++;
+            sCableCar->bgScroll[3].y++;
 
         if ((sCableCar->timer % 8) == 0)
         {
-            sCableCar->bg1HorizontalOffset++;
-            sCableCar->bg1VerticalOffset++;
+            sCableCar->bgScroll[1].x++;
+            sCableCar->bgScroll[1].y++;
         }
 
-        switch (sCableCar->bg3HorizontalOffset)
+        switch (sCableCar->bgScroll[3].x)
         {
         case 176:
             CopyToBgTilemapBufferRect_ChangePalette(3, sCableCar->pylonPoleTilemap, 0, 2, 2, 30, 17);
@@ -532,7 +530,7 @@ static void Task_AnimateBgGoingDown(u8 taskId)
         case 16:
             FillBgTilemapBufferRect(3, 0, 2,  0, 3,  2, 17);
             FillBgTilemapBufferRect(3, 0, 0, 22, 2, 10, 17);
-            sCableCar->bg3VerticalOffset = 192;
+            sCableCar->bgScroll[3].y = 192;
             break;
         case 32:
             FillBgTilemapBufferRect(3, sCableCar->pylonTopTilemap[2], 2, 0, 1, 1, 17);
@@ -558,12 +556,12 @@ static void VBlankCB_CableCar(void)
 {
     CopyBgTilemapBufferToVram(0);
     CopyBgTilemapBufferToVram(3);
-    SetGpuReg(REG_OFFSET_BG3HOFS, sCableCar->bg3HorizontalOffset);
-    SetGpuReg(REG_OFFSET_BG3VOFS, sCableCar->bg3VerticalOffset);
-    SetGpuReg(REG_OFFSET_BG1HOFS, sCableCar->bg1HorizontalOffset);
-    SetGpuReg(REG_OFFSET_BG1VOFS, sCableCar->bg1VerticalOffset);
-    SetGpuReg(REG_OFFSET_BG0HOFS, sCableCar->bg0HorizontalOffset);
-    SetGpuReg(REG_OFFSET_BG0VOFS, sCableCar->bg0VerticalOffset);
+    SetGpuReg(REG_OFFSET_BG3HOFS, sCableCar->bgScroll[3].x);
+    SetGpuReg(REG_OFFSET_BG3VOFS, sCableCar->bgScroll[3].y);
+    SetGpuReg(REG_OFFSET_BG1HOFS, sCableCar->bgScroll[1].x);
+    SetGpuReg(REG_OFFSET_BG1VOFS, sCableCar->bgScroll[1].y);
+    SetGpuReg(REG_OFFSET_BG0HOFS, sCableCar->bgScroll[0].x);
+    SetGpuReg(REG_OFFSET_BG0VOFS, sCableCar->bgScroll[0].y);
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
@@ -744,31 +742,31 @@ static void SetBgRegs(bool8 active)
         SetGpuReg(REG_OFFSET_WIN1V, 0);
         if (!GOING_DOWN)
         {
-            sCableCar->bg3HorizontalOffset = 176;
-            sCableCar->bg3VerticalOffset = 16;
-            sCableCar->bg1HorizontalOffset = 0;
-            sCableCar->bg1VerticalOffset = 80;
-            sCableCar->bg0VerticalOffset = 0;
-            sCableCar->bg0VerticalOffset = 0;
+            sCableCar->bgScroll[3].x = 176;
+            sCableCar->bgScroll[3].y = 16;
+            sCableCar->bgScroll[1].x = 0;
+            sCableCar->bgScroll[1].y = 80;
+            sCableCar->bgScroll[0].y = 0;
+            sCableCar->bgScroll[0].y = 0;
         }
         else
         {
-            sCableCar->bg3HorizontalOffset = 96;
-            sCableCar->bg3VerticalOffset = 232;
-            sCableCar->bg1HorizontalOffset = 0;
-            sCableCar->bg1VerticalOffset = 4;
-            sCableCar->bg0VerticalOffset = 0;
-            sCableCar->bg0VerticalOffset = 0;
+            sCableCar->bgScroll[3].x = 96;
+            sCableCar->bgScroll[3].y = 232;
+            sCableCar->bgScroll[1].x = 0;
+            sCableCar->bgScroll[1].y = 4;
+            sCableCar->bgScroll[0].y = 0;
+            sCableCar->bgScroll[0].y = 0;
         }
 
-        SetGpuReg(REG_OFFSET_BG3HOFS, sCableCar->bg3HorizontalOffset);
-        SetGpuReg(REG_OFFSET_BG3VOFS, sCableCar->bg3VerticalOffset);
+        SetGpuReg(REG_OFFSET_BG3HOFS, sCableCar->bgScroll[3].x);
+        SetGpuReg(REG_OFFSET_BG3VOFS, sCableCar->bgScroll[3].y);
         SetGpuReg(REG_OFFSET_BG2HOFS, 0);
         SetGpuReg(REG_OFFSET_BG2VOFS, 0);
-        SetGpuReg(REG_OFFSET_BG1HOFS, sCableCar->bg1HorizontalOffset);
-        SetGpuReg(REG_OFFSET_BG1VOFS, sCableCar->bg1VerticalOffset);
-        SetGpuReg(REG_OFFSET_BG0HOFS, sCableCar->bg0HorizontalOffset);
-        SetGpuReg(REG_OFFSET_BG0VOFS, sCableCar->bg0VerticalOffset);
+        SetGpuReg(REG_OFFSET_BG1HOFS, sCableCar->bgScroll[1].x);
+        SetGpuReg(REG_OFFSET_BG1VOFS, sCableCar->bgScroll[1].y);
+        SetGpuReg(REG_OFFSET_BG0HOFS, sCableCar->bgScroll[0].x);
+        SetGpuReg(REG_OFFSET_BG0VOFS, sCableCar->bgScroll[0].y);
         SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
         CopyBgTilemapBufferToVram(1);
         CopyBgTilemapBufferToVram(2);
@@ -927,43 +925,43 @@ static void BufferNextGroundSegment(void)
     u8 i, j, k;
     u8 offset;
 
-    for (i = 0, k = 0, offset = 0x24 * (sCableCar->groundTilemapOffset + 2); i < 3; i++)
+    for (i = 0, k = 0, offset = 0x24 * (sCableCar->ground.tilemapOffset + 2); i < 3; i++)
     {
-        for (j = 0; j < ARRAY_COUNT(sCableCar->groundTileBuffer[0]); j++)
+        for (j = 0; j < ARRAY_COUNT(sCableCar->ground.tileBuffer[0]); j++)
         {
-            sCableCar->groundTileBuffer[i][j] = sCableCar->groundTilemap[offset++];
-            sCableCar->groundTileBuffer[i + 3][j] = sCableCar->groundTilemap[k];
-            sCableCar->groundTileBuffer[i + 6][j] = (sCableCar->groundTilemap + 0x24)[k];
+            sCableCar->ground.tileBuffer[i][j] = sCableCar->groundTilemap[offset++];
+            sCableCar->ground.tileBuffer[i + 3][j] = sCableCar->groundTilemap[k];
+            sCableCar->ground.tileBuffer[i + 6][j] = (sCableCar->groundTilemap + 0x24)[k];
             k++;
         }
     }
 
-    sCableCar->groundTilemapOffset = (sCableCar->groundTilemapOffset + 1) % 3;
+    sCableCar->ground.tilemapOffset = (sCableCar->ground.tilemapOffset + 1) % 3;
 }
 
 static void AnimateGroundGoingUp(void)
 {
-    sCableCar->groundTimer = (sCableCar->groundTimer + 1) % 96;
-    sCableCar->bg0HorizontalOffset = sCableCar->groundXBase - sCableCar->groundXOffset;
-    sCableCar->bg0VerticalOffset = sCableCar->groundYBase - sCableCar->groundYOffset;
-    sCableCar->groundXOffset++;
-    if ((sCableCar->groundXOffset % 4) == 0)
-        sCableCar->groundYOffset++;
+    sCableCar->ground.timer = (sCableCar->ground.timer + 1) % 96;
+    sCableCar->bgScroll[0].x = sCableCar->ground.xBase - sCableCar->ground.xOffset;
+    sCableCar->bgScroll[0].y = sCableCar->ground.yBase - sCableCar->ground.yOffset;
+    sCableCar->ground.xOffset++;
+    if ((sCableCar->ground.xOffset % 4) == 0)
+        sCableCar->ground.yOffset++;
 
-    if (sCableCar->groundXOffset > 16)
+    if (sCableCar->ground.xOffset > 16)
         DrawNextGroundSegmentGoingUp();
 }
 
 static void AnimateGroundGoingDown(void)
 {
-    sCableCar->groundTimer = (sCableCar->groundTimer + 1) % 96;
-    sCableCar->bg0HorizontalOffset = sCableCar->groundXBase + sCableCar->groundXOffset;
-    sCableCar->bg0VerticalOffset = sCableCar->groundYBase + sCableCar->groundYOffset;
-    sCableCar->groundXOffset++;
-    if ((sCableCar->groundXOffset % 4) == 0)
-        sCableCar->groundYOffset++;
+    sCableCar->ground.timer = (sCableCar->ground.timer + 1) % 96;
+    sCableCar->bgScroll[0].x = sCableCar->ground.xBase + sCableCar->ground.xOffset;
+    sCableCar->bgScroll[0].y = sCableCar->ground.yBase + sCableCar->ground.yOffset;
+    sCableCar->ground.xOffset++;
+    if ((sCableCar->ground.xOffset % 4) == 0)
+        sCableCar->ground.yOffset++;
 
-    if (sCableCar->groundXOffset > 16)
+    if (sCableCar->ground.xOffset > 16)
         DrawNextGroundSegmentGoingDown();
 }
 
@@ -971,32 +969,32 @@ static void DrawNextGroundSegmentGoingUp(void)
 {
     u8 i = 0;
 
-    sCableCar->groundXOffset = sCableCar->groundYOffset = 0;
-    sCableCar->groundXBase = sCableCar->bg0HorizontalOffset;
-    sCableCar->groundYBase = sCableCar->bg0VerticalOffset;
-    sCableCar->groundSegmentXStart = (sCableCar->groundSegmentXStart + 30) % 32;
-    sCableCar->groundTileIdx -= 2;
-    sGroundSegmentY_Up = (sCableCar->groundSegmentYStart + 23) % 32;
+    sCableCar->ground.xOffset = sCableCar->ground.yOffset = 0;
+    sCableCar->ground.xBase = sCableCar->bgScroll[0].x;
+    sCableCar->ground.yBase = sCableCar->bgScroll[0].y;
+    sCableCar->ground.segmentXStart = (sCableCar->ground.segmentXStart + 30) % 32;
+    sCableCar->ground.tileIdx -= 2;
+    sGroundSegmentY_Up = (sCableCar->ground.segmentYStart + 23) % 32;
 
     // Draw next segment
-    for (i = 0; i < ARRAY_COUNT(sCableCar->groundTileBuffer); i++)
+    for (i = 0; i < ARRAY_COUNT(sCableCar->ground.tileBuffer); i++)
     {
-        sGroundX_Up = sCableCar->groundSegmentXStart;
+        sGroundX_Up = sCableCar->ground.segmentXStart;
         sGroundY_Up = (sGroundSegmentY_Up + i) % 32;
-        FillBgTilemapBufferRect(0, sCableCar->groundTileBuffer[i][sCableCar->groundTileIdx], sGroundX_Up, sGroundY_Up, 1, 1, 17);
+        FillBgTilemapBufferRect(0, sCableCar->ground.tileBuffer[i][sCableCar->ground.tileIdx], sGroundX_Up, sGroundY_Up, 1, 1, 17);
         sGroundX_Up = (sGroundX_Up + 1) % 32;
-        FillBgTilemapBufferRect(0, sCableCar->groundTileBuffer[i][sCableCar->groundTileIdx + 1], sGroundX_Up, sGroundY_Up, 1, 1, 17);
+        FillBgTilemapBufferRect(0, sCableCar->ground.tileBuffer[i][sCableCar->ground.tileIdx + 1], sGroundX_Up, sGroundY_Up, 1, 1, 17);
     }
 
     // Erase old segment
-    sGroundX_Up = (sCableCar->groundSegmentXStart + 30) % 32;
+    sGroundX_Up = (sCableCar->ground.segmentXStart + 30) % 32;
     FillBgTilemapBufferRect(0, 0, sGroundX_Up, 0, 2, 32, 17);
-    if (sCableCar->groundTileIdx == 0)
+    if (sCableCar->ground.tileIdx == 0)
     {
-        sCableCar->groundSegmentYStart = (sCableCar->groundSegmentYStart + 29) % 32;
-        sCableCar->groundTileIdx = 12;
+        sCableCar->ground.segmentYStart = (sCableCar->ground.segmentYStart + 29) % 32;
+        sCableCar->ground.tileIdx = 12;
         BufferNextGroundSegment();
-        sGroundX_Up = (sCableCar->groundSegmentYStart + 1) % 32;
+        sGroundX_Up = (sCableCar->ground.segmentYStart + 1) % 32;
         FillBgTilemapBufferRect(0, 0, 0, sGroundX_Up, 32, 9, 17);
     }
 }
@@ -1005,30 +1003,30 @@ static void DrawNextGroundSegmentGoingDown(void)
 {
     u8 i = 0;
 
-    sCableCar->groundXOffset = sCableCar->groundYOffset = 0;
-    sCableCar->groundXBase = sCableCar->bg0HorizontalOffset;
-    sCableCar->groundYBase = sCableCar->bg0VerticalOffset;
-    sCableCar->groundSegmentXStart = (sCableCar->groundSegmentXStart + 2) % 32;
-    sCableCar->groundTileIdx += 2;
-    sGroundSegmentY_Down = sCableCar->groundSegmentYStart;
+    sCableCar->ground.xOffset = sCableCar->ground.yOffset = 0;
+    sCableCar->ground.xBase = sCableCar->bgScroll[0].x;
+    sCableCar->ground.yBase = sCableCar->bgScroll[0].y;
+    sCableCar->ground.segmentXStart = (sCableCar->ground.segmentXStart + 2) % 32;
+    sCableCar->ground.tileIdx += 2;
+    sGroundSegmentY_Down = sCableCar->ground.segmentYStart;
 
     // Draw next segment
-    for (i = 0; i < ARRAY_COUNT(sCableCar->groundTileBuffer); i++)
+    for (i = 0; i < ARRAY_COUNT(sCableCar->ground.tileBuffer); i++)
     {
-        sGroundX_Down = sCableCar->groundSegmentXStart;
+        sGroundX_Down = sCableCar->ground.segmentXStart;
         sGroundY_Down = (sGroundSegmentY_Down + i) % 32;
-        FillBgTilemapBufferRect(0, sCableCar->groundTileBuffer[i][sCableCar->groundTileIdx], sGroundX_Down, sGroundY_Down, 1, 1, 17);
+        FillBgTilemapBufferRect(0, sCableCar->ground.tileBuffer[i][sCableCar->ground.tileIdx], sGroundX_Down, sGroundY_Down, 1, 1, 17);
         sGroundX_Down = (sGroundX_Down + 1) % 32;
-        FillBgTilemapBufferRect(0, sCableCar->groundTileBuffer[i][sCableCar->groundTileIdx + 1], sGroundX_Down, sGroundY_Down, 1, 1, 17);
+        FillBgTilemapBufferRect(0, sCableCar->ground.tileBuffer[i][sCableCar->ground.tileIdx + 1], sGroundX_Down, sGroundY_Down, 1, 1, 17);
     }
 
     // Erase old segment
-    sGroundY_Down = (sCableCar->groundSegmentYStart + 23) % 32;
-    FillBgTilemapBufferRect(0, 0, sCableCar->groundSegmentXStart, sGroundY_Down, 2, 9, 17);
-    if (sCableCar->groundTileIdx == 10)
+    sGroundY_Down = (sCableCar->ground.segmentYStart + 23) % 32;
+    FillBgTilemapBufferRect(0, 0, sCableCar->ground.segmentXStart, sGroundY_Down, 2, 9, 17);
+    if (sCableCar->ground.tileIdx == 10)
     {
-        sCableCar->groundSegmentYStart = (sCableCar->groundSegmentYStart + 3) % 32;
-        sCableCar->groundTileIdx = -2;
+        sCableCar->ground.segmentYStart = (sCableCar->ground.segmentYStart + 3) % 32;
+        sCableCar->ground.tileIdx = -2;
         BufferNextGroundSegment();
     }
 }
@@ -1039,23 +1037,23 @@ static void InitGroundTilemapData(bool8 goingDown)
     {
         case FALSE:
         default:
-            sCableCar->groundTilemapOffset = 2;
-            sCableCar->groundSegmentXStart = 0;
-            sCableCar->groundSegmentYStart = 20;
-            sCableCar->groundTileIdx = 12;
+            sCableCar->ground.tilemapOffset = 2;
+            sCableCar->ground.segmentXStart = 0;
+            sCableCar->ground.segmentYStart = 20;
+            sCableCar->ground.tileIdx = 12;
             BufferNextGroundSegment();
             DrawNextGroundSegmentGoingUp();
             break;
         case TRUE:
-            sCableCar->groundTilemapOffset = 2;
-            sCableCar->groundSegmentXStart = 28;
-            sCableCar->groundSegmentYStart = 20;
-            sCableCar->groundTileIdx = 4;
+            sCableCar->ground.tilemapOffset = 2;
+            sCableCar->ground.segmentXStart = 28;
+            sCableCar->ground.segmentYStart = 20;
+            sCableCar->ground.tileIdx = 4;
             BufferNextGroundSegment();
             DrawNextGroundSegmentGoingDown();
             break;
     }
 
-    sCableCar->groundTimer = 0;
+    sCableCar->ground.timer = 0;
 }
 

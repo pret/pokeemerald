@@ -12,6 +12,10 @@
 #define ROTATE_CLOCKWISE        1
 #define ROTATE_NONE             2
 
+#ifdef DEBUG
+EWRAM_DATA u16 gDebugRotatingTileMetatile = 0;
+#endif
+
 struct RotatingTileObject
 {
     u8 prevPuzzleTileNum;
@@ -118,6 +122,9 @@ u16 MoveRotatingTileObjects(u8 puzzleNumber)
         s16 x = objectEvents[i].x + MAP_OFFSET;
         s16 y = objectEvents[i].y + MAP_OFFSET;
         u16 metatile = MapGridGetMetatileIdAt(x, y);
+#ifdef DEBUG
+        gDebugRotatingTileMetatile = metatile;
+#endif
 
         if (!sRotatingTilePuzzle->isTrickHouse)
             puzzleTileStart = METATILE_MossdeepGym_YellowArrow_Right;
@@ -210,6 +217,9 @@ void TurnRotatingTileObjects(void)
         s16 x = objectEvents[sRotatingTilePuzzle->objects[i].eventTemplateId].x + MAP_OFFSET;
         s16 y = objectEvents[sRotatingTilePuzzle->objects[i].eventTemplateId].y + MAP_OFFSET;
         u16 metatile = MapGridGetMetatileIdAt(x, y);
+#ifdef DEBUG
+        gDebugRotatingTileMetatile = metatile;
+#endif
 
         // NOTE: The following 2 assignments and if else could all be replaced with rotation = ROTATE_COUNTERCLOCKWISE
         // For an object to be saved in sRotatingTilePuzzle->objects, it must have been on a colored arrow tile
@@ -321,6 +331,9 @@ static void TurnUnsavedRotatingTileObject(u8 eventTemplateId, u8 puzzleTileNum)
     s16 x = objectEvents[eventTemplateId].x + MAP_OFFSET;
     s16 y = objectEvents[eventTemplateId].y + MAP_OFFSET;
     u16 metatile = MapGridGetMetatileIdAt(x, y);
+#ifdef DEBUG
+    gDebugRotatingTileMetatile = metatile;
+#endif
 
     if (!sRotatingTilePuzzle->isTrickHouse)
         puzzleTileStart = METATILE_MossdeepGym_YellowArrow_Right;

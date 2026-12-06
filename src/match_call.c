@@ -96,6 +96,9 @@ struct MatchCallState
     u16 trainerId;
     u8 stepCounter;
     bool8 triggeredFromScript;
+#ifdef DEBUG
+    bool8 debugForceCall;
+#endif
 };
 
 struct MatchCallTrainerTextInfo
@@ -129,6 +132,11 @@ struct BattleFrontierStreakInfo
 
 static EWRAM_DATA struct MatchCallState sMatchCallState = {0};
 static EWRAM_DATA struct BattleFrontierStreakInfo sBattleFrontierStreakInfo = {0};
+
+#ifdef DEBUG
+EWRAM_DATA struct DebugMatchCall gDebugMatchCall = {0};
+static void BuildDebugCallMessage(u8 *dest, s32 type, s32 group, s32 number);
+#endif
 
 static u32 GetCurrentTotalMinutes(struct Time *);
 static u32 GetNumRegisteredTrainers(void);
@@ -1060,8 +1068,14 @@ static bool32 CheckMatchCallChance(void)
 
     if (Random() % 10 < callChance * 3)
         return TRUE;
-    else
-        return FALSE;
+#ifdef DEBUG
+    if (sMatchCallState.debugForceCall)
+    {
+        sMatchCallState.debugForceCall = FALSE;
+        return TRUE;
+    }
+#endif
+    return FALSE;
 }
 
 static bool32 MapAllowsMatchCall(void)
@@ -1155,6 +1169,14 @@ static u32 GetActiveMatchCallTrainerId(u32 activeMatchCallId)
 */
 bool32 TryStartMatchCall(void)
 {
+#ifdef DEBUG
+    if (gDebugMatchCall.active)
+    {
+        StartMatchCall();
+        return TRUE;
+    }
+#endif
+
     if (FlagGet(FLAG_HAS_MATCH_CALL)
         && UpdateMatchCallStepCounter()
         && UpdateMatchCallMinutesCounter()
@@ -1319,6 +1341,16 @@ static bool32 MatchCall_PrintIntro(u8 taskId)
     if (!RunMatchCallTextPrinter(tWindowId))
     {
         FillWindowPixelBuffer(tWindowId, PIXEL_FILL(8));
+
+#ifdef DEBUG
+        if (gDebugMatchCall.active)
+        {
+            BuildDebugCallMessage(gStringVar4, gDebugMatchCall.type, gDebugMatchCall.group, gDebugMatchCall.number);
+            gDebugMatchCall.active = FALSE;
+            InitMatchCallTextPrinter(tWindowId, gStringVar4);
+            return TRUE;
+        }
+#endif
 
         // Ready the message
         if (!sMatchCallState.triggeredFromScript)
@@ -2110,3 +2142,147 @@ void DrawMatchCallTextBoxBorder(u32 windowId, u32 tileOffset, u32 paletteId)
 {
     DrawMatchCallTextBoxBorder_Internal(windowId, tileOffset, paletteId);
 }
+
+#ifdef DEBUG
+// Makes the next step that can start a call start one.
+void DebugForceMatchCall(void)
+{
+    RtcCalcLocalTime();
+    sMatchCallState.minutes = GetCurrentTotalMinutes(&gLocalTime) + 10;
+    sMatchCallState.stepCounter = 10;
+    sMatchCallState.debugForceCall = TRUE;
+    FlagSet(FLAG_HAS_MATCH_CALL);
+}
+
+// Buffers the class and name of the first trainer who would call asking for a rematch.
+void DebugBufferRematchCaller(u8 *dest)
+{
+    int i;
+
+    for (i = 0; i < REMATCH_SPECIAL_TRAINER_START; i++)
+    {
+        if (ShouldTrainerRequestBattle(i))
+        {
+            u16 trainerId = sMatchCallTrainers[i].trainerId;
+            u8 *end = StringCopy(dest, gTrainerClassNames[gTrainers[trainerId].trainerClass]);
+
+            *end++ = CHAR_SPACE;
+            StringCopy(end, gTrainers[trainerId].trainerName);
+            return;
+        }
+    }
+
+    StringFill(dest, CHAR_QUESTION_MARK, 5);
+}
+
+struct DebugCallGroup
+{
+    const struct MatchCallText *dat;
+    s32 num;
+};
+
+static const struct DebugCallGroup sDebugNormalCalls[] = {
+    {sMatchCallWildBattleTexts, ARRAY_COUNT(sMatchCallWildBattleTexts)},
+    {sMatchCallNegativeBattleTexts, ARRAY_COUNT(sMatchCallNegativeBattleTexts)},
+    {sMatchCallPositiveBattleTexts, ARRAY_COUNT(sMatchCallPositiveBattleTexts)},
+};
+
+static const struct DebugCallGroup sDebugRematchCalls[] = {
+    {sMatchCallSameRouteBattleRequestTexts, ARRAY_COUNT(sMatchCallSameRouteBattleRequestTexts)},
+    {sMatchCallDifferentRouteBattleRequestTexts, ARRAY_COUNT(sMatchCallDifferentRouteBattleRequestTexts)},
+};
+
+static const struct DebugCallGroup sDebugOtherCalls[] = {
+    {sMatchCallPersonalizedTexts, ARRAY_COUNT(sMatchCallPersonalizedTexts)},
+    {sMatchCallBattleFrontierStreakTexts, ARRAY_COUNT(sMatchCallBattleFrontierStreakTexts)},
+    {sMatchCallBattleFrontierRecordStreakTexts, ARRAY_COUNT(sMatchCallBattleFrontierRecordStreakTexts)},
+    {sMatchCallBattleDomeTexts, ARRAY_COUNT(sMatchCallBattleDomeTexts)},
+    {sMatchCallBattlePikeTexts, ARRAY_COUNT(sMatchCallBattlePikeTexts)},
+    {sMatchCallBattlePyramidTexts, ARRAY_COUNT(sMatchCallBattlePyramidTexts)},
+};
+
+s32 GetDebugCallGroupCount(s32 type)
+{
+    switch (type)
+    {
+    case DEBUG_CALL_NORMAL:
+        return ARRAY_COUNT(sDebugNormalCalls);
+    case DEBUG_CALL_REMATCH:
+        return ARRAY_COUNT(sDebugRematchCalls);
+    case DEBUG_CALL_OTHER:
+    default:
+        return ARRAY_COUNT(sDebugOtherCalls);
+    }
+}
+
+s32 GetDebugCallMessageCount(s32 type, s32 group)
+{
+    switch (type)
+    {
+    case DEBUG_CALL_NORMAL:
+        return sDebugNormalCalls[group].num;
+    case DEBUG_CALL_REMATCH:
+        return sDebugRematchCalls[group].num;
+    case DEBUG_CALL_OTHER:
+    default:
+        return sDebugOtherCalls[group].num;
+    }
+}
+
+static void BuildDebugCallMessage(u8 *dest, s32 type, s32 group, s32 n)
+{
+    const struct MatchCallText *dat;
+
+    {
+        const struct DebugCallGroup *tab = NULL;
+
+        switch (type)
+        {
+        case DEBUG_CALL_NORMAL:
+
+            tab = sDebugNormalCalls;
+            break;
+        case DEBUG_CALL_REMATCH:
+
+            tab = sDebugRematchCalls;
+            break;
+        case DEBUG_CALL_OTHER:
+
+            tab = sDebugOtherCalls;
+            break;
+        }
+
+        dat = &tab[group].dat[n];
+    }
+
+    {
+
+        static const u8 str0[] = _("?TRAINERX?");
+
+        static const u8 str1[] = _("?MAPNAMEXXXXXXX?");
+
+        static const u8 str2[] = _("?EPOKEMON?");
+
+        static const u8 str3[] = _("?TPOKEMON?");
+
+        static const u8 str4[] = _("?BATTLEXXXXXXXX?");
+
+        static const u8 str5[] = _("?00?");
+        static const u8 *const strs[] = {
+            str0, str1, str2, str3, str4, str5,
+        };
+        static u8 *const bufs[] = {gStringVar1, gStringVar2, gStringVar3};
+        s32 i, c;
+
+        for (i = 0; i < 3; i++)
+        {
+            if ((c = dat->stringVarFuncIds[i]) < 0)
+                continue;
+
+            StringCopy(bufs[i], strs[c]);
+        }
+    }
+
+    StringExpandPlaceholders(dest, dat->text);
+}
+#endif

@@ -1104,6 +1104,9 @@ static bool8 UNUSED GetInWildMonRoom(void)
 
 bool32 TryGenerateBattlePikeWildMon(bool8 checkKeenEyeIntimidate)
 {
+#ifdef DEBUG
+    static u16 sDebugMove;
+#endif
     s32 i;
     s32 monLevel;
     u8 headerId = GetBattlePikeWildMonHeaderId();
@@ -1145,7 +1148,12 @@ bool32 TryGenerateBattlePikeWildMon(bool8 checkKeenEyeIntimidate)
         abilityNum = 0;
     SetMonData(&gEnemyParty[0], MON_DATA_ABILITY_NUM, &abilityNum);
     for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+#ifdef DEBUG
+        sDebugMove = wildMons[headerId][pikeMonId].moves[i];
+#endif
         SetMonMoveSlot(&gEnemyParty[0], wildMons[headerId][pikeMonId].moves[i], i);
+    }
 
     CalculateMonStats(&gEnemyParty[0]);
     return TRUE;
@@ -1500,6 +1508,9 @@ static bool8 AtLeastTwoAliveMons(void)
 
 static u8 GetPikeQueenFightType(u8 nextRoom)
 {
+#ifdef DEBUG
+    static u8 sDebugNumPikeSymbols;
+#endif
     u8 numPikeSymbols;
 
     u8 facility = FRONTIER_FACILITY_PIKE;
@@ -1508,6 +1519,9 @@ static u8 GetPikeQueenFightType(u8 nextRoom)
     u16 winStreak = gSaveBlock2Ptr->frontier.pikeWinStreaks[lvlMode];
     winStreak += nextRoom;
     numPikeSymbols = GetPlayerSymbolCountForFacility(FRONTIER_FACILITY_PIKE);
+#ifdef DEBUG
+    sDebugNumPikeSymbols = numPikeSymbols;
+#endif
 
     switch (numPikeSymbols)
     {

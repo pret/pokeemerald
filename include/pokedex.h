@@ -1,7 +1,7 @@
 #ifndef GUARD_POKEDEX_H
 #define GUARD_POKEDEX_H
 
-extern u8 gUnusedPokedexU8;
+extern bool8 gPokedexDebugFlag;
 extern void (*gPokedexVBlankCB)(void);
 
 enum

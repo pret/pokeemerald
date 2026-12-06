@@ -6,6 +6,7 @@
 #include "cable_club.h"
 #include "data.h"
 #include "daycare.h"
+#include "debug_menu.h"
 #include "decompress.h"
 #include "event_data.h"
 #include "evolution_scene.h"
@@ -539,7 +540,11 @@ static void CB2_CreateTradeMenu(void)
             {
                 gMain.state++;
                 LoadWirelessStatusIndicatorSpriteGfx();
+#ifdef DEBUG
+                CreateWirelessStatusIndicatorSprite(230, 8);
+#else
                 CreateWirelessStatusIndicatorSprite(0, 0);
+#endif
             }
         }
         else
@@ -737,7 +742,11 @@ static void CB2_ReturnToTradeMenu(void)
         if (gWirelessCommType)
         {
             LoadWirelessStatusIndicatorSpriteGfx();
+#ifdef DEBUG
+            CreateWirelessStatusIndicatorSprite(230, 8);
+#else
             CreateWirelessStatusIndicatorSprite(0, 0);
+#endif
         }
         gMain.state++;
         break;
@@ -2993,7 +3002,7 @@ static void TradeAnimInit_LoadGfx(void)
     LoadCompressedPalette(gBattleTextboxPalette, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
 }
 
-static void CB2_InitInGameTrade(void)
+void CB2_InitInGameTrade(void)
 {
     u8 otName[11];
 

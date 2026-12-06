@@ -2,6 +2,7 @@
 #include "malloc.h"
 #include "bg.h"
 #include "decompress.h"
+#include "digit_obj_util.h"
 #include "dma3.h"
 #include "dynamic_placeholder_text_util.h"
 #include "gpu_regs.h"
@@ -151,6 +152,9 @@ struct UnionRoomChat
     u8 filler4[5];
     u8 sendMessageBuffer[40];
     u16 tryQuitAgainTimer;
+#ifdef DEBUG
+    u8 debugLogColor;
+#endif
 };
 
 struct UnionRoomChatDisplay_Subtask
@@ -174,6 +178,9 @@ struct UnionRoomChatDisplay
     u8 bg3Buffer[BG_SCREEN_SIZE];
     u8 bg2Buffer[BG_SCREEN_SIZE];
     u8 textEntryTiles[TILE_SIZE_4BPP * 2];
+#ifdef DEBUG
+    bool32 debugQueueDisplayInit;
+#endif
 };
 
 struct UnionRoomChatSprites
@@ -209,6 +216,9 @@ static void CB2_LoadInterface(void);
 static void VBlankCB_UnionRoomChatMain(void);
 static void CB2_UnionRoomChatMain(void);
 static void Task_HandlePlayerInput(u8 taskId);
+#ifdef DEBUG
+static void Task_DebugLogWrite(u8 taskId);
+#endif
 static void Chat_Join(void);
 static void Chat_HandleInput(void);
 static void Chat_Switch(void);
@@ -217,6 +227,7 @@ static void Chat_Exit(void);
 static void Chat_Drop(void);
 static void Chat_Disbanded(void);
 static void Chat_SendMessage(void);
+static bool32 ProcessReceivedChatMessage(u8 *dest, u8 *recvMessage);
 static void Chat_Register(void);
 static void Chat_SaveAndExit(void);
 static void SetChatFunction(u16);
@@ -309,6 +320,10 @@ static bool32 Display_PrintSavedTheGame(u8 *state);
 static bool32 Display_AskConfirmLeaderLeave(u8 *state);
 static void SpriteCB_TextEntryCursor(struct Sprite *sprite);
 static void SpriteCB_TextEntryArrow(struct Sprite *sprite);
+#ifdef DEBUG
+static void CreateDebugQueueDisplay(void);
+static void UpdateDebugQueueDisplay(void);
+#endif
 
 static EWRAM_DATA struct UnionRoomChat *sChat = NULL;
 static EWRAM_DATA struct UnionRoomChatDisplay *sDisplay = NULL;
@@ -931,6 +946,9 @@ static void InitUnionRoomChat(struct UnionRoomChat *chat)
     PrepareSendBuffer_Null(chat->sendMessageBuffer);
     for (i = 0; i < UNION_ROOM_KB_ROW_COUNT; i++)
         StringCopy(chat->registeredTexts[i], gSaveBlock1Ptr->registeredTexts[i]);
+#ifdef DEBUG
+    chat->debugLogColor = 0;
+#endif
 }
 
 static void FreeUnionRoomChat(void)
@@ -1403,7 +1421,14 @@ static void Chat_SendMessage(void)
     case 0:
         if (!gReceivedRemoteLinkPlayers)
         {
+#ifdef DEBUG
+            PrepareSendBuffer_Chat(sChat->sendMessageBuffer);
+            ProcessReceivedChatMessage(sChat->receivedMessage, sChat->sendMessageBuffer);
+            CreateTask(Task_DebugLogWrite, 7);
+            sChat->funcState = 2;
+#else
             SetChatFunction(CHAT_FUNC_HANDLE_INPUT);
+#endif
             break;
         }
 
@@ -1424,6 +1449,13 @@ static void Chat_SendMessage(void)
             sChat->funcState++;
         break;
     case 4:
+#ifdef DEBUG
+        if (!gReceivedRemoteLinkPlayers)
+        {
+            SetChatFunction(CHAT_FUNC_HANDLE_INPUT);
+            break;
+        }
+#endif
         if (IsLinkTaskFinished())
             SetChatFunction(CHAT_FUNC_HANDLE_INPUT);
         break;
@@ -2022,6 +2054,30 @@ void InitUnionRoomChatRegisteredTexts(void)
     StringCopy(gSaveBlock1Ptr->registeredTexts[9], gText_ByeBye);
 }
 
+#ifdef DEBUG
+static void Task_DebugLogWrite(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    switch (data[0])
+    {
+    case 0:
+        StartDisplaySubtask(CHATDISPLAY_FUNC_SCROLL_CHAT, 2);
+        data[0]++;
+        break;
+    case 1:
+        if (!IsDisplaySubtaskActive(2))
+        {
+            if (++sChat->debugLogColor >= 5)
+                sChat->debugLogColor = 0;
+            sChat->receivedPlayerIndex = sChat->debugLogColor;
+            DestroyTask(taskId);
+        }
+        break;
+    }
+}
+#endif
+
 #define tState               data[0]
 #define tI                   data[1]
 #define tCurrLinkPlayer      data[2]
@@ -2178,6 +2234,9 @@ static void FreeDisplay(void)
 
     FreeAllWindowBuffers();
     gScanlineEffect.state = 3;
+#ifdef DEBUG
+    DigitObjUtil_Free();
+#endif
 }
 
 static void InitDisplay(struct UnionRoomChatDisplay *display)
@@ -2185,6 +2244,9 @@ static void InitDisplay(struct UnionRoomChatDisplay *display)
     display->yesNoMenuWindowId = WINDOW_NONE;
     display->messageWindowId = WINDOW_NONE;
     display->currLine = 0;
+#ifdef DEBUG
+    display->debugQueueDisplayInit = FALSE;
+#endif
 }
 
 static void ResetDisplaySubtasks(void)
@@ -2214,6 +2276,9 @@ static void RunDisplaySubtasks(void)
         sDisplay->subtasks[i].active =
             sDisplay->subtasks[i].callback(&sDisplay->subtasks[i].state);
     }
+#ifdef DEBUG
+    UpdateDebugQueueDisplay();
+#endif
 }
 
 static void StartDisplaySubtask(u16 subtaskId, u8 assignId)
@@ -2273,6 +2338,9 @@ static bool32 Display_LoadGfx(u8 *state)
             CreateKeyboardCursorSprite();
             CreateTextEntrySprites();
             CreateRButtonSprites();
+#ifdef DEBUG
+            CreateDebugQueueDisplay();
+#endif
         }
         break;
     default:
@@ -3161,6 +3229,75 @@ static void FinishSlidingKeyboard(s16 bg1hofs)
     CpuFill16(bg1hofs, gScanlineEffectRegBuffers[0] + 0x3C0, 0x120);
     CpuFill16(0,       gScanlineEffectRegBuffers[0] + 0x450, 0x20);
 }
+
+#ifdef DEBUG
+
+enum {
+    DEBUG_QUEUE_DIGIT_SEND,
+    DEBUG_QUEUE_DIGIT_RECV,
+    DEBUG_QUEUE_DIGIT_STATUS,
+    DEBUG_QUEUE_DIGIT_COUNT,
+};
+
+#define TAG_DEBUG_QUEUE_DIGITS 800
+
+static const u16 sDebugQueueDigits_Pal[16] = {
+    0x0000, 0x0000, 0x6739
+};
+
+static const u8 ALIGNED(4) sDebugQueueDigits_Gfx[] = {
+    0x10, 0x60, 0x01, 0x00,
+    0x20, 0x00, 0x00, 0x00, 0x01, 0x11, 0x21, 0x00, 0x10, 0x22, 0x02, 0x11, 0x02, 0x11, 0x02, 0x10,
+    0x21, 0x10, 0x03, 0x12, 0x00, 0x21, 0x10, 0x22, 0x20, 0x11, 0x21, 0x02, 0x00, 0x22, 0x22, 0x22,
+    0x20, 0x1E, 0x00, 0x10, 0x21, 0x20, 0x23, 0x00, 0x70, 0x12, 0x00, 0x03, 0x10, 0x0B, 0x00, 0x03,
+    0x10, 0x11, 0x11, 0x21, 0x30, 0x20, 0x22, 0x30, 0x20, 0x00, 0x0B, 0x02, 0x11, 0x22, 0x12, 0x00,
+    0x21, 0x22, 0x02, 0x11, 0x21, 0x10, 0x11, 0x21, 0x4F, 0x22, 0x00, 0x02, 0x00, 0x11, 0x00, 0x1F,
+    0x00, 0x1E, 0x50, 0x1F, 0x00, 0x2B, 0x62, 0x11, 0x00, 0x14, 0x10, 0x53, 0x12, 0x21, 0x11, 0x00,
+    0x40, 0x12, 0x14, 0x11, 0x11, 0x22, 0x00, 0x3F, 0x02, 0x30, 0x5F, 0x11, 0x02, 0xFB, 0x00, 0x30,
+    0x20, 0x7D, 0x20, 0x01, 0x20, 0x3B, 0x00, 0x2F, 0x00, 0x30, 0x1F, 0x00, 0x0F, 0xEE, 0x00, 0x5F,
+    0x00, 0x5D, 0x00, 0x07, 0x22, 0xF0, 0x3F, 0x40, 0x7F, 0x20, 0x1F, 0x00, 0xFB, 0x10, 0x87, 0x20,
+    0xC3, 0x80, 0x1F, 0x10, 0x4F, 0x40, 0x9F, 0x22, 0x00, 0x3A, 0x00, 0x6B, 0xFF, 0x00, 0x5A, 0x00,
+    0x72, 0x40, 0x5E, 0x60, 0xBF, 0x10, 0x33, 0xF0, 0x3F, 0x70, 0x1F, 0x40, 0x17, 0xFC, 0x00, 0xCB,
+    0x01, 0x21, 0x90, 0xBF, 0x40, 0x01, 0x30, 0x9F, 0xB0, 0x13, 0x00, 0x00,
+};
+
+static void CreateDebugQueueDisplay(void)
+{
+    static const struct SpriteSheet sheet = { sDebugQueueDigits_Gfx, 0, TAG_DEBUG_QUEUE_DIGITS };
+    static const struct SpritePalette pal = { sDebugQueueDigits_Pal, TAG_DEBUG_QUEUE_DIGITS };
+    struct DigitObjUtilTemplate template = {
+        .strConvMode = DIGIT_OBJ_MODE_MINUS_IN_BACK,
+        .shape = 0,
+        .size = 0,
+        .priority = 1,
+        .oamCount = 2,
+        .xDelta = 8,
+        .x = 2,
+        .y = 0,
+        .spriteSheet = &sheet,
+        .spritePal = &pal,
+    };
+
+    DigitObjUtil_Init(DEBUG_QUEUE_DIGIT_COUNT);
+    DigitObjUtil_CreatePrinter(DEBUG_QUEUE_DIGIT_SEND, 0, &template);
+    template.x += 18;
+    DigitObjUtil_CreatePrinter(DEBUG_QUEUE_DIGIT_RECV, 0, &template);
+    template.x += 18;
+    DigitObjUtil_CreatePrinter(DEBUG_QUEUE_DIGIT_STATUS, 0, &template);
+    sDisplay->debugQueueDisplayInit = TRUE;
+}
+
+static void UpdateDebugQueueDisplay(void)
+{
+    if (sDisplay->debugQueueDisplayInit)
+    {
+        DigitObjUtil_PrintNumOn(DEBUG_QUEUE_DIGIT_SEND, gRfu.sendQueue.count);
+        DigitObjUtil_PrintNumOn(DEBUG_QUEUE_DIGIT_RECV, gRfu.recvQueue.count);
+        DigitObjUtil_PrintNumOn(DEBUG_QUEUE_DIGIT_STATUS, GetBlockReceivedStatus());
+    }
+}
+
+#endif
 
 static bool32 TryAllocSprites(void)
 {

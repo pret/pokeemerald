@@ -1,6 +1,7 @@
 #include "global.h"
 #include "main.h"
 #include "bike.h"
+#include "debug_menu.h"
 #include "event_data.h"
 #include "event_object_movement.h"
 #include "field_camera.h"
@@ -406,6 +407,10 @@ static void PlayerAllowForcedMovementIfMovingSameDirection(void)
 
 static bool8 TryDoMetatileBehaviorForcedMovement(void)
 {
+#ifdef DEBUG
+    if (gDebugMainFlag && JOY_HELD(R_BUTTON))
+        return FALSE;
+#endif
     return sForcedMovementFuncs[GetForcedMovementByMetatileBehavior()]();
 }
 
@@ -582,6 +587,10 @@ static bool8 ForcedMovement_MuddySlope(void)
 
 static void MovePlayerNotOnBike(u8 direction, u16 heldKeys)
 {
+#ifdef DEBUG
+    if (gDebugMainFlag && TryPlayerDebugMove(direction))
+        return;
+#endif
     sPlayerNotOnBikeFuncs[CheckMovementInputNotOnBike(direction)](direction, heldKeys);
 }
 
@@ -2241,3 +2250,32 @@ static u8 TrySpinPlayerForWarp(struct ObjectEvent *object, s16 *delayTimer)
     *delayTimer = 0;
     return sSpinDirections[object->facingDirection];
 }
+
+#ifdef DEBUG
+static bool8 PlayerDebugMoveWithR(u8 direction);
+
+bool8 TryPlayerDebugMove(u8 direction)
+{
+    if (JOY_HELD(R_BUTTON))
+        return PlayerDebugMoveWithR(direction);
+    return FALSE;
+}
+
+static bool8 PlayerDebugMoveWithR(u8 direction)
+{
+    if (direction == DIR_NONE)
+    {
+        PlayerFaceDirection(gObjectEvents[gPlayerAvatar.objectEventId].movementDirection);
+        return TRUE;
+    }
+
+    if (gObjectEvents[gPlayerAvatar.objectEventId].trackedByCamera && !CanCameraMoveInDirection(direction))
+    {
+        PlayerOnBikeCollide(direction);
+        return TRUE;
+    }
+
+    PlayerWalkFaster(direction);
+    return TRUE;
+}
+#endif

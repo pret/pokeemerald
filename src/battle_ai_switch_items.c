@@ -4,6 +4,7 @@
 #include "battle_controllers.h"
 #include "battle_main.h"
 #include "data.h"
+#include "debug_menu.h"
 #include "pokemon.h"
 #include "random.h"
 #include "util.h"
@@ -593,10 +594,12 @@ void AI_TrySwitchOrUseItem(void)
             *(gBattleStruct->monToSwitchIntoId + gActiveBattler) = *(gBattleStruct->AI_monToSwitchIntoId + gActiveBattler);
             return;
         }
-        else if (ShouldUseItem())
-        {
+#ifdef DEBUG
+        if (!(gDebugBattleFlags & DEBUG_BATTLE_FLAG_NO_AI_ITEM) && ShouldUseItem())
+#else
+        if (ShouldUseItem())
+#endif
             return;
-        }
     }
 
     BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_USE_MOVE, BATTLE_OPPOSITE(gActiveBattler) << 8);

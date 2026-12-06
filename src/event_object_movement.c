@@ -1,4 +1,5 @@
 #include "global.h"
+#include "gba/isagbprint.h"
 #include "malloc.h"
 #include "battle_pyramid.h"
 #include "berry.h"
@@ -89,6 +90,9 @@ static u8 setup##_callback(struct ObjectEvent *objectEvent, struct Sprite *sprit
 static EWRAM_DATA u8 sCurrentReflectionType = 0;
 static EWRAM_DATA u16 sCurrentSpecialObjectPaletteTag = 0;
 static EWRAM_DATA struct LockedAnimObjectEvents *sLockedAnimObjectEvents = {0};
+#ifdef DEBUG
+EWRAM_DATA u8 gDebugObjectEventCount = 0;
+#endif
 
 static void MoveCoordsInDirection(u8, s16 *, s16 *, s16, s16);
 static bool8 ObjectEventExecSingleMovementAction(struct ObjectEvent *, struct Sprite *);
@@ -1194,6 +1198,9 @@ static void ClearAllObjectEvents(void)
 
     for (i = 0; i < OBJECT_EVENTS_COUNT; i++)
         ClearObjectEvent(&gObjectEvents[i]);
+#ifdef DEBUG
+    gDebugObjectEventCount = 0;
+#endif
 }
 
 void ResetObjectEvents(void)
@@ -1327,6 +1334,9 @@ static u8 InitObjectEventStateFromTemplate(const struct ObjectEventTemplate *tem
         if (objectEvent->range.rangeY == 0)
             objectEvent->range.rangeY++;
     }
+#ifdef DEBUG
+    gDebugObjectEventCount++;
+#endif
     return objectEventId;
 }
 
@@ -1384,6 +1394,9 @@ static void RemoveObjectEvent(struct ObjectEvent *objectEvent)
 {
     objectEvent->active = FALSE;
     RemoveObjectEventInternal(objectEvent);
+#ifdef DEBUG
+    gDebugObjectEventCount--;
+#endif
 }
 
 void RemoveObjectEventByLocalIdAndMap(u8 localId, u8 mapNum, u8 mapGroup)
@@ -1452,6 +1465,9 @@ static u8 TrySetupObjectEventSprite(const struct ObjectEventTemplate *objectEven
     spriteId = CreateSprite(spriteTemplate, 0, 0, 0);
     if (spriteId == MAX_SPRITES)
     {
+#ifdef DEBUG
+        gDebugObjectEventCount--;
+#endif
         gObjectEvents[objectEventId].active = FALSE;
         return OBJECT_EVENTS_COUNT;
     }
@@ -1716,11 +1732,19 @@ void SpawnObjectEventsOnReturnToField(s16 x, s16 y)
 {
     u8 i;
 
+#ifdef DEBUG
+    gDebugObjectEventCount = 0;
+#endif
     ClearPlayerAvatarInfo();
     for (i = 0; i < OBJECT_EVENTS_COUNT; i++)
     {
         if (gObjectEvents[i].active)
+        {
             SpawnObjectEventOnReturnToField(i, x, y);
+#ifdef DEBUG
+            gDebugObjectEventCount++;
+#endif
+        }
     }
     CreateReflectionEffectSprites();
 }
@@ -8711,6 +8735,7 @@ static void VirtualObject_UpdateAnim(struct Sprite *sprite)
         break;
     default:
         sprite->sAnimNum = 0;
+        AGB_ASSERT_EX(0, "../../source/evobjmv.c", 12550);
         break;
     }
 }

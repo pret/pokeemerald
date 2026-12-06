@@ -26,4 +26,8 @@ void CheckPlayerHasSecretBase(void);
 void ToggleSecretBaseEntranceMetatile(void);
 void ReceiveSecretBasesData(void *secretBases, size_t recordSize, u8 linkIdx);
 
+void ClearSecretBase(struct SecretBase *secretBase);
+u8 GetNameLength(const u8 *secretBaseOwnerName);
+u8 *GetSecretBaseName(u8 *dest, u8 secretBaseIdx);
+
 #endif //GUARD_SECRET_BASE_H

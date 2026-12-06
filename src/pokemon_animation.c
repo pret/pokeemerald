@@ -953,6 +953,14 @@ void StartMonSummaryAnimation(struct Sprite *sprite, u8 frontAnimId)
     sprite->callback = sMonAnimFunctions[frontAnimId];
 }
 
+#ifdef DEBUG
+void DebugDoMonBackAnimation(struct Sprite *sprite, u16 species, u8 animId)
+{
+    LaunchAnimationTaskForFrontSprite(sprite, sBackAnimationIds[animId]);
+    sprite->callback = SpriteCallbackDummy_2;
+}
+#endif
+
 void LaunchAnimationTaskForBackSprite(struct Sprite *sprite, u8 backAnimSet)
 {
     u8 nature, taskId, animId, battler;

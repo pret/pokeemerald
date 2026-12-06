@@ -611,5 +611,18 @@ extern const u8 EventScript_TradeCenter_Chair1[];
 extern const u8 EventScript_TradeCenter_Chair0[];
 extern const u8 EventScript_ConfirmLeaveCableClubRoom[];
 extern const u8 EventScript_TerminateLink[];
+#ifdef DEBUG
+extern const u8 Debug_EventScript_FillItems[];
+extern const u8 Debug_EventScript_FillDecorations[];
+extern const u8 Debug_EventScript_GameClear[];
+extern const u8 Debug_EventScript_CoinCase[];
+extern const u8 Debug_EventScript_SSTicket[];
+extern const u8 Debug_EventScript_MaxCoins[];
+extern const u8 Debug_EventScript_EncounterKyogre[];
+extern const u8 Debug_EventScript_EncounterRayquaza[];
+extern const u8 Debug_EventScript_SpaceCenterBattle[];
+extern const u8 Debug_EventScript_AllBadges[];
+extern const u8 Debug_EventScript_AfterKyogre[];
+#endif
 
 #endif // GUARD_EVENT_SCRIPTS_H

@@ -44,6 +44,9 @@ enum {
 static void LoadMysteryGiftTextboxBorder(u8 bgId);
 static void CreateMysteryGiftTask(void);
 static void Task_MysteryGift(u8 taskId);
+#ifdef DEBUG
+static void StartDebugLocalServer(bool32 isWonderNews);
+#endif
 
 EWRAM_DATA static u8 sDownArrowCounterAndYCoordIdx[8] = {};
 EWRAM_DATA bool8 gGiftIsFromEReader = FALSE;
@@ -791,10 +794,22 @@ static bool32 HandleLoadWonderCardOrNews(u8 *state, bool32 isWonderNews)
     switch (*state)
     {
     case 0:
-        if (!isWonderNews)
-            WonderCard_Init(GetSavedWonderCard(), GetSavedWonderCardMetadata());
+#ifdef DEBUG
+        if (JOY_HELD(START_BUTTON))
+        {
+            if (!isWonderNews)
+                WonderCard_Init(NULL, GetSavedWonderCardMetadata());
+            else
+                WonderNews_Init(NULL);
+        }
         else
-            WonderNews_Init(GetSavedWonderNews());
+#endif
+        {
+            if (!isWonderNews)
+                WonderCard_Init(GetSavedWonderCard(), GetSavedWonderCardMetadata());
+            else
+                WonderNews_Init(GetSavedWonderNews());
+        }
         (*state)++;
         break;
     case 1:
@@ -1063,6 +1078,63 @@ static bool32 PrintServerResultMessage(u8 *state, u16 *timer, bool8 sourceIsFrie
         return PrintMysteryGiftMenuMessage(state, str);
 }
 
+#ifdef DEBUG
+static bool32 HandleDebugServerSelect(u8 *state, u16 *serverType)
+{
+    switch (*state)
+    {
+    case 0:
+        *serverType = MG_DEBUG_SERVER_STAMP1;
+        (*state)++;
+        break;
+    case 1:
+        MG_AddMessageTextPrinter(MysteryGift_DebugGetServerName(*serverType));
+        PlaySE(SE_SELECT);
+        (*state)++;
+        break;
+    case 2:
+        if (JOY_NEW(A_BUTTON))
+        {
+            if (MysteryGift_DebugIsServerEnabled(*serverType))
+            {
+                (*state)++;
+                PlaySE(SE_DING_DONG);
+            }
+            else
+            {
+                PlaySE(SE_BOO);
+            }
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            *serverType = 0;
+            (*state)++;
+            PlaySE(SE_BOO);
+        }
+        else if (JOY_NEW(DPAD_LEFT))
+        {
+            (*serverType)--;
+            if (*serverType < MG_DEBUG_SERVER_STAMP1)
+                *serverType = MG_DEBUG_SERVER_COUNT - 1;
+            (*state)--;
+        }
+        else if (JOY_NEW(DPAD_RIGHT))
+        {
+            (*serverType)++;
+            if (*serverType >= MG_DEBUG_SERVER_COUNT)
+                *serverType = MG_DEBUG_SERVER_STAMP1;
+            (*state)--;
+        }
+        break;
+    case 3:
+        ClearMessage();
+        *state = 0;
+        return TRUE;
+    }
+    return FALSE;
+}
+#endif
+
 // States for Task_MysteryGift.
 // CLIENT states are for when the player is receiving a gift, and use mystery_gift_client.c link functions.
 // SERVER states are for when the player is sending a gift, and use mystery_gift_server.c link functions.
@@ -1105,6 +1177,12 @@ enum {
     MG_STATE_SERVER_LINK_END_WAIT,
     MG_STATE_SERVER_RESULT_MSG,
     MG_STATE_SERVER_ERROR,
+#ifdef DEBUG
+    MG_STATE_DEBUG_SERVER_SELECT,
+    MG_STATE_DEBUG_SERVER_START,
+    MG_STATE_DEBUG_SERVER_WAIT,
+    MG_STATE_DEBUG_SERVER_ON,
+#endif
     MG_STATE_EXIT,
 };
 
@@ -1157,6 +1235,10 @@ static void Task_MysteryGift(u8 taskId)
             break;
         case LIST_CANCEL:
             data->state = MG_STATE_EXIT;
+#ifdef DEBUG
+            if (JOY_HELD(R_BUTTON))
+                data->state = MG_STATE_DEBUG_SERVER_SELECT;
+#endif
             break;
         }
         break;
@@ -1221,6 +1303,16 @@ static void Task_MysteryGift(u8 taskId)
         *gStringVar1 = EOS;
         *gStringVar2 = EOS;
         *gStringVar3 = EOS;
+
+#ifdef DEBUG
+        if (JOY_HELD(R_BUTTON))
+        {
+            data->state = MG_STATE_CLIENT_COMMUNICATING;
+            StartDebugLocalServer(data->isWonderNews);
+            DebugMysteryGiftClient_Create(data->isWonderNews);
+            break;
+        }
+#endif
 
         switch (data->isWonderNews)
         {
@@ -1395,6 +1487,15 @@ static void Task_MysteryGift(u8 taskId)
             }
         }
         break;
+#ifdef DEBUG
+    case MG_STATE_CLIENT_ERROR:
+        if (PrintMysteryGiftMenuMessage(&data->textState, gText_CommunicationError))
+        {
+            data->state = MG_STATE_TO_MAIN_MENU;
+            PrintMysteryGiftOrEReaderHeader(FALSE, FALSE);
+        }
+        break;
+#endif
     case MG_STATE_SAVE_LOAD_GIFT:
         if (SaveOnMysteryGiftMenu(&data->textState))
             data->state = MG_STATE_LOAD_GIFT;
@@ -1552,6 +1653,7 @@ static void Task_MysteryGift(u8 taskId)
         *gStringVar2 = EOS;
         *gStringVar3 = EOS;
 
+
         if (!data->isWonderNews)
         {
             MG_AddMessageTextPrinter(gText_SendingWonderCard);
@@ -1598,7 +1700,9 @@ static void Task_MysteryGift(u8 taskId)
             }
         }
         break;
+#ifndef DEBUG
     case MG_STATE_CLIENT_ERROR:
+#endif
     case MG_STATE_SERVER_ERROR:
         if (PrintMysteryGiftMenuMessage(&data->textState, gText_CommunicationError))
         {
@@ -1606,6 +1710,57 @@ static void Task_MysteryGift(u8 taskId)
             PrintMysteryGiftOrEReaderHeader(FALSE, FALSE);
         }
         break;
+#ifdef DEBUG
+    case MG_STATE_DEBUG_SERVER_SELECT:
+        if (HandleDebugServerSelect(&data->textState, &data->var))
+        {
+            if (data->var == 0)
+            {
+                data->state = MG_STATE_TO_MAIN_MENU;
+                PrintMysteryGiftOrEReaderHeader(FALSE, FALSE);
+            }
+            else
+            {
+                data->state = MG_STATE_DEBUG_SERVER_START;
+            }
+        }
+        break;
+    case MG_STATE_DEBUG_SERVER_START:
+        if (MysteryGift_DebugIsCardServer(data->var))
+        {
+            CreateTask_SendMysteryGift(ACTIVITY_WONDER_CARD);
+            data->isWonderNews = FALSE;
+        }
+        else
+        {
+            CreateTask_SendMysteryGift(ACTIVITY_WONDER_NEWS);
+            data->isWonderNews = TRUE;
+        }
+        data->state = MG_STATE_DEBUG_SERVER_WAIT;
+        break;
+    case MG_STATE_DEBUG_SERVER_WAIT:
+        if (gReceivedRemoteLinkPlayers)
+        {
+            ClearScreenInBg0(TRUE);
+            data->state = MG_STATE_DEBUG_SERVER_ON;
+        }
+        else if (gSpecialVar_Result == LINKUP_FAILED)
+        {
+            ClearScreenInBg0(TRUE);
+            data->state = MG_STATE_TO_MAIN_MENU;
+            PrintMysteryGiftOrEReaderHeader(FALSE, FALSE);
+        }
+        break;
+    case MG_STATE_DEBUG_SERVER_ON:
+        *gStringVar1 = EOS;
+        *gStringVar2 = EOS;
+        *gStringVar3 = EOS;
+        MG_AddMessageTextPrinter(gText_SendingWonderCard);
+        DebugMysteryGiftServer_Create(data->var);
+        data->sourceIsFriend = FALSE;
+        data->state = MG_STATE_SERVER_LINK;
+        break;
+#endif
     case MG_STATE_EXIT:
         CloseLink();
         Free(data->clientMsg);
@@ -1624,3 +1779,32 @@ static void LoadMysteryGiftTextboxBorder(u8 bgId)
 {
     DecompressAndLoadBgGfxUsingHeap(bgId, sTextboxBorder_Gfx, 0x100, 0, 0);
 }
+
+#ifdef DEBUG
+static void Task_DebugMysteryGiftServer(u8 taskId)
+{
+    u16 result;
+
+    switch (MysterGiftServer_Run(&result))
+    {
+    case SVR_RET_END:
+    case SVR_RET_ERROR:
+        DestroyTask(taskId);
+        break;
+    default:
+        break;
+    }
+}
+
+static void StartDebugLocalServer(bool32 isWonderNews)
+{
+    if (FuncIsActiveTask(Task_DebugMysteryGiftServer) == TRUE)
+        DestroyTask(FindTaskIdByFunc(Task_DebugMysteryGiftServer));
+
+    if (!isWonderNews)
+        DebugLocalMysteryGiftServer_Create(MG_DEBUG_SERVER_FRIEND_CARD);
+    else
+        DebugLocalMysteryGiftServer_Create(MG_DEBUG_SERVER_FRIEND_NEWS);
+    CreateTask(Task_DebugMysteryGiftServer, 0);
+}
+#endif

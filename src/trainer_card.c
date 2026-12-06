@@ -1900,3 +1900,235 @@ static void CreateTrainerCardTrainerPic(void)
                     WIN_TRAINER_PIC);
     }
 }
+
+#ifdef DEBUG
+#include "debug_menu_bmp.h"
+#include "field_screen_effect.h"
+#include "script.h"
+
+static const struct TrainerCard sTestEmeraldCard = {.gender = MALE,
+                                                .stars = 4,
+                                                .hasPokedex = TRUE,
+                                                .caughtAllHoenn = TRUE,
+                                                .hasAllPaintings = TRUE,
+                                                .hofDebutHours = 999,
+                                                .hofDebutMinutes = 59,
+                                                .hofDebutSeconds = 59,
+                                                .caughtMonsCount = 200,
+                                                .trainerId = 24690,
+                                                .playTimeHours = 999,
+                                                .playTimeMinutes = 59,
+                                                .linkBattleWins = 5535,
+                                                .linkBattleLosses = 5535,
+                                                .battleTowerWins = 0,
+                                                .battleTowerStraightWins = 0,
+                                                .contestsWithFriends = 55555,
+                                                .pokeblocksWithFriends = 44444,
+                                                .pokemonTrades = 33333,
+                                                .money = 999999,
+                                                .easyChatProfile = {0, 1, 2, 3},
+                                                .playerName = _("えめらるど!!"),
+                                                .version = VERSION_EMERALD,
+                                                .linkPoints = {.berryCrush = 5555},
+                                                .unionRoomNum = 8500,
+                                                .berryPickingScore = 5456,
+                                                .jumpScore = 6300,
+                                                .shouldDrawStickers = TRUE,
+                                                .unused = 1,
+                                                .monIconTint = MON_ICON_TINT_PINK,
+                                                .unionRoomClass = 0,
+                                                .stickers = {1, 2, 3},
+                                                .monSpecies = {6, 50, 30, 22, 46, 80},
+                                                .hasAllFrontierSymbols = TRUE,
+                                                .frontierBP = 65535};
+
+static void DebugCallTRCardReturn(void)
+{
+    UnlockPlayerFieldControls();
+    gFieldCallback = FadeInFromBlack;
+    SetMainCallback2(CB2_ReturnToField);
+}
+
+static void DebugCallTRCardFade(u8 id)
+{
+    if (UpdatePaletteFade())
+    {
+        return;
+    }
+    ShowPlayerTrainerCard(DebugCallTRCardReturn);
+    sData->trainerCard = sTestEmeraldCard;
+    DestroyTask(id);
+}
+
+u8 DebugCallTrainerCard(void)
+{
+    LockPlayerFieldControls();
+    DebugMenu_Exit();
+    BeginNormalPaletteFade(0xFFFFFFFF, 0, 0, 16, 0x0000);
+    CreateTask(DebugCallTRCardFade, 0);
+    return 1;
+}
+
+void SetTrainerCardPlayerDebug(MainCallback callback)
+{
+    ShowPlayerTrainerCard(callback);
+    SetMainCallback2(CB2_InitTrainerCard);
+}
+
+void SetTrainerCardEMFriendDebug(MainCallback callback)
+{
+    gTrainerCards[0] = sTestEmeraldCard;
+    ShowTrainerCardInLink(0, callback);
+    SetMainCallback2(CB2_InitTrainerCard);
+}
+
+void SetTrainerCardFriendDebug(MainCallback callback)
+{
+    gTrainerCards[0] = sTestEmeraldCard;
+    ShowTrainerCardInLink(0, callback);
+    SetMainCallback2(CB2_InitTrainerCard);
+}
+
+static void DebugCallTRCardFriendFade(u8 id)
+{
+    if (UpdatePaletteFade())
+    {
+        return;
+    }
+    ShowTrainerCardInLink(0, DebugCallTRCardReturn);
+    DestroyTask(id);
+}
+
+static void DebugCallTrCardInit(const struct TrainerCard *card)
+{
+    LockPlayerFieldControls();
+    DebugMenu_Exit();
+    BeginNormalPaletteFade(0xFFFFFFFF, 0, 0, 16, 0x0000);
+    CreateTask(DebugCallTRCardFriendFade, 0);
+    gTrainerCards[0] = *card;
+}
+
+u8 DebugCallTrainerCardEMFriend(void)
+{
+    static const struct TrainerCard card = {.gender = MALE,
+                                            .stars = 4,
+                                            .hasPokedex = TRUE,
+                                            .caughtAllHoenn = TRUE,
+                                            .hasAllPaintings = TRUE,
+                                            .hofDebutHours = 999,
+                                            .hofDebutMinutes = 59,
+                                            .hofDebutSeconds = 59,
+                                            .caughtMonsCount = 200,
+                                            .trainerId = 24690,
+                                            .playTimeHours = 999,
+                                            .playTimeMinutes = 59,
+                                            .linkBattleWins = 5535,
+                                            .linkBattleLosses = 5535,
+                                            .battleTowerWins = 0,
+                                            .battleTowerStraightWins = 0,
+                                            .contestsWithFriends = 55555,
+                                            .pokeblocksWithFriends = 44444,
+                                            .pokemonTrades = 33333,
+                                            .money = 999999,
+                                            .easyChatProfile = {0, 1, 2, 3},
+                                            .playerName = _("えめらるど!!"),
+                                            .version = VERSION_EMERALD,
+                                            .linkPoints = {.berryCrush = 5555},
+                                            .unionRoomNum = 8500,
+                                            .berryPickingScore = 5456,
+                                            .jumpScore = 6300,
+                                            .shouldDrawStickers = TRUE,
+                                            .unused = 1,
+                                            .monIconTint = MON_ICON_TINT_PINK,
+                                            .unionRoomClass = 0,
+                                            .stickers = {1, 2, 3},
+                                            .monSpecies = {6, 50, 30, 22, 46, 80},
+                                            .hasAllFrontierSymbols = TRUE,
+                                            .frontierBP = 65535};
+    DebugCallTrCardInit(&card);
+    return 1;
+}
+
+u8 DebugCallTrainerCardRSFriend(void)
+{
+    static const struct TrainerCard card = {.gender = MALE,
+                                            .stars = 4,
+                                            .hasPokedex = TRUE,
+                                            .caughtAllHoenn = TRUE,
+                                            .hasAllPaintings = TRUE,
+                                            .hofDebutHours = 999,
+                                            .hofDebutMinutes = 59,
+                                            .hofDebutSeconds = 59,
+                                            .caughtMonsCount = 200,
+                                            .trainerId = 24690,
+                                            .playTimeHours = 999,
+                                            .playTimeMinutes = 59,
+                                            .linkBattleWins = 5535,
+                                            .linkBattleLosses = 5535,
+                                            .battleTowerWins = 9999,
+                                            .battleTowerStraightWins = 9999,
+                                            .contestsWithFriends = 55555,
+                                            .pokeblocksWithFriends = 44444,
+                                            .pokemonTrades = 33333,
+                                            .money = 999999,
+                                            .easyChatProfile = {0, 1, 2, 3},
+                                            .playerName = _("えめらるど!!"),
+                                            .version = VERSION_RUBY,
+                                            .linkPoints = {.berryCrush = 5555},
+                                            .unionRoomNum = 8500,
+                                            .berryPickingScore = 5456,
+                                            .jumpScore = 6300,
+                                            .shouldDrawStickers = TRUE,
+                                            .unused = 1,
+                                            .monIconTint = MON_ICON_TINT_PINK,
+                                            .unionRoomClass = 0,
+                                            .stickers = {1, 2, 3},
+                                            .monSpecies = {6, 50, 30, 22, 46, 80},
+                                            .hasAllFrontierSymbols = TRUE,
+                                            .frontierBP = 65535};
+    DebugCallTrCardInit(&card);
+    return 1;
+}
+
+u8 DebugCallTrainerCardRGFriend(void)
+{
+    static const struct TrainerCard card = {.gender = MALE,
+                                            .stars = 4,
+                                            .hasPokedex = TRUE,
+                                            .caughtAllHoenn = TRUE,
+                                            .hasAllPaintings = TRUE,
+                                            .hofDebutHours = 999,
+                                            .hofDebutMinutes = 59,
+                                            .hofDebutSeconds = 59,
+                                            .caughtMonsCount = 200,
+                                            .trainerId = 24690,
+                                            .playTimeHours = 999,
+                                            .playTimeMinutes = 59,
+                                            .linkBattleWins = 5535,
+                                            .linkBattleLosses = 5535,
+                                            .battleTowerWins = 0,
+                                            .battleTowerStraightWins = 0,
+                                            .contestsWithFriends = 55555,
+                                            .pokeblocksWithFriends = 44444,
+                                            .pokemonTrades = 33333,
+                                            .money = 999999,
+                                            .easyChatProfile = {0, 1, 2, 3},
+                                            .playerName = _("えめらるど!!"),
+                                            .version = VERSION_FIRE_RED,
+                                            .linkPoints = {.berryCrush = 5555},
+                                            .unionRoomNum = 8500,
+                                            .berryPickingScore = 5456,
+                                            .jumpScore = 6300,
+                                            .shouldDrawStickers = TRUE,
+                                            .unused = 1,
+                                            .monIconTint = MON_ICON_TINT_PINK,
+                                            .unionRoomClass = 0,
+                                            .stickers = {1, 2, 3},
+                                            .monSpecies = {6, 50, 30, 22, 46, 80},
+                                            .hasAllFrontierSymbols = TRUE,
+                                            .frontierBP = 65535};
+    DebugCallTrCardInit(&card);
+    return 1;
+}
+
+#endif // DEBUG

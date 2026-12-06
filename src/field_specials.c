@@ -1,4 +1,5 @@
 #include "global.h"
+#include "gba/isagbprint.h"
 #include "malloc.h"
 #include "battle.h"
 #include "battle_tower.h"
@@ -135,7 +136,6 @@ static void Task_LoopWingFlapSE(u8);
 static void Task_CloseBattlePikeCurtain(u8);
 static u8 DidPlayerGetFirstFans(void);
 static void SetInitialFansOfPlayer(void);
-static u16 PlayerGainRandomTrainerFan(void);
 static void BufferFanClubTrainerName_(struct LinkBattleRecords *, u8, u8);
 
 void Special_ShowDiploma(void)
@@ -1631,8 +1631,10 @@ u16 GetMysteryGiftCardStat(void)
     case GET_CARD_NUM_TRADES: // Never occurs
         return MysteryGift_GetCardStat(CARD_STAT_NUM_TRADES);
     default:
-        return 0;
+        AGB_ASSERT_EX(0, "../../source/scr_tool.c", 2843);
+        break;
     }
+    return 0;
 }
 
 bool8 BufferTMHMMoveName(void)
@@ -3954,18 +3956,6 @@ bool8 InPokemonCenter(void)
       2: Player has met their initial fans
 */
 
-#define FANCLUB_BITFIELD (gSaveBlock1Ptr->vars[VAR_FANCLUB_FAN_COUNTER - VARS_START])
-#define FANCLUB_COUNTER    0x007F
-
-#define GET_TRAINER_FAN_CLUB_FLAG(flag)  (FANCLUB_BITFIELD >> (flag) & 1)
-#define SET_TRAINER_FAN_CLUB_FLAG(flag)  (FANCLUB_BITFIELD |= 1 << (flag))
-#define FLIP_TRAINER_FAN_CLUB_FLAG(flag) (FANCLUB_BITFIELD ^= 1 << (flag))
-
-#define GET_TRAINER_FAN_CLUB_COUNTER         (FANCLUB_BITFIELD & FANCLUB_COUNTER)
-#define SET_TRAINER_FAN_CLUB_COUNTER(count)  (FANCLUB_BITFIELD = (FANCLUB_BITFIELD & ~FANCLUB_COUNTER) | (count))
-#define INCR_TRAINER_FAN_CLUB_COUNTER(count) (FANCLUB_BITFIELD += (count))
-#define CLEAR_TRAINER_FAN_CLUB_COUNTER       (FANCLUB_BITFIELD &= ~FANCLUB_COUNTER)
-
 void ResetFanClub(void)
 {
     gSaveBlock1Ptr->vars[VAR_FANCLUB_FAN_COUNTER - VARS_START] = 0;
@@ -4038,7 +4028,7 @@ u8 TryGainNewFanFromCounter(u8 incrementId)
 // Stops when a fan is gained
 // If no new fan was gained while looping, the last non-fan in the list becomes a fan
 // If all the members are already fans of the player then this redundantly sets the first fan in the list to be a fan
-static u16 PlayerGainRandomTrainerFan(void)
+u8 PlayerGainRandomTrainerFan(void)
 {
     static const u8 sFanClubMemberIds[NUM_TRAINER_FAN_CLUB_MEMBERS] =
     {
@@ -4074,7 +4064,7 @@ static u16 PlayerGainRandomTrainerFan(void)
 // Loops through the fan club members, and if theyre a fan of the player there is a 50% chance for them to stop being a fan
 // Stops if a fan is removed, or if the player has only one fan left
 // If no fan was lost while looping, the last current fan in the list will stop being a fan
-static u16 PlayerLoseRandomTrainerFan(void)
+u8 PlayerLoseRandomTrainerFan(void)
 {
     static const u8 sFanClubMemberIds[NUM_TRAINER_FAN_CLUB_MEMBERS] =
     {

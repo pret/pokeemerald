@@ -606,6 +606,10 @@ static void GenerateInitialRentalMons(void)
 // and NUMBER_OF_MON_TYPES is the result.
 static void GetOpponentMostCommonMonType(void)
 {
+#ifdef DEBUG
+    static u16 sDebugTypeCounts[NUMBER_OF_MON_TYPES];
+    static u16 sDebugSpecies;
+#endif
     u8 i;
     u8 typeCounts[NUMBER_OF_MON_TYPES];
     u8 mostCommonTypes[2];
@@ -614,13 +618,29 @@ static void GetOpponentMostCommonMonType(void)
 
     // Count the number of times each type occurs in the opponent's party.
     for (i = TYPE_NORMAL; i < NUMBER_OF_MON_TYPES; i++)
+    {
         typeCounts[i] = 0;
+#ifdef DEBUG
+        sDebugTypeCounts[i] = 0;
+#endif
+    }
     for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
     {
         u32 species = gFacilityTrainerMons[gFrontierTempParty[i]].species;
+#ifdef DEBUG
+        sDebugSpecies = gFacilityTrainerMons[gFrontierTempParty[i]].species;
+#endif
         typeCounts[gSpeciesInfo[species].types[0]]++;
+#ifdef DEBUG
+        sDebugTypeCounts[gSpeciesInfo[species].types[0]]++;
+#endif
         if (gSpeciesInfo[species].types[0] != gSpeciesInfo[species].types[1])
+        {
             typeCounts[gSpeciesInfo[species].types[1]]++;
+#ifdef DEBUG
+            sDebugTypeCounts[gSpeciesInfo[species].types[1]]++;
+#endif
+        }
     }
 
     // Determine which are the two most-common types.
@@ -828,6 +848,9 @@ void FillFactoryBrainParty(void)
 
 static u16 GetFactoryMonId(u8 lvlMode, u8 challengeNum, bool8 useBetterRange)
 {
+#ifdef DEBUG
+    static u16 sDebugNumMons;
+#endif
     u16 numMons, monId;
     u16 adder; // Used to skip past early mons for open level
 
@@ -841,12 +864,18 @@ static u16 GetFactoryMonId(u8 lvlMode, u8 challengeNum, bool8 useBetterRange)
         if (useBetterRange)
         {
             numMons = (sInitialRentalMonRanges[adder + challengeNum + 1][1] - sInitialRentalMonRanges[adder + challengeNum + 1][0]) + 1;
+#ifdef DEBUG
+            sDebugNumMons = numMons;
+#endif
             monId = Random() % numMons;
             monId += sInitialRentalMonRanges[adder + challengeNum + 1][0];
         }
         else
         {
             numMons = (sInitialRentalMonRanges[adder + challengeNum][1] - sInitialRentalMonRanges[adder + challengeNum][0]) + 1;
+#ifdef DEBUG
+            sDebugNumMons = numMons;
+#endif
             monId = Random() % numMons;
             monId += sInitialRentalMonRanges[adder + challengeNum][0];
         }

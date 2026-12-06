@@ -3,6 +3,7 @@
 #include "bike.h"
 #include "coord_event_weather.h"
 #include "daycare.h"
+#include "debug_menu.h"
 #include "faraway_island.h"
 #include "event_data.h"
 #include "event_object_movement.h"
@@ -79,10 +80,10 @@ void FieldClearPlayerInput(struct FieldInput *input)
     input->heldDirection2 = FALSE;
     input->tookStep = FALSE;
     input->pressedBButton = FALSE;
-    input->input_field_1_0 = FALSE;
-    input->input_field_1_1 = FALSE;
-    input->input_field_1_2 = FALSE;
-    input->input_field_1_3 = FALSE;
+    input->debugMapChange = FALSE;
+    input->debugHook = FALSE;
+    input->debugMenu = FALSE;
+    input->debugDiving = FALSE;
     input->dpadDirection = 0;
 }
 
@@ -129,6 +130,38 @@ void FieldGetPlayerInput(struct FieldInput *input, u16 newKeys, u16 heldKeys)
         input->dpadDirection = DIR_WEST;
     else if (heldKeys & DPAD_RIGHT)
         input->dpadDirection = DIR_EAST;
+
+#ifdef DEBUG
+    if (TEST_BUTTON(heldKeys, R_BUTTON))
+    {
+        if (input->pressedStartButton == TRUE)
+        {
+            input->debugMenu = TRUE;
+            input->pressedStartButton = FALSE;
+        }
+    }
+
+    if (!gDebugMainFlag)
+        return;
+
+    if (TEST_BUTTON(heldKeys, R_BUTTON))
+    {
+        input->debugHook = TRUE;
+        input->tookStep = FALSE;
+        input->checkStandardWildEncounter = FALSE;
+        input->heldDirection = FALSE;
+        input->heldDirection2 = FALSE;
+
+        if (TEST_BUTTON(newKeys, SELECT_BUTTON))
+        {
+            input->debugMapChange = TRUE;
+            input->pressedSelectButton = FALSE;
+        }
+    }
+
+    if (TEST_BUTTON(heldKeys, L_BUTTON))
+        input->debugDiving = TRUE;
+#endif
 }
 
 int ProcessPlayerFieldInput(struct FieldInput *input)
@@ -144,10 +177,22 @@ int ProcessPlayerFieldInput(struct FieldInput *input)
     GetPlayerPosition(&position);
     metatileBehavior = MapGridGetMetatileBehaviorAt(position.x, position.y);
 
-    if (CheckForTrainersWantingBattle() == TRUE)
+#ifdef DEBUG
+    if (input->debugDiving && TryDoDiveWarp(&position, metatileBehavior) == TRUE)
         return TRUE;
+#endif
 
-    if (TryRunOnFrameMapScript() == TRUE)
+    if (
+#ifdef DEBUG
+        !input->debugHook &&
+#endif
+        CheckForTrainersWantingBattle() == TRUE)
+        return TRUE;
+    if (
+#ifdef DEBUG
+        !input->debugHook &&
+#endif
+        TryRunOnFrameMapScript() == TRUE)
         return TRUE;
 
     if (input->pressedBButton && TrySetupDiveEmergeScript() == TRUE)
@@ -187,6 +232,21 @@ int ProcessPlayerFieldInput(struct FieldInput *input)
     }
     if (input->pressedSelectButton && UseRegisteredKeyItemOnField() == TRUE)
         return TRUE;
+
+#ifdef DEBUG
+    if (input->debugMapChange)
+    {
+        DoDebugWarp();
+        return TRUE;
+    }
+
+    if (input->debugMenu)
+    {
+        PlaySE(SE_WIN_OPEN);
+        DebugMenu_Open();
+        return TRUE;
+    }
+#endif
 
     return FALSE;
 }
