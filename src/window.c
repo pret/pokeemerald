@@ -26,7 +26,6 @@ static void DummyWindowBgTilemap(void)
 bool16 InitWindows(const struct WindowTemplate *templates)
 {
     int i;
-    void *bgTilemapBuffer;
     int j;
     u8 bgLayer;
     u16 attrib;
@@ -35,11 +34,10 @@ bool16 InitWindows(const struct WindowTemplate *templates)
 
     for (i = 0; i < NUM_BACKGROUNDS; ++i)
     {
-        bgTilemapBuffer = GetBgTilemapBuffer(i);
-        if (bgTilemapBuffer != NULL)
+        if (GetBgTilemapBuffer(i) != NULL)
             gWindowBgTilemapBuffers[i] = DummyWindowBgTilemap;
         else
-            gWindowBgTilemapBuffers[i] = bgTilemapBuffer;
+            gWindowBgTilemapBuffers[i] = NULL;
     }
 
     for (i = 0; i < WINDOWS_MAX; ++i)
@@ -86,7 +84,7 @@ bool16 InitWindows(const struct WindowTemplate *templates)
             if ((GetNumActiveWindowsOnBg(bgLayer) == 0) && (gWindowBgTilemapBuffers[bgLayer] != DummyWindowBgTilemap))
             {
                 Free(gWindowBgTilemapBuffers[bgLayer]);
-                gWindowBgTilemapBuffers[bgLayer] = allocatedTilemapBuffer;
+                gWindowBgTilemapBuffers[bgLayer] = NULL;
             }
 
             return FALSE;
@@ -117,7 +115,7 @@ u16 AddWindow(const struct WindowTemplate *template)
 
     for (win = 0; win < WINDOWS_MAX; ++win)
     {
-        if ((bgLayer = gWindows[win].window.bg) == 0xFF)
+        if (gWindows[win].window.bg == 0xFF)
             break;
     }
 
@@ -161,7 +159,7 @@ u16 AddWindow(const struct WindowTemplate *template)
         if ((GetNumActiveWindowsOnBg(bgLayer) == 0) && (gWindowBgTilemapBuffers[bgLayer] != DummyWindowBgTilemap))
         {
             Free(gWindowBgTilemapBuffers[bgLayer]);
-            gWindowBgTilemapBuffers[bgLayer] = allocatedTilemapBuffer;
+            gWindowBgTilemapBuffers[bgLayer] = NULL;
         }
         return WINDOW_NONE;
     }
