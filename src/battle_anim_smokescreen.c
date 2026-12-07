@@ -165,8 +165,7 @@ const struct SpriteTemplate gSpriteTemplate_EnemyShadow =
 u8 SmokescreenImpact(s16 x, s16 y, bool8 persist)
 {
     u8 mainSpriteId;
-    u8 spriteId1, spriteId2, spriteId3, spriteId4;
-    struct Sprite *mainSprite;
+    u8 spriteId;
 
     if (GetSpriteTileStartByTag(sSmokescreenImpactSpriteSheet.tag) == 0xFFFF)
     {
@@ -175,35 +174,34 @@ u8 SmokescreenImpact(s16 x, s16 y, bool8 persist)
     }
 
     mainSpriteId = CreateInvisibleSpriteWithCallback(SpriteCB_SmokescreenImpactMain);
-    mainSprite = &gSprites[mainSpriteId];
-    mainSprite->sPersist = persist;
+    gSprites[mainSpriteId].sPersist = persist;
 
     // Top left sprite
-    spriteId1 = CreateSprite(&sSmokescreenImpactSpriteTemplate, x - 16, y - 16, 2);
-    gSprites[spriteId1].sMainSpriteId = mainSpriteId;
-    mainSprite->sActiveSprites++;
-    AnimateSprite(&gSprites[spriteId1]);
+    spriteId = CreateSprite(&sSmokescreenImpactSpriteTemplate, x - 16, y - 16, 2);
+    gSprites[spriteId].sMainSpriteId = mainSpriteId;
+    gSprites[mainSpriteId].sActiveSprites++;
+    AnimateSprite(&gSprites[spriteId]);
 
     // Top right sprite
-    spriteId2 = CreateSprite(&sSmokescreenImpactSpriteTemplate, x, y - 16, 2);
-    gSprites[spriteId2].sMainSpriteId = mainSpriteId;
-    mainSprite->sActiveSprites++;
-    StartSpriteAnim(&gSprites[spriteId2], 1);
-    AnimateSprite(&gSprites[spriteId2]);
+    spriteId = CreateSprite(&sSmokescreenImpactSpriteTemplate, x, y - 16, 2);
+    gSprites[spriteId].sMainSpriteId = mainSpriteId;
+    gSprites[mainSpriteId].sActiveSprites++;
+    StartSpriteAnim(&gSprites[spriteId], 1);
+    AnimateSprite(&gSprites[spriteId]);
 
     // Bottom left sprite
-    spriteId3 = CreateSprite(&sSmokescreenImpactSpriteTemplate, x - 16, y, 2);
-    gSprites[spriteId3].sMainSpriteId = mainSpriteId;
-    mainSprite->sActiveSprites++;
-    StartSpriteAnim(&gSprites[spriteId3], 2);
-    AnimateSprite(&gSprites[spriteId3]);
+    spriteId = CreateSprite(&sSmokescreenImpactSpriteTemplate, x - 16, y, 2);
+    gSprites[spriteId].sMainSpriteId = mainSpriteId;
+    gSprites[mainSpriteId].sActiveSprites++;
+    StartSpriteAnim(&gSprites[spriteId], 2);
+    AnimateSprite(&gSprites[spriteId]);
 
     // Bottom right sprite
-    spriteId4 = CreateSprite(&sSmokescreenImpactSpriteTemplate, x, y, 2);
-    gSprites[spriteId4].sMainSpriteId = mainSpriteId;
-    mainSprite->sActiveSprites++;
-    StartSpriteAnim(&gSprites[spriteId4], 3);
-    AnimateSprite(&gSprites[spriteId4]);
+    spriteId = CreateSprite(&sSmokescreenImpactSpriteTemplate, x, y, 2);
+    gSprites[spriteId].sMainSpriteId = mainSpriteId;
+    gSprites[mainSpriteId].sActiveSprites++;
+    StartSpriteAnim(&gSprites[spriteId], 3);
+    AnimateSprite(&gSprites[spriteId]);
 
     return mainSpriteId;
 }

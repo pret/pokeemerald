@@ -481,13 +481,15 @@ const struct SpriteTemplate gWeatherBallWaterDownSpriteTemplate =
 
 void AnimTask_CreateRaindrops(u8 taskId)
 {
+    CMD_ARGS(unused, spawnInterval, spawnDuration);
+
     u8 x, y;
 
     if (gTasks[taskId].tRaindropSpawnTimer == 0)
     {
-        gTasks[taskId].tRaindropUnused        = gBattleAnimArgs[0];
-        gTasks[taskId].tRaindropSpawnInterval = gBattleAnimArgs[1];
-        gTasks[taskId].tRaindropSpawnDuration = gBattleAnimArgs[2];
+        gTasks[taskId].tRaindropUnused        = cmd->unused;
+        gTasks[taskId].tRaindropSpawnInterval = cmd->spawnInterval;
+        gTasks[taskId].tRaindropSpawnDuration = cmd->spawnDuration;
     }
     gTasks[taskId].tRaindropSpawnTimer++;
     if (gTasks[taskId].tRaindropSpawnTimer % gTasks[taskId].tRaindropSpawnInterval == 1)
@@ -510,9 +512,11 @@ static void AnimRainDrop(struct Sprite *sprite)
     sprite->callback = AnimRainDrop_Step;
 }
 
+#define sTimer data[0]
+
 static void AnimRainDrop_Step(struct Sprite *sprite)
 {
-    if (++sprite->data[0] <= 13)
+    if (++sprite->sTimer <= 13)
     {
         //
         // Make the raindrop fall, but only until it reaches the
@@ -525,58 +529,71 @@ static void AnimRainDrop_Step(struct Sprite *sprite)
         DestroySprite(sprite);
 }
 
+#undef sTimer
+
+#define sHelperSpriteId data[5]
+
+// Data of the helper sprite that holds the wave parameters
+#define sAmplitudeX data[0]
+#define sAmplitudeY data[1]
+#define sAngleSpeed data[2]
+#define sAngle      data[3] // 8 bits of fraction
+#define sDuration   data[4]
+
 // For water bubbles that move to a dest, as in Bubble/Bubblebeam
 static void AnimWaterBubbleProjectile(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, amplitudeX, amplitudeY, angle, angleSpeed, duration);
+
     u8 spriteId;
 
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
     {
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) - gBattleAnimArgs[0];
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[1];
+        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) - cmd->x;
+        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y;
         sprite->animPaused = TRUE;
     }
     else
     {
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) + gBattleAnimArgs[0];
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[1];
+        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) + cmd->x;
+        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y;
         sprite->animPaused = TRUE;
     }
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        gBattleAnimArgs[2] = -gBattleAnimArgs[2];
-    sprite->data[0] = gBattleAnimArgs[6];
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+        cmd->amplitudeX = -cmd->amplitudeX;
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     InitAnimLinearTranslation(sprite);
     spriteId = CreateInvisibleSpriteWithCallback(SpriteCallbackDummy);
-    sprite->data[5] = spriteId;
-    sprite->x -= Sin((u8)gBattleAnimArgs[4], gBattleAnimArgs[2]);
-    sprite->y -= Cos((u8)gBattleAnimArgs[4], gBattleAnimArgs[3]);
-    gSprites[spriteId].data[0] = gBattleAnimArgs[2];
-    gSprites[spriteId].data[1] = gBattleAnimArgs[3];
-    gSprites[spriteId].data[2] = gBattleAnimArgs[5];
-    gSprites[spriteId].data[3] = (u8)gBattleAnimArgs[4] * 256;
-    gSprites[spriteId].data[4] = gBattleAnimArgs[6];
+    sprite->sHelperSpriteId = spriteId;
+    sprite->x -= Sin((u8)cmd->angle, cmd->amplitudeX);
+    sprite->y -= Cos((u8)cmd->angle, cmd->amplitudeY);
+    gSprites[spriteId].sAmplitudeX = cmd->amplitudeX;
+    gSprites[spriteId].sAmplitudeY = cmd->amplitudeY;
+    gSprites[spriteId].sAngleSpeed = cmd->angleSpeed;
+    gSprites[spriteId].sAngle = (u8)cmd->angle * 256;
+    gSprites[spriteId].sDuration = cmd->duration;
     sprite->callback = AnimWaterBubbleProjectile_Step1;
     sprite->callback(sprite);
 }
 
 static void AnimWaterBubbleProjectile_Step1(struct Sprite *sprite)
 {
-    u8 otherSpriteId = sprite->data[5];
-    u8 timer = gSprites[otherSpriteId].data[4];
-    u16 trigIndex = gSprites[otherSpriteId].data[3];
+    u8 otherSpriteId = sprite->sHelperSpriteId;
+    u8 timer = gSprites[otherSpriteId].sDuration;
+    u16 trigIndex = gSprites[otherSpriteId].sAngle;
 
-    sprite->data[0] = 1;
+    sprite->sTransl_Duration = 1;
     AnimTranslateLinear(sprite);
-    sprite->x2 += Sin(trigIndex >> 8, gSprites[otherSpriteId].data[0]);
-    sprite->y2 += Cos(trigIndex >> 8, gSprites[otherSpriteId].data[1]);
-    gSprites[otherSpriteId].data[3] = trigIndex + gSprites[otherSpriteId].data[2];
+    sprite->x2 += Sin(trigIndex >> 8, gSprites[otherSpriteId].sAmplitudeX);
+    sprite->y2 += Cos(trigIndex >> 8, gSprites[otherSpriteId].sAmplitudeY);
+    gSprites[otherSpriteId].sAngle = trigIndex + gSprites[otherSpriteId].sAngleSpeed;
     if (--timer != 0)
     {
-        gSprites[otherSpriteId].data[4] = timer;
+        gSprites[otherSpriteId].sDuration = timer;
     }
     else
     {
@@ -584,6 +601,14 @@ static void AnimWaterBubbleProjectile_Step1(struct Sprite *sprite)
         DestroySprite(&gSprites[otherSpriteId]);
     }
 }
+
+#undef sAmplitudeX
+#undef sAmplitudeY
+#undef sAngleSpeed
+#undef sAngle
+#undef sDuration
+
+#undef sHelperSpriteId
 
 static void AnimWaterBubbleProjectile_Step2(struct Sprite *sprite)
 {
@@ -594,25 +619,27 @@ static void AnimWaterBubbleProjectile_Step2(struct Sprite *sprite)
 
 static void AnimWaterBubbleProjectile_Step3(struct Sprite *sprite)
 {
-    sprite->data[0] = 10;
+    sprite->sWait_Duration = 10;
     sprite->callback = WaitAnimForDuration;
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
 }
 
 static void AnimAuroraBeamRings(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY, duration);
+
     s16 unkArg;
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        unkArg = -gBattleAnimArgs[2];
+        unkArg = -cmd->targetX;
     else
-        unkArg = gBattleAnimArgs[2];
-    sprite->data[0] = gBattleAnimArgs[4];
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + unkArg;
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[3];
+        unkArg = cmd->targetX;
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + unkArg;
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
     InitAnimLinearTranslation(sprite);
     sprite->callback = AnimAuroraBeamRings_Step;
     sprite->affineAnimPaused = TRUE;
@@ -630,11 +657,18 @@ static void AnimAuroraBeamRings_Step(struct Sprite *sprite)
         DestroyAnimSprite(sprite);
 }
 
+#define tDuration data[0]
+#define tPalIndex data[2]
+#define tTimer    data[10]
+#define tCounter  data[11]
+
 // Updates the palette on the rainbow rings used in Aurora Beam to make them appear to be rotating counterclockwise
 void AnimTask_RotateAuroraRingColors(u8 taskId)
 {
-    gTasks[taskId].data[0] = gBattleAnimArgs[0];
-    gTasks[taskId].data[2] = OBJ_PLTT_ID(IndexOfSpritePaletteTag(ANIM_TAG_RAINBOW_RINGS));
+    CMD_ARGS(duration);
+
+    gTasks[taskId].tDuration = cmd->duration;
+    gTasks[taskId].tPalIndex = OBJ_PLTT_ID(IndexOfSpritePaletteTag(ANIM_TAG_RAINBOW_RINGS));
     gTasks[taskId].func = AnimTask_RotateAuroraRingColors_Step;
 }
 
@@ -643,43 +677,54 @@ static void AnimTask_RotateAuroraRingColors_Step(u8 taskId)
     int i;
     u16 palIndex;
 
-    if (++gTasks[taskId].data[10] == 3)
+    if (++gTasks[taskId].tTimer == 3)
     {
         u16 rgbBuffer;
-        gTasks[taskId].data[10] = 0;
-        palIndex = gTasks[taskId].data[2] + 1;
+        gTasks[taskId].tTimer = 0;
+        palIndex = gTasks[taskId].tPalIndex + 1;
         rgbBuffer = gPlttBufferFaded[palIndex];
         for (i = 1; i < 8; i++)
             gPlttBufferFaded[palIndex + i - 1] = gPlttBufferFaded[palIndex + i];
         gPlttBufferFaded[palIndex + 7] = rgbBuffer;
     }
-    if (++gTasks[taskId].data[11] == gTasks[taskId].data[0])
+    if (++gTasks[taskId].tCounter == gTasks[taskId].tDuration)
         DestroyAnimVisualTask(taskId);
 }
+
+#undef tDuration
+#undef tPalIndex
+#undef tTimer
+#undef tCounter
+
+#define sAngleSpeed data[5]
+#define sAngle      data[6] // 8 bits of fraction
+#define sAmplitude  data[7]
 
 // For animating undulating beam attacks (e.g. Flamethrower, Hydro Pump, Signal Beam)
 static void AnimToTargetInSinWave(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, unused2, amplitude);
+
     u16 retArg;
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[0] = 30;
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_Duration = 30;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     InitAnimLinearTranslation(sprite);
-    sprite->data[5] = 0xD200 / sprite->data[0];
-    sprite->data[7] = gBattleAnimArgs[3];
+    sprite->sAngleSpeed = 0xD200 / sprite->sTransl_Duration;
+    sprite->sAmplitude = cmd->amplitude;
     retArg = gBattleAnimArgs[7];
     if (gBattleAnimArgs[7] > 127)
     {
-        sprite->data[6] = (retArg - 127) * 256;
-        sprite->data[7] = -sprite->data[7];
+        sprite->sAngle = (retArg - 127) * 256;
+        sprite->sAmplitude = -sprite->sAmplitude;
     }
     else
     {
-        sprite->data[6] = retArg * 256;
+        sprite->sAngle = retArg * 256;
     }
     sprite->callback = AnimToTargetInSinWave_Step;
     sprite->callback(sprite);
@@ -689,21 +734,29 @@ static void AnimToTargetInSinWave_Step(struct Sprite *sprite)
 {
     if (AnimTranslateLinear(sprite))
         DestroyAnimSprite(sprite);
-    sprite->y2 += Sin(sprite->data[6] >> 8, sprite->data[7]);
-    if ((sprite->data[6] + sprite->data[5]) >> 8 > 127)
+    sprite->y2 += Sin(sprite->sAngle >> 8, sprite->sAmplitude);
+    if ((sprite->sAngle + sprite->sAngleSpeed) >> 8 > 127)
     {
-        sprite->data[6] = 0;
-        sprite->data[7] = -sprite->data[7];
+        sprite->sAngle = 0;
+        sprite->sAmplitude = -sprite->sAmplitude;
     }
     else
     {
-        sprite->data[6] += sprite->data[5];
+        sprite->sAngle += sprite->sAngleSpeed;
     }
 }
 
+#undef sAngleSpeed
+#undef sAngle
+#undef sAmplitude
+
+#define tDuration data[0]
+
 void AnimTask_StartSinAnimTimer(u8 taskId)
 {
-    gTasks[taskId].data[0] = gBattleAnimArgs[0];
+    CMD_ARGS(duration);
+
+    gTasks[taskId].tDuration = cmd->duration;
     gBattleAnimArgs[7] = 0;
     gTasks[taskId].func = AnimTask_RunSinAnimTimer;
 }
@@ -711,9 +764,11 @@ void AnimTask_StartSinAnimTimer(u8 taskId)
 static void AnimTask_RunSinAnimTimer(u8 taskId)
 {
     gBattleAnimArgs[7] = (gBattleAnimArgs[7] + 3) & 0xFF;
-    if (--gTasks[taskId].data[0] == 0)
+    if (--gTasks[taskId].tDuration == 0)
         DestroyAnimVisualTask(taskId);
 }
+
+#undef tDuration
 
 // Flashing blue orbs grow in size near the attacker. First stage of Hydro Cannon
 static void AnimHydroCannonCharge(struct Sprite *sprite)
@@ -754,28 +809,30 @@ static void AnimHydroCannonCharge_Step(struct Sprite *sprite)
 // Flashing blue orbs move from the attacker to the target. Second stage of Hydro Cannon
 static void AnimHydroCannonBeam(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY, duration, locationFlags);
+
     bool8 respectMonPicOffsets;
     u8 coordType;
     if (GetBattlerSide(gBattleAnimAttacker) == GetBattlerSide(gBattleAnimTarget))
     {
-        gBattleAnimArgs[0] *= -1;
+        cmd->x *= -1;
         if (GetBattlerPosition(gBattleAnimAttacker) == B_POSITION_PLAYER_LEFT || GetBattlerPosition(gBattleAnimAttacker) == B_POSITION_OPPONENT_LEFT)
-            gBattleAnimArgs[0] *= -1;
+            cmd->x *= -1;
     }
-    if ((gBattleAnimArgs[5] & 0xFF00) == 0)
+    if ((cmd->locationFlags & 0xFF00) == 0)
         respectMonPicOffsets = TRUE;
     else
         respectMonPicOffsets = FALSE;
-    if ((u8)gBattleAnimArgs[5] == 0)
+    if ((u8)cmd->locationFlags == 0)
         coordType = BATTLER_COORD_Y_PIC_OFFSET;
     else
         coordType = BATTLER_COORD_Y;
     InitSpritePosToAnimAttacker(sprite, respectMonPicOffsets);
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        gBattleAnimArgs[2] = -gBattleAnimArgs[2];
-    sprite->data[0] = gBattleAnimArgs[4];
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + gBattleAnimArgs[2];
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, coordType) + gBattleAnimArgs[3];
+        cmd->targetX = -cmd->targetX;
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, coordType) + cmd->targetY;
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
@@ -783,40 +840,72 @@ static void AnimHydroCannonBeam(struct Sprite *sprite)
 // Water droplet appears and drips down. Used by Water Gun on impact
 static void AnimWaterGunDroplet(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, unused3, duration);
+
     InitSpritePosToAnimTarget(sprite, TRUE);
-    sprite->data[0] = gBattleAnimArgs[4];
-    sprite->data[2] = sprite->x + gBattleAnimArgs[2];
-    sprite->data[4] = sprite->y + gBattleAnimArgs[4];
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = sprite->x + cmd->targetX;
+    sprite->sTransl_DestY = sprite->y + cmd->duration;
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
+#define sAngle    data[0]
+#define sRiseY    data[1] // 8 bits of fraction
+#define sDuration data[7]
+
 static void AnimSmallBubblePair(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[3] != ANIM_ATTACKER)
+    CMD_ARGS(x, y, duration, relativeTo);
+
+    if (cmd->relativeTo != ANIM_ATTACKER)
         InitSpritePosToAnimTarget(sprite, TRUE);
     else
         InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[7] = gBattleAnimArgs[2];
+    sprite->sDuration = cmd->duration;
     sprite->callback = AnimSmallBubblePair_Step;
 }
 
 static void AnimSmallBubblePair_Step(struct Sprite *sprite)
 {
-    sprite->data[0] = (sprite->data[0] + 11) & 0xFF;
-    sprite->x2 = Sin(sprite->data[0], 4);
-    sprite->data[1] += 48;
-    sprite->y2 = -(sprite->data[1] >> 8);
-    if (--sprite->data[7] == -1)
+    sprite->sAngle = (sprite->sAngle + 11) & 0xFF;
+    sprite->x2 = Sin(sprite->sAngle, 4);
+    sprite->sRiseY += 48;
+    sprite->y2 = -(sprite->sRiseY >> 8);
+    if (--sprite->sDuration == -1)
         DestroyAnimSprite(sprite);
 }
+
+#undef sAngle
+#undef sRiseY
+#undef sDuration
+
+// The wave task reuses its horizontal scroll step as the cleanup state.
+#define tScrollXStep            data[0]
+#define tScrollYStep            data[1]
+#define tAccumulatedScrollY     data[2] // The task accumulates this value without reading it.
+#define tBlendStep              data[3]
+#define tFadeOutAlpha           data[4]
+#define tPaletteCycleTimer      data[5]
+#define tBlendUpdateTimer       data[6]
+#define tScanlineTaskId         data[15]
+#define tBgCleared              data[0]
+
+// The scanline task applies a separate blend value inside and outside the wave.
+#define tScanlineState          data[0]
+#define tWaveBlend              data[1]
+#define tOutsideWaveBlend       data[2]
+#define tExpandWaveDown         data[3]
+#define tWaveTop                data[4]
+#define tWaveBottom             data[5]
+#define tStopScanlineEffect     data[15]
 
 void AnimTask_CreateSurfWave(u8 taskId)
 {
     CMD_ARGS(palette);
 
     struct BattleAnimBgData animBg;
-    u8 taskId2;
+    u8 scanlineTaskId;
     u16 *x;
     u16 *y;
 
@@ -845,48 +934,48 @@ void AnimTask_CreateSurfWave(u8 taskId)
         LoadCompressedPalette(gBattleAnimBgPalette_Surf, BG_PLTT_ID(animBg.paletteId), PLTT_SIZE_4BPP);
     else
         LoadCompressedPalette(gBattleAnimBackgroundImageMuddyWater_Pal, BG_PLTT_ID(animBg.paletteId), PLTT_SIZE_4BPP);
-    taskId2 = CreateTask(AnimTask_SurfWaveScanlineEffect, gTasks[taskId].priority + 1);
-    gTasks[taskId].data[15] = taskId2;
-    gTasks[taskId2].data[0] = 0;
-    gTasks[taskId2].data[1] = 0x1000;
-    gTasks[taskId2].data[2] = 0x1000;
+    scanlineTaskId = CreateTask(AnimTask_SurfWaveScanlineEffect, gTasks[taskId].priority + 1);
+    gTasks[taskId].tScanlineTaskId = scanlineTaskId;
+    gTasks[scanlineTaskId].tScanlineState = 0;
+    gTasks[scanlineTaskId].tWaveBlend = 0x1000;
+    gTasks[scanlineTaskId].tOutsideWaveBlend = 0x1000;
     if (IsContest())
     {
         *x = -80;
         *y = -48;
-        gTasks[taskId].data[0] = 2;
-        gTasks[taskId].data[1] = 1;
-        gTasks[taskId2].data[3] = 0;
+        gTasks[taskId].tScrollXStep = 2;
+        gTasks[taskId].tScrollYStep = 1;
+        gTasks[scanlineTaskId].tExpandWaveDown = 0;
     }
     else if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_OPPONENT)
     {
         *x = -224;
         *y = 256;
-        gTasks[taskId].data[0] = 2;
-        gTasks[taskId].data[1] = -1;
-        gTasks[taskId2].data[3] = 1;
+        gTasks[taskId].tScrollXStep = 2;
+        gTasks[taskId].tScrollYStep = -1;
+        gTasks[scanlineTaskId].tExpandWaveDown = 1;
     }
     else
     {
         *x = 0;
         *y = -48;
-        gTasks[taskId].data[0] = -2;
-        gTasks[taskId].data[1] = 1;
-        gTasks[taskId2].data[3] = 0;
+        gTasks[taskId].tScrollXStep = -2;
+        gTasks[taskId].tScrollYStep = 1;
+        gTasks[scanlineTaskId].tExpandWaveDown = 0;
     }
     SetGpuReg(REG_OFFSET_BG1HOFS, *x);
     SetGpuReg(REG_OFFSET_BG1VOFS, *y);
-    if (gTasks[taskId2].data[3] == 0)
+    if (gTasks[scanlineTaskId].tExpandWaveDown == 0)
     {
-        gTasks[taskId2].data[4] = 48;
-        gTasks[taskId2].data[5] = 112;
+        gTasks[scanlineTaskId].tWaveTop = 48;
+        gTasks[scanlineTaskId].tWaveBottom = 112;
     }
     else
     {
-        gTasks[taskId2].data[4] = 0;
-        gTasks[taskId2].data[5] = 0;
+        gTasks[scanlineTaskId].tWaveTop = 0;
+        gTasks[scanlineTaskId].tWaveBottom = 0;
     }
-    gTasks[taskId].data[6] = 1;
+    gTasks[taskId].tBlendUpdateTimer = 1;
     gTasks[taskId].func = AnimTask_CreateSurfWave_Step1;
 }
 
@@ -894,64 +983,64 @@ static void AnimTask_CreateSurfWave_Step1(u8 taskId)
 {
     struct BattleAnimBgData animBg;
     u8 i;
-    u16 rgbBuffer;
-    u16 *BGptrX = &gBattle_BG1_X;
-    u16 *BGptrY = &gBattle_BG1_Y;
+    u16 lastWaveColor;
+    u16 *bgX = &gBattle_BG1_X;
+    u16 *bgY = &gBattle_BG1_Y;
 
-    *BGptrX += gTasks[taskId].data[0];
-    *BGptrY += gTasks[taskId].data[1];
+    *bgX += gTasks[taskId].tScrollXStep;
+    *bgY += gTasks[taskId].tScrollYStep;
     GetBattleAnimBg1Data(&animBg);
-    gTasks[taskId].data[2] += gTasks[taskId].data[1];
-    if (++gTasks[taskId].data[5] == 4)
+    gTasks[taskId].tAccumulatedScrollY += gTasks[taskId].tScrollYStep;
+    if (gTasks[taskId].tPaletteCycleTimer++ == 3)
     {
-        rgbBuffer = gPlttBufferFaded[BG_PLTT_ID(animBg.paletteId) + 7];
-        for (i = 6; i != 0; i--)
+        lastWaveColor = gPlttBufferFaded[BG_PLTT_ID(animBg.paletteId) + 1 + 6];
+        for (i = 6; i > 0; i--)
         {
-            gPlttBufferFaded[BG_PLTT_ID(animBg.paletteId) + 1 + i] = gPlttBufferFaded[BG_PLTT_ID(animBg.paletteId) + 1 + i - 1]; // 1 + i - 1 is needed to match for some bizarre reason
+            gPlttBufferFaded[BG_PLTT_ID(animBg.paletteId) + 1 + i] = gPlttBufferFaded[BG_PLTT_ID(animBg.paletteId) + 1 + i - 1];
         }
-        gPlttBufferFaded[BG_PLTT_ID(animBg.paletteId) + 1] = rgbBuffer;
-        gTasks[taskId].data[5] = 0;
+        gPlttBufferFaded[BG_PLTT_ID(animBg.paletteId) + 1] = lastWaveColor;
+        gTasks[taskId].tPaletteCycleTimer = 0;
     }
-    if (++gTasks[taskId].data[6] > 1)
+    if (++gTasks[taskId].tBlendUpdateTimer > 1)
     {
-        gTasks[taskId].data[6] = 0;
-        if (++gTasks[taskId].data[3] <= 13)
+        gTasks[taskId].tBlendUpdateTimer = 0;
+        if (++gTasks[taskId].tBlendStep < 14)
         {
-            gTasks[gTasks[taskId].data[15]].data[1] = (s16)((gTasks[taskId].data[3]) | ((16 - gTasks[taskId].data[3]) << 8));
-            gTasks[taskId].data[4]++;
+            gTasks[gTasks[taskId].tScanlineTaskId].tWaveBlend = (s16)((gTasks[taskId].tBlendStep) | ((16 - gTasks[taskId].tBlendStep) << 8));
+            gTasks[taskId].tFadeOutAlpha++;
         }
-        if (gTasks[taskId].data[3] > 54)
+        if (gTasks[taskId].tBlendStep > 54)
         {
-            gTasks[taskId].data[4]--;
-            gTasks[gTasks[taskId].data[15]].data[1] = (s16)((gTasks[taskId].data[4]) | ((16 - gTasks[taskId].data[4]) << 8));
+            gTasks[taskId].tFadeOutAlpha--;
+            gTasks[gTasks[taskId].tScanlineTaskId].tWaveBlend = (s16)((gTasks[taskId].tFadeOutAlpha) | ((16 - gTasks[taskId].tFadeOutAlpha) << 8));
         }
     }
-    if (!(gTasks[gTasks[taskId].data[15]].data[1] & 0x1F))
+    if (!(gTasks[gTasks[taskId].tScanlineTaskId].tWaveBlend & 0x1F))
     {
-        gTasks[taskId].data[0] = gTasks[gTasks[taskId].data[15]].data[1] & 0x1F;
+        gTasks[taskId].tBgCleared = gTasks[gTasks[taskId].tScanlineTaskId].tWaveBlend & 0x1F;
         gTasks[taskId].func = AnimTask_CreateSurfWave_Step2;
     }
 }
 
 static void AnimTask_CreateSurfWave_Step2(u8 taskId)
 {
-    u16 *BGptrX = &gBattle_BG1_X;
-    u16 *BGptrY = &gBattle_BG1_Y;
-    if (gTasks[taskId].data[0] == 0)
+    u16 *bgX = &gBattle_BG1_X;
+    u16 *bgY = &gBattle_BG1_Y;
+    if (gTasks[taskId].tBgCleared == 0)
     {
         ClearBattleAnimBg(1);
         ClearBattleAnimBg(2);
-        gTasks[taskId].data[0]++;
+        gTasks[taskId].tBgCleared++;
     }
     else
     {
         if (!IsContest())
             SetAnimBgAttribute(1, BG_ANIM_CHAR_BASE_BLOCK, 0);
-        *BGptrX = 0;
-        *BGptrY = 0;
+        *bgX = 0;
+        *bgY = 0;
         SetGpuReg(REG_OFFSET_BLDCNT, 0);
         SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(0, 0));
-        gTasks[gTasks[taskId].data[15]].data[15] = -1;
+        gTasks[gTasks[taskId].tScanlineTaskId].tStopScanlineEffect = -1;
         DestroyAnimVisualTask(taskId);
     }
 }
@@ -962,58 +1051,58 @@ static void AnimTask_SurfWaveScanlineEffect(u8 taskId)
     struct ScanlineEffectParams params;
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tScanlineState)
     {
     case 0:
-        for (i = 0; i < task->data[4]; i++)
-            gScanlineEffectRegBuffers[0][i] = gScanlineEffectRegBuffers[1][i] = task->data[2];
-        for (i = task->data[4]; i < task->data[5]; i++)
-            gScanlineEffectRegBuffers[0][i] = gScanlineEffectRegBuffers[1][i] = task->data[1];
-        for (i = task->data[5]; i < 160; i++)
-            gScanlineEffectRegBuffers[0][i] = gScanlineEffectRegBuffers[1][i] = task->data[2];
+        for (i = 0; i < task->tWaveTop; i++)
+            gScanlineEffectRegBuffers[0][i] = gScanlineEffectRegBuffers[1][i] = task->tOutsideWaveBlend;
+        for (i = task->tWaveTop; i < task->tWaveBottom; i++)
+            gScanlineEffectRegBuffers[0][i] = gScanlineEffectRegBuffers[1][i] = task->tWaveBlend;
+        for (i = task->tWaveBottom; i < 160; i++)
+            gScanlineEffectRegBuffers[0][i] = gScanlineEffectRegBuffers[1][i] = task->tOutsideWaveBlend;
 
-        if (task->data[4] == 0)
-            gScanlineEffectRegBuffers[0][i] = gScanlineEffectRegBuffers[1][i] = task->data[1];
+        if (task->tWaveTop == 0)
+            gScanlineEffectRegBuffers[0][i] = gScanlineEffectRegBuffers[1][i] = task->tWaveBlend;
         else
-            gScanlineEffectRegBuffers[0][i] = gScanlineEffectRegBuffers[1][i] = task->data[2];
+            gScanlineEffectRegBuffers[0][i] = gScanlineEffectRegBuffers[1][i] = task->tOutsideWaveBlend;
 
         params.dmaDest = &REG_BLDALPHA;
         params.dmaControl = SCANLINE_EFFECT_DMACNT_16BIT;
         params.initState = 1;
         params.unused9 = 0;
         ScanlineEffect_SetParams(params);
-        task->data[0]++;
+        task->tScanlineState++;
         break;
     case 1:
-        if (task->data[3] == 0)
+        if (task->tExpandWaveDown == 0)
         {
-            if (--task->data[4] <= 0)
+            if (--task->tWaveTop <= 0)
             {
-                task->data[4] = 0;
-                task->data[0]++;
+                task->tWaveTop = 0;
+                task->tScanlineState++;
             }
         }
-        else if (++task->data[5] > 111)
+        else if (++task->tWaveBottom > 111)
         {
-            task->data[0]++;
+            task->tScanlineState++;
         }
 
-        for (i = 0; i < task->data[4]; i++)
-            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->data[2];
-        for (i = task->data[4]; i < task->data[5]; i++)
-            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->data[1];
-        for (i = task->data[5]; i < 160; i++)
-            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->data[2];
+        for (i = 0; i < task->tWaveTop; i++)
+            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->tOutsideWaveBlend;
+        for (i = task->tWaveTop; i < task->tWaveBottom; i++)
+            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->tWaveBlend;
+        for (i = task->tWaveBottom; i < 160; i++)
+            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->tOutsideWaveBlend;
         break;
     case 2:
-        for (i = 0; i < task->data[4]; i++)
-            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->data[2];
-        for (i = task->data[4]; i < task->data[5]; i++)
-            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->data[1];
-        for (i = task->data[5]; i < 160; i++)
-            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->data[2];
+        for (i = 0; i < task->tWaveTop; i++)
+            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->tOutsideWaveBlend;
+        for (i = task->tWaveTop; i < task->tWaveBottom; i++)
+            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->tWaveBlend;
+        for (i = task->tWaveBottom; i < 160; i++)
+            gScanlineEffectRegBuffers[gScanlineEffect.srcBuffer][i] = task->tOutsideWaveBlend;
 
-        if (task->data[15] == -1)
+        if (task->tStopScanlineEffect == -1)
         {
             ScanlineEffect_Stop();
             DestroyTask(taskId);
@@ -1021,6 +1110,29 @@ static void AnimTask_SurfWaveScanlineEffect(u8 taskId)
         break;
     }
 }
+
+#undef tScrollXStep
+#undef tScrollYStep
+#undef tAccumulatedScrollY
+#undef tBlendStep
+#undef tFadeOutAlpha
+#undef tPaletteCycleTimer
+#undef tBlendUpdateTimer
+#undef tScanlineTaskId
+#undef tBgCleared
+#undef tScanlineState
+#undef tWaveBlend
+#undef tOutsideWaveBlend
+#undef tExpandWaveDown
+#undef tWaveTop
+#undef tWaveBottom
+#undef tStopScanlineEffect
+
+#define sTimer  data[0]
+#define sSpeedX data[1] // Bit 0 set if moving left
+#define sSpeedY data[2]
+#define sX      data[3] // 8 bits of fraction
+#define sY      data[4] // 8 bits of fraction
 
 static void AnimSmallDriftingBubbles(struct Sprite *sprite)
 {
@@ -1033,32 +1145,46 @@ static void AnimSmallDriftingBubbles(struct Sprite *sprite)
     randData2 = (Random2() & 0x1FF);
     if (randData2 > 255)
         randData2 = 256 - randData2;
-    sprite->data[1] = randData;
-    sprite->data[2] = randData2;
+    sprite->sSpeedX = randData;
+    sprite->sSpeedY = randData2;
     sprite->callback = AnimSmallDriftingBubbles_Step;
 }
 
 static void AnimSmallDriftingBubbles_Step(struct Sprite *sprite)
 {
-    sprite->data[3] += sprite->data[1];
-    sprite->data[4] += sprite->data[2];
-    if (sprite->data[1] & 1)
-        sprite->x2 = -(sprite->data[3] >> 8);
+    sprite->sX += sprite->sSpeedX;
+    sprite->sY += sprite->sSpeedY;
+    if (sprite->sSpeedX & 1)
+        sprite->x2 = -(sprite->sX >> 8);
     else
-        sprite->x2 = sprite->data[3] >> 8;
-    sprite->y2 = sprite->data[4] >> 8;
-    if (++sprite->data[0] == 21)
+        sprite->x2 = sprite->sX >> 8;
+    sprite->y2 = sprite->sY >> 8;
+    if (++sprite->sTimer == 21)
         DestroyAnimSprite(sprite);
 }
+
+#undef sTimer
+#undef sSpeedX
+#undef sSpeedY
+#undef sX
+#undef sY
+
+#define tState            data[0]
+#define tPower            data[1]
+#define tActiveSprites    data[2]
+#define tTimer            data[3]
+#define tShakeCount       data[4]
+#define tAttackerY        data[5]
+#define tAttackerSpriteId data[15]
 
 void AnimTask_WaterSpoutLaunch(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    task->data[15] = GetAnimBattlerSpriteId(ANIM_ATTACKER);
-    task->data[5] = gSprites[task->data[15]].y;
-    task->data[1] = GetWaterSpoutPowerForAnim();
-    PrepareBattlerSpriteForRotScale(task->data[15], ST_OAM_OBJ_NORMAL);
+    task->tAttackerSpriteId = GetAnimBattlerSpriteId(ANIM_ATTACKER);
+    task->tAttackerY = gSprites[task->tAttackerSpriteId].y;
+    task->tPower = GetWaterSpoutPowerForAnim();
+    PrepareBattlerSpriteForRotScale(task->tAttackerSpriteId, ST_OAM_OBJ_NORMAL);
     task->func = AnimTask_WaterSpoutLaunch_Step;
 }
 
@@ -1066,82 +1192,82 @@ static void AnimTask_WaterSpoutLaunch_Step(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        PrepareEruptAnimTaskData(task, task->data[15], 0x100, 0x100, 0xE0, 0x200, 32);
-        task->data[0]++;
+        PrepareEruptAnimTaskData(task, task->tAttackerSpriteId, 0x100, 0x100, 0xE0, 0x200, 32);
+        task->tState++;
     case 1:
-        if (++task->data[3] > 1)
+        if (++task->tTimer > 1)
         {
-            task->data[3] = 0;
-            if (++task->data[4] & 1)
+            task->tTimer = 0;
+            if (++task->tShakeCount & 1)
             {
-                gSprites[task->data[15]].x2 = 3;
-                gSprites[task->data[15]].y++;
+                gSprites[task->tAttackerSpriteId].x2 = 3;
+                gSprites[task->tAttackerSpriteId].y++;
             }
             else
             {
-                gSprites[task->data[15]].x2 = -3;
+                gSprites[task->tAttackerSpriteId].x2 = -3;
             }
         }
         if (UpdateEruptAnimTask(task) == 0)
         {
-            SetBattlerSpriteYOffsetFromYScale(task->data[15]);
-            gSprites[task->data[15]].x2 = 0;
-            task->data[3] = 0;
-            task->data[4] = 0;
-            task->data[0]++;
+            SetBattlerSpriteYOffsetFromYScale(task->tAttackerSpriteId);
+            gSprites[task->tAttackerSpriteId].x2 = 0;
+            task->tTimer = 0;
+            task->tShakeCount = 0;
+            task->tState++;
         }
         break;
     case 2:
-        if (++task->data[3] > 4)
+        if (++task->tTimer > 4)
         {
-            PrepareEruptAnimTaskData(task, task->data[15], 0xE0, 0x200, 0x180, 0xE0, 8);
-            task->data[3] = 0;
-            task->data[0]++;
+            PrepareEruptAnimTaskData(task, task->tAttackerSpriteId, 0xE0, 0x200, 0x180, 0xE0, 8);
+            task->tTimer = 0;
+            task->tState++;
         }
         break;
     case 3:
         if (UpdateEruptAnimTask(task) == 0)
         {
-            task->data[3] = 0;
-            task->data[4] = 0;
-            task->data[0]++;
+            task->tTimer = 0;
+            task->tShakeCount = 0;
+            task->tState++;
         }
         break;
     case 4:
         CreateWaterSpoutLaunchDroplets(task, taskId);
-        task->data[0]++;
+        task->tState++;
     case 5:
-        if (++task->data[3] > 1)
+        if (++task->tTimer > 1)
         {
-            task->data[3] = 0;
-            if (++task->data[4] & 1)
-                gSprites[task->data[15]].y2 += 2;
+            task->tTimer = 0;
+            if (++task->tShakeCount & 1)
+                gSprites[task->tAttackerSpriteId].y2 += 2;
             else
-                gSprites[task->data[15]].y2 -= 2;
-            if (task->data[4] == 10)
+                gSprites[task->tAttackerSpriteId].y2 -= 2;
+            if (task->tShakeCount == 10)
             {
-                PrepareEruptAnimTaskData(task, task->data[15], 0x180, 0xE0, 0x100, 0x100, 8);
-                task->data[3] = 0;
-                task->data[4] = 0;
-                task->data[0]++;
+                PrepareEruptAnimTaskData(task, task->tAttackerSpriteId, 0x180, 0xE0, 0x100, 0x100, 8);
+                task->tTimer = 0;
+                task->tShakeCount = 0;
+                task->tState++;
             }
         }
         break;
     case 6:
-        gSprites[task->data[15]].y--;
+        gSprites[task->tAttackerSpriteId].y--;
         if (UpdateEruptAnimTask(task) == 0)
         {
-            ResetSpriteRotScale(task->data[15]);
-            gSprites[task->data[15]].y = task->data[5];
-            task->data[4] = 0;
-            task->data[0]++;
+            ResetSpriteRotScale(task->tAttackerSpriteId);
+            gSprites[task->tAttackerSpriteId].y = task->tAttackerY;
+            task->tShakeCount = 0;
+            task->tState++;
         }
         break;
     case 7:
-        if (task->data[2] == 0)
+        if (task->tActiveSprites == 0)
             DestroyAnimVisualTask(taskId);
         break;
     }
@@ -1181,6 +1307,15 @@ static u8 GetWaterSpoutPowerForAnim(void)
     return 3;
 }
 
+#define sState     data[0]
+#define sIndex     data[1]
+#define sX         data[2] // 4 bits of fraction
+#define sY         data[3] // 4 bits of fraction
+#define sSpeedX    data[4]
+#define sSpeedY    data[5]
+#define sTaskId    data[6]
+#define sCountSlot data[7] // Task data slot counting the active sprites
+
 static void CreateWaterSpoutLaunchDroplets(struct Task *task, u8 taskId)
 {
     s16 i;
@@ -1188,7 +1323,7 @@ static void CreateWaterSpoutLaunchDroplets(struct Task *task, u8 taskId)
     s16 attackerCoordY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
     s16 trigIndex = 172;
     u8 subpriority = GetBattlerSpriteSubpriority(gBattleAnimAttacker) - 1;
-    s16 increment = 4 - task->data[1];
+    s16 increment = 4 - task->tPower;
     u8 spriteId;
 
     if (increment <= 0)
@@ -1198,62 +1333,93 @@ static void CreateWaterSpoutLaunchDroplets(struct Task *task, u8 taskId)
         spriteId = CreateSprite(&gSmallWaterOrbSpriteTemplate, attackerCoordX, attackerCoordY, subpriority);
         if (spriteId != MAX_SPRITES)
         {
-            gSprites[spriteId].data[1] = i;
-            gSprites[spriteId].data[2] = attackerCoordX * 16;
-            gSprites[spriteId].data[3] = attackerCoordY * 16;
-            gSprites[spriteId].data[4] = Cos(trigIndex, 64);
-            gSprites[spriteId].data[5] = Sin(trigIndex, 64);
-            gSprites[spriteId].data[6] = taskId;
-            gSprites[spriteId].data[7] = 2;
-            if (task->data[2] & 1)
+            gSprites[spriteId].sIndex = i;
+            gSprites[spriteId].sX = attackerCoordX * 16;
+            gSprites[spriteId].sY = attackerCoordY * 16;
+            gSprites[spriteId].sSpeedX = Cos(trigIndex, 64);
+            gSprites[spriteId].sSpeedY = Sin(trigIndex, 64);
+            gSprites[spriteId].sTaskId = taskId;
+            gSprites[spriteId].sCountSlot = 2;
+            if (task->tActiveSprites & 1)
                 AnimSmallWaterOrb(&gSprites[spriteId]);
-            task->data[2]++;
+            task->tActiveSprites++;
         }
         trigIndex = (trigIndex + increment * 2);
         trigIndex &= 0xFF;
     }
 }
 
+#undef tState
+#undef tPower
+#undef tActiveSprites
+#undef tTimer
+#undef tShakeCount
+#undef tAttackerY
+#undef tAttackerSpriteId
+
 static void AnimSmallWaterOrb(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
-        sprite->data[4] += (sprite->data[1] % 6) * 3;
-        sprite->data[5] += (sprite->data[1] % 3) * 3;
-        sprite->data[0]++;
+        sprite->sSpeedX += (sprite->sIndex % 6) * 3;
+        sprite->sSpeedY += (sprite->sIndex % 3) * 3;
+        sprite->sState++;
     case 1:
-        sprite->data[2] += sprite->data[4];
-        sprite->data[3] += sprite->data[5];
-        sprite->x = sprite->data[2] >> 4;
-        sprite->y = sprite->data[3] >> 4;
+        sprite->sX += sprite->sSpeedX;
+        sprite->sY += sprite->sSpeedY;
+        sprite->x = sprite->sX >> 4;
+        sprite->y = sprite->sY >> 4;
         if (sprite->x < -8 || sprite->x > 248 || sprite->y < -8 || sprite->y > 120)
         {
-            gTasks[sprite->data[6]].data[sprite->data[7]]--;
+            gTasks[sprite->sTaskId].data[sprite->sCountSlot]--;
             DestroySprite(sprite);
         }
         break;
     }
 }
 
+#undef sState
+#undef sIndex
+#undef sX
+#undef sY
+#undef sSpeedX
+#undef sSpeedY
+#undef sTaskId
+#undef sCountSlot
+
+#define tState         data[0]
+#define tPower         data[1]
+#define tSpawnTimer    data[2]
+#define tMinX          data[4]
+#define tXRange        data[5]
+#define tBaseY         data[6]
+#define tX             data[7]
+#define tSinIndex      data[8]
+#define tActiveSprites data[9]
+#define tDropletHit    data[10]
+#define tNumDroplets   data[11]
+#define tMaxDroplets   data[12]
+#define tShakeStarted  data[13]
+
 void AnimTask_WaterSpoutRain(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    task->data[1] = GetWaterSpoutPowerForAnim();
+    task->tPower = GetWaterSpoutPowerForAnim();
     if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER)
     {
-        task->data[4] = 136;
-        task->data[6] = 40;
+        task->tMinX = 136;
+        task->tBaseY = 40;
     }
     else
     {
-        task->data[4] = 16;
-        task->data[6] = 80;
+        task->tMinX = 16;
+        task->tBaseY = 80;
     }
-    task->data[5] = 98;
-    task->data[7] = task->data[4] + 49;
-    task->data[12] = task->data[1] * 5 + 5;
+    task->tXRange = 98;
+    task->tX = task->tMinX + 49;
+    task->tMaxDroplets = task->tPower * 5 + 5;
     task->func = AnimTask_WaterSpoutRain_Step;
 }
 
@@ -1262,15 +1428,15 @@ static void AnimTask_WaterSpoutRain_Step(u8 taskId)
     struct Task *task = &gTasks[taskId];
     u8 taskId2;
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        if (++task->data[2] > 2)
+        if (++task->tSpawnTimer > 2)
         {
-            task->data[2] = 0;
+            task->tSpawnTimer = 0;
             CreateWaterSpoutRainDroplet(task, taskId);
         }
-        if (task->data[10] != 0 && task->data[13] == 0)
+        if (task->tDropletHit != 0 && task->tShakeStarted == 0)
         {
             gBattleAnimArgs[0] = ANIM_TARGET;
             gBattleAnimArgs[1] = 0;
@@ -1288,86 +1454,134 @@ static void AnimTask_WaterSpoutRain_Step(u8 taskId)
                 gTasks[taskId2].func(taskId2);
                 gAnimVisualTaskCount++;
             }
-            task->data[13] = 1;
+            task->tShakeStarted = 1;
         }
-        if (task->data[11] >= task->data[12])
-            task->data[0]++;
+        if (task->tNumDroplets >= task->tMaxDroplets)
+            task->tState++;
         break;
     case 1:
-        if (task->data[9] == 0)
+        if (task->tActiveSprites == 0)
             DestroyAnimVisualTask(taskId);
         break;
     }
 }
 
+#define sState     data[0]
+#define sDestY     data[5]
+#define sTaskId    data[6]
+#define sCountSlot data[7] // Task data slot counting the active sprites
+
 static void CreateWaterSpoutRainDroplet(struct Task *task, u8 taskId)
 {
-    u16 yPosArg = ((gSineTable[task->data[8]] + 3) >> 4) + task->data[6];
-    u8 spriteId = CreateSprite(&gSmallWaterOrbSpriteTemplate, task->data[7], 0, 0);
+    u16 yPosArg = ((gSineTable[task->tSinIndex] + 3) >> 4) + task->tBaseY;
+    u8 spriteId = CreateSprite(&gSmallWaterOrbSpriteTemplate, task->tX, 0, 0);
 
     if (spriteId != MAX_SPRITES)
     {
         gSprites[spriteId].callback = AnimWaterSpoutRain;
-        gSprites[spriteId].data[5] = yPosArg;
-        gSprites[spriteId].data[6] = taskId;
-        gSprites[spriteId].data[7] = 9;
-        task->data[9]++;
+        gSprites[spriteId].sDestY = yPosArg;
+        gSprites[spriteId].sTaskId = taskId;
+        gSprites[spriteId].sCountSlot = 9;
+        task->tActiveSprites++;
     }
-    task->data[11]++;
-    task->data[8] = (task->data[8] + 39) & 0xFF;
-    task->data[7] = (ISO_RANDOMIZE2(task->data[7]) % task->data[5]) + task->data[4];
+    task->tNumDroplets++;
+    task->tSinIndex = (task->tSinIndex + 39) & 0xFF;
+    task->tX = (ISO_RANDOMIZE2(task->tX) % task->tXRange) + task->tMinX;
 }
+
+#define sHitSpriteId data[1]
 
 static void AnimWaterSpoutRain(struct Sprite *sprite)
 {
-    if (sprite->data[0] == 0)
+    if (sprite->sState == 0)
     {
         sprite->y += 8;
-        if (sprite->y >= sprite->data[5])
+        if (sprite->y >= sprite->sDestY)
         {
-            gTasks[sprite->data[6]].data[10] = 1;
-            sprite->data[1] = CreateSprite(&gWaterHitSplatSpriteTemplate, sprite->x, sprite->y, 1);
-            if (sprite->data[1] != MAX_SPRITES)
+            gTasks[sprite->sTaskId].tDropletHit = 1;
+            sprite->sHitSpriteId = CreateSprite(&gWaterHitSplatSpriteTemplate, sprite->x, sprite->y, 1);
+            if (sprite->sHitSpriteId != MAX_SPRITES)
             {
-                StartSpriteAffineAnim(&gSprites[sprite->data[1]], 3);
-                gSprites[sprite->data[1]].data[6] = sprite->data[6];
-                gSprites[sprite->data[1]].data[7] = sprite->data[7];
-                gSprites[sprite->data[1]].callback = AnimWaterSpoutRainHit;
+                StartSpriteAffineAnim(&gSprites[sprite->sHitSpriteId], 3);
+                gSprites[sprite->sHitSpriteId].sTaskId = sprite->sTaskId;
+                gSprites[sprite->sHitSpriteId].sCountSlot = sprite->sCountSlot;
+                gSprites[sprite->sHitSpriteId].callback = AnimWaterSpoutRainHit;
             }
             DestroySprite(sprite);
         }
     }
 }
 
+#undef tState
+#undef tPower
+#undef tSpawnTimer
+#undef tMinX
+#undef tXRange
+#undef tBaseY
+#undef tX
+#undef tSinIndex
+#undef tActiveSprites
+#undef tDropletHit
+#undef tNumDroplets
+#undef tMaxDroplets
+#undef tShakeStarted
+
+#undef sHitSpriteId
+
+#define sFlickerTimer data[1]
+#define sFlickerCount data[2]
+
 static void AnimWaterSpoutRainHit(struct Sprite *sprite)
 {
-    if (++sprite->data[1] > 1)
+    if (++sprite->sFlickerTimer > 1)
     {
-        sprite->data[1] = 0;
+        sprite->sFlickerTimer = 0;
         sprite->invisible ^= 1;
-        if (++sprite->data[2] == 12)
+        if (++sprite->sFlickerCount == 12)
         {
-            gTasks[sprite->data[6]].data[sprite->data[7]]--;
+            gTasks[sprite->sTaskId].data[sprite->sCountSlot]--;
             FreeOamMatrix(sprite->oam.matrixNum);
             DestroySprite(sprite);
         }
     }
 }
 
+#undef sFlickerTimer
+#undef sFlickerCount
+
+#undef sState
+#undef sDestY
+#undef sTaskId
+#undef sCountSlot
+
+#define tState         data[0]
+#define tTimer         data[1]
+#define tSpawnTimer    data[2]
+#define tAttackerX     data[3]
+#define tAttackerY     data[4]
+#define tDestX         data[5]
+#define tDestY         data[6]
+#define tDirection     data[7]
+#define tActiveSprites data[8]
+#define tArcAmplitude  data[9]
+#define tDropletHit    data[10]
+#define tPasses        data[12]
+#define tDone          data[13]
+
 void AnimTask_WaterSport(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    task->data[3] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-    task->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    task->data[7] = (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER) ? 1 : -1;
+    task->tAttackerX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+    task->tAttackerY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
+    task->tDirection = (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER) ? 1 : -1;
     if (IsContest())
-        task->data[7] *= -1;
-    task->data[5] = task->data[3] + task->data[7] * 8;
-    task->data[6] = task->data[4] - task->data[7] * 8;
-    task->data[9] = -32;
-    task->data[1] = 0;
-    task->data[0] = 0;
+        task->tDirection *= -1;
+    task->tDestX = task->tAttackerX + task->tDirection * 8;
+    task->tDestY = task->tAttackerY - task->tDirection * 8;
+    task->tArcAmplitude = -32;
+    task->tTimer = 0;
+    task->tState = 0;
     task->func = AnimTask_WaterSport_Step;
 }
 
@@ -1375,64 +1589,64 @@ static void AnimTask_WaterSport_Step(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
         CreateWaterSportDroplet(task);
-        if (task->data[10] != 0)
-            task->data[0]++;
+        if (task->tDropletHit != 0)
+            task->tState++;
         break;
     case 1:
         CreateWaterSportDroplet(task);
-        if (++task->data[1] > 16)
+        if (++task->tTimer > 16)
         {
-            task->data[1] = 0;
-            task->data[0]++;
+            task->tTimer = 0;
+            task->tState++;
         }
         break;
     case 2:
         CreateWaterSportDroplet(task);
-        task->data[5] += task->data[7] * 6;
-        if (!(task->data[5] >= -16 && task->data[5] <= 256))
+        task->tDestX += task->tDirection * 6;
+        if (!(task->tDestX >= -16 && task->tDestX <= 256))
         {
-            if (++task->data[12] > 2)
+            if (++task->tPasses > 2)
             {
-                task->data[13] = 1;
-                task->data[0] = 6;
-                task->data[1] = 0;
+                task->tDone = 1;
+                task->tState = 6;
+                task->tTimer = 0;
             }
             else
             {
-                task->data[1] = 0;
-                task->data[0]++;
+                task->tTimer = 0;
+                task->tState++;
             }
         }
         break;
     case 3:
         CreateWaterSportDroplet(task);
-        task->data[6] -= task->data[7] * 2;
-        if (++task->data[1] > 7)
-            task->data[0]++;
+        task->tDestY -= task->tDirection * 2;
+        if (++task->tTimer > 7)
+            task->tState++;
         break;
     case 4:
         CreateWaterSportDroplet(task);
-        task->data[5] -= task->data[7] * 6;
-        if (!(task->data[5] >= -16 && task->data[5] <= 256))
+        task->tDestX -= task->tDirection * 6;
+        if (!(task->tDestX >= -16 && task->tDestX <= 256))
         {
-            task->data[12]++;
-            task->data[1] = 0;
-            task->data[0]++;
+            task->tPasses++;
+            task->tTimer = 0;
+            task->tState++;
         }
         break;
     case 5:
         CreateWaterSportDroplet(task);
-        task->data[6] -= task->data[7] * 2;
-        if (++task->data[1] > 7)
-            task->data[0] = 2;
+        task->tDestY -= task->tDirection * 2;
+        if (++task->tTimer > 7)
+            task->tState = 2;
         break;
     case 6:
-        if (task->data[8] == 0)
-            task->data[0]++;
+        if (task->tActiveSprites == 0)
+            task->tState++;
         break;
     default:
         DestroyAnimVisualTask(taskId);
@@ -1444,19 +1658,19 @@ static void CreateWaterSportDroplet(struct Task *task)
 {
     u8 spriteId;
 
-    if (++task->data[2] > 1)
+    if (++task->tSpawnTimer > 1)
     {
-        task->data[2] = 0;
-        spriteId = CreateSprite(&gSmallWaterOrbSpriteTemplate, task->data[3], task->data[4], 10);
+        task->tSpawnTimer = 0;
+        spriteId = CreateSprite(&gSmallWaterOrbSpriteTemplate, task->tAttackerX, task->tAttackerY, 10);
         if (spriteId != MAX_SPRITES)
         {
-            gSprites[spriteId].data[0] = 16;
-            gSprites[spriteId].data[2] = task->data[5];
-            gSprites[spriteId].data[4] = task->data[6];
-            gSprites[spriteId].data[5] = task->data[9];
+            gSprites[spriteId].sTransl_Duration = 16;
+            gSprites[spriteId].sTransl_DestX = task->tDestX;
+            gSprites[spriteId].sTransl_DestY = task->tDestY;
+            gSprites[spriteId].sTransl_ArcAmpl = task->tArcAmplitude;
             InitAnimArcTranslation(&gSprites[spriteId]);
             gSprites[spriteId].callback = AnimWaterSportDroplet;
-            task->data[8]++;
+            task->tActiveSprites++;
         }
     }
 }
@@ -1467,10 +1681,10 @@ static void AnimWaterSportDroplet(struct Sprite *sprite)
     {
         sprite->x += sprite->x2;
         sprite->y += sprite->y2;
-        sprite->data[0] = 6;
-        sprite->data[2] = (Random2() & 0x1F) - 16 + sprite->x;
-        sprite->data[4] = (Random2() & 0x1F) - 16 + sprite->y;
-        sprite->data[5] = ~(Random2() & 7);
+        sprite->sTransl_Duration = 6;
+        sprite->sTransl_DestX = (Random2() & 0x1F) - 16 + sprite->x;
+        sprite->sTransl_DestY = (Random2() & 0x1F) - 16 + sprite->y;
+        sprite->sTransl_ArcAmpl = -((Random2() & 7) + 1);
         InitAnimArcTranslation(sprite);
         sprite->callback = AnimWaterSportDroplet_Step;
     }
@@ -1486,73 +1700,119 @@ static void AnimWaterSportDroplet_Step(struct Sprite *sprite)
         {
             if (gTasks[i].func == AnimTask_WaterSport_Step)
             {
-                gTasks[i].data[10] = 1;
-                gTasks[i].data[8]--;
+                gTasks[i].tDropletHit = 1;
+                gTasks[i].tActiveSprites--;
                 DestroySprite(sprite);
             }
         }
     }
 }
 
+#undef tState
+#undef tTimer
+#undef tSpawnTimer
+#undef tAttackerX
+#undef tAttackerY
+#undef tDestX
+#undef tDestY
+#undef tDirection
+#undef tActiveSprites
+#undef tArcAmplitude
+#undef tDropletHit
+#undef tPasses
+#undef tDone
+
+#define sRiseSpeed  data[0]
+#define sAngleSpeed data[1]
+#define sAmplitude  data[2]
+#define sDuration   data[3]
+#define sRiseY      data[4] // Tenths of a pixel
+#define sAngle      data[5]
+
 static void AnimWaterPulseBubble(struct Sprite *sprite)
 {
-    sprite->x = gBattleAnimArgs[0];
-    sprite->y = gBattleAnimArgs[1];
-    sprite->data[0] = gBattleAnimArgs[2];
-    sprite->data[1] = gBattleAnimArgs[3];
-    sprite->data[2] = gBattleAnimArgs[4];
-    sprite->data[3] = gBattleAnimArgs[5];
+    CMD_ARGS(x, y, riseSpeed, angleSpeed, amplitude, duration);
+
+    sprite->x = cmd->x;
+    sprite->y = cmd->y;
+    sprite->sRiseSpeed = cmd->riseSpeed;
+    sprite->sAngleSpeed = cmd->angleSpeed;
+    sprite->sAmplitude = cmd->amplitude;
+    sprite->sDuration = cmd->duration;
     sprite->callback = AnimWaterPulseBubble_Step;
 }
 
 static void AnimWaterPulseBubble_Step(struct Sprite *sprite)
 {
-    sprite->data[4] -= sprite->data[0];
-    sprite->y2 = sprite->data[4] / 10;
-    sprite->data[5] = (sprite->data[5] + sprite->data[1]) & 0xFF;
-    sprite->x2 = Sin(sprite->data[5], sprite->data[2]);
-    if (--sprite->data[3] == 0)
+    sprite->sRiseY -= sprite->sRiseSpeed;
+    sprite->y2 = sprite->sRiseY / 10;
+    sprite->sAngle = (sprite->sAngle + sprite->sAngleSpeed) & 0xFF;
+    sprite->x2 = Sin(sprite->sAngle, sprite->sAmplitude);
+    if (--sprite->sDuration == 0)
         DestroyAnimSprite(sprite);
 }
 
+#undef sRiseSpeed
+#undef sAngleSpeed
+#undef sAmplitude
+#undef sDuration
+#undef sRiseY
+#undef sAngle
+
+// Data of the bubbles created by CreateWaterPulseRingBubbles
+#define sDuration data[0]
+#define sSpeedX   data[1]
+#define sSpeedY   data[2]
+#define sX        data[3] // 7 bits of fraction
+#define sY        data[4] // 7 bits of fraction
+
 static void AnimWaterPulseRingBubble(struct Sprite *sprite)
 {
-    sprite->data[3] += sprite->data[1];
-    sprite->data[4] += sprite->data[2];
-    sprite->x2 = sprite->data[3] >> 7;
-    sprite->y2 = sprite->data[4] >> 7;
-    if (--sprite->data[0] == 0)
+    sprite->sX += sprite->sSpeedX;
+    sprite->sY += sprite->sSpeedY;
+    sprite->x2 = sprite->sX >> 7;
+    sprite->y2 = sprite->sY >> 7;
+    if (--sprite->sDuration == 0)
     {
         FreeSpriteOamMatrix(sprite);
         DestroySprite(sprite);
     }
 }
 
+#define sTimer          data[0]
+#define sDestX          data[1]
+#define sDestY          data[2]
+#define sRingDuration   data[3]
+#define sBubbleInterval data[4]
+#define sBubbleTimer    data[5]
+
 void AnimWaterPulseRing(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, ringDuration, bubbleInterval);
+
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[1] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    sprite->data[3] = gBattleAnimArgs[2];
-    sprite->data[4] = gBattleAnimArgs[3];
+    sprite->sDestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sDestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sRingDuration = cmd->ringDuration;
+    sprite->sBubbleInterval = cmd->bubbleInterval;
     sprite->callback = AnimWaterPulseRing_Step;
 }
 
 static void AnimWaterPulseRing_Step(struct Sprite *sprite)
 {
-    int xDiff = sprite->data[1] - sprite->x;
-    int yDiff = sprite->data[2] - sprite->y;
+    int xDiff = sprite->sDestX - sprite->x;
+    int yDiff = sprite->sDestY - sprite->y;
 
-    sprite->x2 = (sprite->data[0] * xDiff) / sprite->data[3];
-    sprite->y2 = (sprite->data[0] * yDiff) / sprite->data[3];
-    if (++sprite->data[5] == sprite->data[4])
+    sprite->x2 = (sprite->sTimer * xDiff) / sprite->sRingDuration;
+    sprite->y2 = (sprite->sTimer * yDiff) / sprite->sRingDuration;
+    if (++sprite->sBubbleTimer == sprite->sBubbleInterval)
     {
-        sprite->data[5] = 0;
+        sprite->sBubbleTimer = 0;
         CreateWaterPulseRingBubbles(sprite, xDiff, yDiff);
     }
-    if (sprite->data[3] == sprite->data[0])
+    if (sprite->sRingDuration == sprite->sTimer)
         DestroyAnimSprite(sprite);
-    sprite->data[0]++;
+    sprite->sTimer++;
 }
 
 static void CreateWaterPulseRingBubbles(struct Sprite *sprite, int xDiff, int yDiff)
@@ -1560,40 +1820,53 @@ static void CreateWaterPulseRingBubbles(struct Sprite *sprite, int xDiff, int yD
     s16 combinedX;
     s16 combinedY;
     s16 i;
-    s16 something;
-    s16 unusedVar = 1; //unusedVar is needed to match
-    s16 randomSomethingY;
-    s16 randomSomethingX;
+    s16 bubbleOffset;
+    s16 verticalDirection = 1; // The original routine sets this direction but never reads it.
+    s16 bubbleSpeedY;
+    s16 bubbleSpeedX;
     u8 spriteId;
 
-    something = sprite->data[0] / 2;
+    bubbleOffset = sprite->sTimer / 2;
     combinedX = sprite->x + sprite->x2;
     combinedY = sprite->y + sprite->y2;
     if (yDiff < 0)
-        unusedVar *= -1; //Needed to match
-    randomSomethingY = yDiff + (Random2() % 10) - 5;
-    randomSomethingX = -xDiff + (Random2() % 10) - 5;
+        verticalDirection *= -1;
+    bubbleSpeedY = yDiff + (Random2() % 10) - 5;
+    bubbleSpeedX = -xDiff + (Random2() % 10) - 5;
 
-    for (i = 0; i <= 0; i++)
+    for (i = 0; i < 1; i++)
     {
-        spriteId = CreateSprite(&gWaterPulseRingBubbleSpriteTemplate, combinedX, combinedY + something, 130);
-        gSprites[spriteId].data[0] = 20;
-        gSprites[spriteId].data[1] = randomSomethingY;
+        spriteId = CreateSprite(&gWaterPulseRingBubbleSpriteTemplate, combinedX, combinedY + bubbleOffset, 130);
+        gSprites[spriteId].sDuration = 20;
+        gSprites[spriteId].sSpeedX = bubbleSpeedY;
         gSprites[spriteId].subpriority = GetBattlerSpriteSubpriority(gBattleAnimAttacker) - 1;
-        if (randomSomethingX < 0)
-            gSprites[spriteId].data[2] = -randomSomethingX;
+        if (bubbleSpeedX < 0)
+            gSprites[spriteId].sSpeedY = -bubbleSpeedX;
         else
-            gSprites[spriteId].data[2] = randomSomethingX;
+            gSprites[spriteId].sSpeedY = bubbleSpeedX;
     }
-    for (i = 0; i <= 0; i++)
+    for (i = 0; i < 1; i++)
     {
-        spriteId = CreateSprite(&gWaterPulseRingBubbleSpriteTemplate, combinedX, combinedY - something, 130);
-        gSprites[spriteId].data[0] = 20;
-        gSprites[spriteId].data[1] = randomSomethingY;
+        spriteId = CreateSprite(&gWaterPulseRingBubbleSpriteTemplate, combinedX, combinedY - bubbleOffset, 130);
+        gSprites[spriteId].sDuration = 20;
+        gSprites[spriteId].sSpeedX = bubbleSpeedY;
         gSprites[spriteId].subpriority = GetBattlerSpriteSubpriority(gBattleAnimAttacker) - 1;
-        if (randomSomethingX > 0)
-            gSprites[spriteId].data[2] = -randomSomethingX;
+        if (bubbleSpeedX > 0)
+            gSprites[spriteId].sSpeedY = -bubbleSpeedX;
         else
-            gSprites[spriteId].data[2] = randomSomethingX;
+            gSprites[spriteId].sSpeedY = bubbleSpeedX;
     }
 }
+
+#undef sDuration
+#undef sSpeedX
+#undef sSpeedY
+#undef sX
+#undef sY
+
+#undef sTimer
+#undef sDestX
+#undef sDestY
+#undef sRingDuration
+#undef sBubbleInterval
+#undef sBubbleTimer

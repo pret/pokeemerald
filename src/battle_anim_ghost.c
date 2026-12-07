@@ -1,6 +1,7 @@
 #include "global.h"
 #include "battle.h"
 #include "battle_anim.h"
+#include "battle_anim_internal.h"
 #include "gpu_regs.h"
 #include "palette.h"
 #include "constants/rgb.h"
@@ -39,8 +40,6 @@ static void AnimGhostStatusSprite(struct Sprite *);
 static void AnimGhostStatusSprite_Step(struct Sprite *);
 static void AnimTask_GrudgeFlames_Step(u8 taskId);
 static void AnimGrudgeFlame(struct Sprite *);
-static void AnimMonMoveCircular(struct Sprite *);
-static void AnimMonMoveCircular_Step(struct Sprite *);
 
 static const union AffineAnimCmd sAffineAnim_ConfuseRayBallBounce[] =
 {
@@ -205,76 +204,65 @@ const struct SpriteTemplate gGrudgeFlameSpriteTemplate =
     .callback = AnimGrudgeFlame,
 };
 
-// Unused
-static const struct SpriteTemplate sMonMoveCircularSpriteTemplate =
-{
-    .tileTag = 0,
-    .paletteTag = 0,
-    .oam = &gDummyOamData,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimMonMoveCircular,
-};
+#define sAngle      data[5]
+#define sBlend      data[6] // Above 0xFF while waiting
+#define sBlendTimer data[7] // Bit 8 set while fading in
 
 static void AnimConfuseRayBallBounce(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, speed);
+
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[0] = gBattleAnimArgs[2];
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_Speed = cmd->speed;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     InitAnimLinearTranslationWithSpeed(sprite);
     sprite->callback = AnimConfuseRayBallBounce_Step1;
-    sprite->data[6] = 16;
+    sprite->sBlend = 16;
     SetGpuReg(REG_OFFSET_BLDCNT, (BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL));
-    SetGpuReg(REG_OFFSET_BLDALPHA, sprite->data[6]);
+    SetGpuReg(REG_OFFSET_BLDALPHA, sprite->sBlend);
 }
 
 static void AnimConfuseRayBallBounce_Step1(struct Sprite *sprite)
 {
-    s16 r0;
-    s16 r2;
+    s16 previousAngle, angle;
     UpdateConfuseRayBallBlend(sprite);
     if (AnimTranslateLinear(sprite))
     {
         sprite->callback = AnimConfuseRayBallBounce_Step2;
         return;
     }
-
-    sprite->x2 += Sin(sprite->data[5], 10);
-    sprite->y2 += Cos(sprite->data[5], 15);
-    r2 = sprite->data[5];
-    sprite->data[5] = (sprite->data[5] + 5) & 0xFF;
-    r0 = sprite->data[5];
-    if (r2 != 0 && r2 <= 196)
-        return;
-    if (r0 <= 0)
-        return;
-    PlaySE12WithPanning(SE_M_CONFUSE_RAY, gAnimCustomPanning);
+    sprite->x2 += Sin(sprite->sAngle, 10);
+    sprite->y2 += Cos(sprite->sAngle, 15);
+    previousAngle = sprite->sAngle;
+    sprite->sAngle = (sprite->sAngle + 5) & 0xFF;
+    angle = sprite->sAngle;
+    if ((previousAngle == 0 || previousAngle > 196) && angle > 0)
+        PlaySE12WithPanning(SE_M_CONFUSE_RAY, gAnimCustomPanning);
 }
 
 static void AnimConfuseRayBallBounce_Step2(struct Sprite *sprite)
 {
-    s16 r2;
-    s16 r0;
-    sprite->data[0] = 1;
+    s16 previousAngle;
+    s16 angle;
+    sprite->sTransl_Duration = 1;
     AnimTranslateLinear(sprite);
-    sprite->x2 += Sin(sprite->data[5], 10);
-    sprite->y2 += Cos(sprite->data[5], 15);
+    sprite->x2 += Sin(sprite->sAngle, 10);
+    sprite->y2 += Cos(sprite->sAngle, 15);
 
-    r2 = sprite->data[5];
-    sprite->data[5] = (sprite->data[5] + 5) & 0xFF;
-    r0 = sprite->data[5];
+    previousAngle = sprite->sAngle;
+    sprite->sAngle = (sprite->sAngle + 5) & 0xFF;
+    angle = sprite->sAngle;
 
-    if (r2 == 0 || r2 > 196)
+    if (previousAngle == 0 || previousAngle > 196)
     {
-        if (r0 > 0)
+        if (angle > 0)
             PlaySE(SE_M_CONFUSE_RAY);
     }
 
-    if (sprite->data[6] == 0)
+    if (sprite->sBlend == 0)
     {
         sprite->invisible = TRUE;
         sprite->callback = DestroyAnimSpriteAndDisableBlend;
@@ -287,28 +275,32 @@ static void AnimConfuseRayBallBounce_Step2(struct Sprite *sprite)
 
 static void UpdateConfuseRayBallBlend(struct Sprite *sprite)
 {
-    if (sprite->data[6] > 0xFF)
+    if (sprite->sBlend > 0xFF)
     {
-        if (++sprite->data[6] == 0x10d)
-            sprite->data[6] = 0;
+        if (++sprite->sBlend == 0x10d)
+            sprite->sBlend = 0;
         return;
     }
 
-    if ((sprite->data[7]++ & 0xFF) == 0)
+    if ((sprite->sBlendTimer++ & 0xFF) == 0)
     {
-        sprite->data[7] &= 0xff00;
-        if ((sprite->data[7] & 0x100) != 0)
-            sprite->data[6]++;
+        sprite->sBlendTimer &= 0xff00;
+        if ((sprite->sBlendTimer & 0x100) != 0)
+            sprite->sBlend++;
         else
-            sprite->data[6]--;
+            sprite->sBlend--;
 
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[6], 16 - sprite->data[6]));
-        if (sprite->data[6] == 0 || sprite->data[6] == 16)
-            sprite->data[7] ^= 0x100;
-        if (sprite->data[6] == 0)
-            sprite->data[6] = 0x100;
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->sBlend, 16 - sprite->sBlend));
+        if (sprite->sBlend == 0 || sprite->sBlend == 16)
+            sprite->sBlendTimer ^= 0x100;
+        if (sprite->sBlend == 0)
+            sprite->sBlend = 0x100;
     }
 }
+
+#undef sAngle
+#undef sBlend
+#undef sBlendTimer
 
 static void AnimConfuseRayBallSpiral(struct Sprite *sprite)
 {
@@ -317,27 +309,43 @@ static void AnimConfuseRayBallSpiral(struct Sprite *sprite)
     sprite->callback(sprite);
 }
 
+#define sAngle data[0]
+#define sFallY data[2] // 8 bits of fraction
+#define sTimer data[7]
+
 static void AnimConfuseRayBallSpiral_Step(struct Sprite *sprite)
 {
     u16 temp1;
-    sprite->x2 = Sin(sprite->data[0], 32);
-    sprite->y2 = Cos(sprite->data[0], 8);
-    temp1 = sprite->data[0] - 65;
+    sprite->x2 = Sin(sprite->sAngle, 32);
+    sprite->y2 = Cos(sprite->sAngle, 8);
+    temp1 = sprite->sAngle - 65;
     if (temp1 <= 130)
         sprite->oam.priority = 2;
     else
         sprite->oam.priority = 1;
-    sprite->data[0] = (sprite->data[0] + 19) & 0xFF;
-    sprite->data[2] += 80;
-    sprite->y2 += sprite->data[2] >> 8;
-    sprite->data[7] += 1;
-    if (sprite->data[7] == 61)
+    sprite->sAngle = (sprite->sAngle + 19) & 0xFF;
+    sprite->sFallY += 80;
+    sprite->y2 += sprite->sFallY >> 8;
+    sprite->sTimer += 1;
+    if (sprite->sTimer == 61)
         DestroyAnimSprite(sprite);
 }
+
+#undef sAngle
+#undef sFallY
+#undef sTimer
+
+#define tScale  data[0]
+#define tDelay  data[1]
+#define tBlendA data[2]
+#define tBlendB data[3]
+#define tTimer  data[10]
 
 // Creates a large transparent clone of the attacker centered on their position which shrinks to original size
 void AnimTask_NightShadeClone(u8 taskId)
 {
+    CMD_ARGS(delay);
+
     u8 spriteId;
     SetGpuReg(REG_OFFSET_BLDCNT, (BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL));
     SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(0, 0x10));
@@ -345,43 +353,40 @@ void AnimTask_NightShadeClone(u8 taskId)
     PrepareBattlerSpriteForRotScale(spriteId, ST_OAM_OBJ_BLEND);
     SetSpriteRotScale(spriteId, 128, 128, 0);
     gSprites[spriteId].invisible = FALSE;
-    gTasks[taskId].data[0] = 128;
-    gTasks[taskId].data[1] = *gBattleAnimArgs;
-    gTasks[taskId].data[2] = 0;
-    gTasks[taskId].data[3] = 16;
+    gTasks[taskId].tScale = 128;
+    gTasks[taskId].tDelay = cmd->delay;
+    gTasks[taskId].tBlendA = 0;
+    gTasks[taskId].tBlendB = 16;
     gTasks[taskId].func = AnimTask_NightShadeClone_Step1;
 }
 
 static void AnimTask_NightShadeClone_Step1(u8 taskId)
 {
-    gTasks[taskId].data[10] += 1;
-    if (gTasks[taskId].data[10] == 3)
+    if (++gTasks[taskId].tTimer == 3)
     {
-        gTasks[taskId].data[10] = 0;
-        gTasks[taskId].data[2] += 1;
-        gTasks[taskId].data[3] -= 1;
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].data[2], gTasks[taskId].data[3]));
-        if (gTasks[taskId].data[2] != 9)
-            return;
-
-        gTasks[taskId].func = AnimTask_NightShadeClone_Step2;
+        gTasks[taskId].tTimer = 0;
+        gTasks[taskId].tBlendA += 1;
+        gTasks[taskId].tBlendB -= 1;
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].tBlendA, gTasks[taskId].tBlendB));
+        if (gTasks[taskId].tBlendA == 9)
+            gTasks[taskId].func = AnimTask_NightShadeClone_Step2;
     }
 }
 
 static void AnimTask_NightShadeClone_Step2(u8 taskId)
 {
     u8 spriteId;
-    if (gTasks[taskId].data[1] > 0)
+    if (gTasks[taskId].tDelay > 0)
     {
-        gTasks[taskId].data[1] -= 1;
+        gTasks[taskId].tDelay -= 1;
         return;
     }
 
     spriteId = GetAnimBattlerSpriteId(ANIM_ATTACKER);
-    gTasks[taskId].data[0] += 8;
-    if (gTasks[taskId].data[0] <= 0xFF)
+    gTasks[taskId].tScale += 8;
+    if (gTasks[taskId].tScale <= 0xFF)
     {
-        SetSpriteRotScale(spriteId, gTasks[taskId].data[0], gTasks[taskId].data[0], 0);
+        SetSpriteRotScale(spriteId, gTasks[taskId].tScale, gTasks[taskId].tScale, 0);
     }
     else
     {
@@ -392,6 +397,23 @@ static void AnimTask_NightShadeClone_Step2(u8 taskId)
     }
 }
 
+#undef tScale
+#undef tDelay
+#undef tBlendA
+#undef tBlendB
+#undef tTimer
+
+#define sState     data[0]
+#define sDuration1 data[1]
+#define sTargetX   data[1]
+#define sDuration2 data[2]
+#define sTargetY   data[2]
+#define sDuration3 data[3]
+#define sX         data[4] // 4 bits of fraction
+#define sY         data[5] // 4 bits of fraction
+#define sSpeedX    data[6]
+#define sSpeedY    data[7]
+
 // Spins a sprite towards the target, pausing in the middle.
 // Used in Shadow Ball.
 // arg 0: duration step 1 (attacker -> center)
@@ -399,59 +421,59 @@ static void AnimTask_NightShadeClone_Step2(u8 taskId)
 // arg 2: duration step 3 (center -> target)
 static void AnimShadowBall(struct Sprite *sprite)
 {
+    CMD_ARGS(toCenterDuration, spinDuration, toTargetDuration);
+
     s16 oldPosX = sprite->x;
     s16 oldPosY = sprite->y;
 
     sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    sprite->data[0] = 0;
-    sprite->data[1] = gBattleAnimArgs[0];
-    sprite->data[2] = gBattleAnimArgs[1];
-    sprite->data[3] = gBattleAnimArgs[2];
-    sprite->data[4] = sprite->x << 4;
-    sprite->data[5] = sprite->y << 4;
-    sprite->data[6] = ((oldPosX - sprite->x) << 4) / (gBattleAnimArgs[0] << 1);
-    sprite->data[7] = ((oldPosY - sprite->y) << 4) / (gBattleAnimArgs[0] << 1);
+    sprite->sState = 0;
+    sprite->sDuration1 = cmd->toCenterDuration;
+    sprite->sDuration2 = cmd->spinDuration;
+    sprite->sDuration3 = cmd->toTargetDuration;
+    sprite->sX = sprite->x << 4;
+    sprite->sY = sprite->y << 4;
+    sprite->sSpeedX = ((oldPosX - sprite->x) << 4) / (cmd->toCenterDuration << 1);
+    sprite->sSpeedY = ((oldPosY - sprite->y) << 4) / (cmd->toCenterDuration << 1);
     sprite->callback = AnimShadowBall_Step;
 }
 
 static void AnimShadowBall_Step(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
-        sprite->data[4] += sprite->data[6];
-        sprite->data[5] += sprite->data[7];
-        sprite->x = sprite->data[4] >> 4;
-        sprite->y = sprite->data[5] >> 4;
-        sprite->data[1] -= 1;
-        if (sprite->data[1] > 0)
-            break;
-        sprite->data[0] += 1;
+        sprite->sX += sprite->sSpeedX;
+        sprite->sY += sprite->sSpeedY;
+        sprite->x = sprite->sX >> 4;
+        sprite->y = sprite->sY >> 4;
+        if (--sprite->sDuration1 <= 0)
+            sprite->sState += 1;
         break;
     case 1:
-        sprite->data[2] -= 1;
-        if (sprite->data[2] > 0)
-            break;
-        sprite->data[1] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-        sprite->data[4] = sprite->x << 4;
-        sprite->data[5] = sprite->y << 4;
-        sprite->data[6] = ((sprite->data[1] - sprite->x) << 4) / sprite->data[3];
-        sprite->data[7] = ((sprite->data[2] - sprite->y) << 4) / sprite->data[3];
-        sprite->data[0] += 1;
+        if (--sprite->sDuration2 <= 0)
+        {
+            sprite->sTargetX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+            sprite->sTargetY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+            sprite->sX = sprite->x << 4;
+            sprite->sY = sprite->y << 4;
+            sprite->sSpeedX = ((sprite->sTargetX - sprite->x) << 4) / sprite->sDuration3;
+            sprite->sSpeedY = ((sprite->sTargetY - sprite->y) << 4) / sprite->sDuration3;
+            sprite->sState += 1;
+        }
         break;
     case 2:
-        sprite->data[4] += sprite->data[6];
-        sprite->data[5] += sprite->data[7];
-        sprite->x = sprite->data[4] >> 4;
-        sprite->y = sprite->data[5] >> 4;
-        sprite->data[3] -= 1;
-        if (sprite->data[3] > 0)
-            break;
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-        sprite->data[0] += 1;
+        sprite->sX += sprite->sSpeedX;
+        sprite->sY += sprite->sSpeedY;
+        sprite->x = sprite->sX >> 4;
+        sprite->y = sprite->sY >> 4;
+        if (--sprite->sDuration3 <= 0)
+        {
+            sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+            sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+            sprite->sState += 1;
+        }
         break;
     case 3:
         DestroySpriteAndMatrix(sprite);
@@ -459,58 +481,82 @@ static void AnimShadowBall_Step(struct Sprite *sprite)
     }
 }
 
+#undef sState
+#undef sDuration1
+#undef sTargetX
+#undef sDuration2
+#undef sTargetY
+#undef sDuration3
+#undef sX
+#undef sY
+#undef sSpeedX
+#undef sSpeedY
+
 static void AnimLick(struct Sprite *sprite)
 {
     InitSpritePosToAnimTarget(sprite, TRUE);
     sprite->callback = AnimLick_Step;
 }
 
+#define sState        data[0]
+#define sTimer        data[1]
+#define sFlickerCount data[2]
+
 static void AnimLick_Step(struct Sprite *sprite)
 {
-    bool8 r5 = FALSE;
-    bool8 r6 = FALSE;
+    bool8 toggleVisibility = FALSE;
+    bool8 finished = FALSE;
 
-    if (sprite->animEnded)
+    if (!sprite->animEnded)
+        return;
+    if (!sprite->invisible)
+        sprite->invisible = TRUE;
+    switch (sprite->sState)
     {
-        if (!sprite->invisible)
-            sprite->invisible = TRUE;
-
-        switch (sprite->data[0])
+    case 0:
+        if (sprite->sTimer == 2)
+            toggleVisibility++;
+        break;
+    case 1:
+        if (sprite->sTimer == 4)
+            toggleVisibility++;
+        break;
+    default:
+        finished++;
+        break;
+    }
+    if (toggleVisibility)
+    {
+        sprite->invisible ^= 1;
+        sprite->sFlickerCount++;
+        sprite->sTimer = 0;
+        if (sprite->sFlickerCount == 5)
         {
-        default:
-            r6 = TRUE;
-            break;
-        case 0:
-            if (sprite->data[1] == 2)
-                r5 = TRUE;
-            break;
-        case 1:
-            if (sprite->data[1] == 4)
-                r5 = TRUE;
-            break;
-        }
-
-        if (r5)
-        {
-            sprite->invisible ^= 1;
-            sprite->data[2]++;
-            sprite->data[1] = 0;
-            if (sprite->data[2] == 5)
-            {
-                sprite->data[2] = 0;
-                sprite->data[0]++;
-            }
-        }
-        else if (r6)
-        {
-            DestroyAnimSprite(sprite);
-        }
-        else
-        {
-            sprite->data[1]++;
+            sprite->sFlickerCount = 0;
+            sprite->sState++;
         }
     }
+    else if (finished)
+    {
+        DestroyAnimSprite(sprite);
+    }
+    else
+    {
+        sprite->sTimer++;
+    }
 }
+
+#undef sState
+#undef sTimer
+#undef sFlickerCount
+
+#define tCloneSpriteId data[0]
+#define tTimer         data[1]
+#define tBlendA        data[2]
+#define tBlendB        data[3]
+#define tState         data[4]
+#define tBlendPhase    data[5]
+#define tEndTimer      data[6]
 
 // Creates a transparent clone of the target which drifts up and away to the side
 void AnimTask_NightmareClone(u8 taskId)
@@ -518,72 +564,98 @@ void AnimTask_NightmareClone(u8 taskId)
     struct Task *task;
 
     task = &gTasks[taskId];
-    task->data[0] = CloneBattlerSpriteWithBlend(ANIM_TARGET);
-    if (task->data[0] < 0)
+    task->tCloneSpriteId = CloneBattlerSpriteWithBlend(ANIM_TARGET);
+    if (task->tCloneSpriteId < 0)
     {
         DestroyAnimVisualTask(taskId);
         return;
     }
-    task->data[1] = 0;
-    task->data[2] = 15;
-    task->data[3] = 2;
-    task->data[4] = 0;
+    task->tTimer = 0;
+    task->tBlendA = 15;
+    task->tBlendB = 2;
+    task->tState = 0;
     SetGpuReg(REG_OFFSET_BLDCNT, (BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL));
-    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[2], task->data[3]));
-    gSprites[task->data[0]].data[0] = 80;
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->tBlendA, task->tBlendB));
+    gSprites[task->tCloneSpriteId].sLinear_Steps = 80;
     if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
     {
-        gSprites[task->data[0]].data[1] = -144;
-        gSprites[task->data[0]].data[2] = 112;
+        gSprites[task->tCloneSpriteId].sLinear_SpeedX = -144;
+        gSprites[task->tCloneSpriteId].sLinear_SpeedY = 112;
     }
     else
     {
-        gSprites[task->data[0]].data[1] = 144;
-        gSprites[task->data[0]].data[2] = -112;
+        gSprites[task->tCloneSpriteId].sLinear_SpeedX = 144;
+        gSprites[task->tCloneSpriteId].sLinear_SpeedY = -112;
     }
-    gSprites[task->data[0]].data[3] = 0;
-    gSprites[task->data[0]].data[4] = 0;
-    StoreSpriteCallbackInData6(&gSprites[task->data[0]], SpriteCallbackDummy);
-    gSprites[task->data[0]].callback = TranslateSpriteLinearFixedPoint;
+    gSprites[task->tCloneSpriteId].sLinear_X = 0;
+    gSprites[task->tCloneSpriteId].sLinear_Y = 0;
+    StoreSpriteCallbackInData6(&gSprites[task->tCloneSpriteId], SpriteCallbackDummy);
+    gSprites[task->tCloneSpriteId].callback = TranslateSpriteLinearFixedPoint;
     task->func = AnimTask_NightmareClone_Step;
 }
 
 static void AnimTask_NightmareClone_Step(u8 taskId)
 {
-    struct Task *task;
+    struct Task *task = &gTasks[taskId];
 
-    task = &gTasks[taskId];
-    switch (task->data[4])
+    switch (task->tState)
     {
     case 0:
-        task->data[1] += 1;
-        task->data[5] = task->data[1] & 3;
-        if (task->data[5] == 1)
-            if (task->data[2] > 0)
-                task->data[2] -= 1;
-        if (task->data[5] == 3)
-            if (task->data[3] <= 15)
-                task->data[3] += 1;
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[2], task->data[3]));
-        if (task->data[3] != 16 || task->data[2] != 0)
-            break;
-        if (task->data[1] <= 80)
-            break;
-        DestroySpriteWithActiveSheet(&gSprites[task->data[0]]);
-        task->data[4] = 1;
+        task->tTimer += 1;
+        task->tBlendPhase = task->tTimer & 3;
+        if (task->tBlendPhase == 1)
+        {
+            if (task->tBlendA > 0)
+                task->tBlendA -= 1;
+        }
+        if (task->tBlendPhase == 3)
+        {
+            if (task->tBlendB < 16)
+                task->tBlendB += 1;
+        }
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->tBlendA, task->tBlendB));
+        if (task->tBlendA == 0 && task->tBlendB == 16)
+        {
+            if (task->tTimer > 80)
+            {
+                DestroySpriteWithActiveSheet(&gSprites[task->tCloneSpriteId]);
+                task->tState = 1;
+            }
+        }
         break;
     case 1:
-        if (++task->data[6] <= 1)
-            break;
-        SetGpuReg(REG_OFFSET_BLDCNT, 0);
-        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
-        task->data[4] += 1;
+        if (++task->tEndTimer > 1)
+        {
+            SetGpuReg(REG_OFFSET_BLDCNT, 0);
+            SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+            task->tState += 1;
+        }
         break;
     case 2:
         DestroyAnimVisualTask(taskId);
         break;
     }
 }
+
+#undef tCloneSpriteId
+#undef tTimer
+#undef tBlendA
+#undef tBlendB
+#undef tState
+#undef tBlendPhase
+#undef tEndTimer
+
+#define tCloneSpriteId   data[0]
+#define tSinIndex        data[1]
+#define tBlendA          data[2]
+#define tBlendB          data[3]
+#define tPalIndex        data[4]
+#define tBlendPhase      data[5]
+#define tScanlineTaskId  data[10]
+#define tTargetSpriteId  data[13]
+#define tClonePalIndex   data[14]
+#define tBattlerSpriteId data[14]
+#define tState           data[15]
 
 // Creates a blended copy of the target that wavers in front of them
 void AnimTask_SpiteTargetShadow(u8 taskId)
@@ -591,117 +663,97 @@ void AnimTask_SpiteTargetShadow(u8 taskId)
     struct Task *task;
 
     task = &gTasks[taskId];
-    task->data[15] = 0;
+    task->tState = 0;
     task->func = AnimTask_SpiteTargetShadow_Step1;
     task->func(taskId);
 }
 
 static void AnimTask_SpiteTargetShadow_Step1(u8 taskId)
 {
-    s16 startLine;
     struct Task *task = &gTasks[taskId];
     u8 position = GetBattlerSpriteBGPriorityRank(gBattleAnimTarget);
-
-    switch (task->data[15])
+    switch (task->tState)
     {
     case 0:
-        task->data[14] = AllocSpritePalette(ANIM_TAG_BENT_SPOON);
-        if (task->data[14] == 0xFF || task->data[14] == 0xF)
+        task->tClonePalIndex = AllocSpritePalette(ANIM_TAG_BENT_SPOON);
+        if (task->tClonePalIndex == 0xFF || task->tClonePalIndex == 0xF)
         {
             DestroyAnimVisualTask(taskId);
+            return;
         }
-        else
+        task->tCloneSpriteId = CloneBattlerSpriteWithBlend(ANIM_TARGET);
+        if (task->tCloneSpriteId < 0)
         {
-            task->data[0] = CloneBattlerSpriteWithBlend(ANIM_TARGET);
-            if (task->data[0] < 0)
-            {
-                FreeSpritePaletteByTag(ANIM_TAG_BENT_SPOON);
-                DestroyAnimVisualTask(taskId);
-            }
-            else
-            {
-                s16 mask2;
-                gSprites[task->data[0]].oam.paletteNum = task->data[14];
-                gSprites[task->data[0]].oam.objMode = ST_OAM_OBJ_NORMAL;
-                gSprites[task->data[0]].oam.priority = 3;
-                gSprites[task->data[0]].invisible = (gBattleSpritesDataPtr->battlerData[gBattleAnimTarget].invisible);
-                task->data[1] = 0;
-                task->data[2] = 0;
-                task->data[3] = 16;
-                task->data[13] = GetAnimBattlerSpriteId(ANIM_TARGET);
-                task->data[4] = OBJ_PLTT_ID2(gSprites[task->data[13]].oam.paletteNum);
-                if (position == 1)
-                {
-                    u16 mask = DISPCNT_BG1_ON;
-                    mask2 = mask;
-                }
-                else
-                {
-                    u16 mask = DISPCNT_BG2_ON;
-                    mask2 = mask;
-                }
-                ClearGpuRegBits(REG_OFFSET_DISPCNT, mask2);
-                task->data[15]++;
-            }
+            FreeSpritePaletteByTag(ANIM_TAG_BENT_SPOON);
+            DestroyAnimVisualTask(taskId);
+            return;
         }
+        gSprites[task->tCloneSpriteId].oam.paletteNum = task->tClonePalIndex;
+        gSprites[task->tCloneSpriteId].oam.objMode = ST_OAM_OBJ_NORMAL;
+        gSprites[task->tCloneSpriteId].oam.priority = 3;
+        // Keep the clone hidden if the target was already hidden (e.g. by Fly or Dig) before the effect began
+        gSprites[task->tCloneSpriteId].invisible = gBattleSpritesDataPtr->battlerData[gBattleAnimTarget].invisible;
+        task->tSinIndex = 0;
+        task->tBlendA = 0;
+        task->tBlendB = 16;
+        task->tTargetSpriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
+        task->tPalIndex = OBJ_PLTT_ID2(gSprites[task->tTargetSpriteId].oam.paletteNum);
+        if (position == 1)
+            ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG1_ON);
+        else
+            ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG2_ON);
         break;
     case 1:
-        task->data[14] = OBJ_PLTT_ID2(task->data[14]);
-        CpuCopy32(&gPlttBufferUnfaded[task->data[4]], &gPlttBufferFaded[task->data[14]], PLTT_SIZE_4BPP);
-        BlendPalette(task->data[4], 16, 10, RGB(13, 0, 15));
-        task->data[15]++;
+        task->tClonePalIndex = OBJ_PLTT_ID2(task->tClonePalIndex);
+        CpuCopy32(&gPlttBufferUnfaded[task->tPalIndex], &gPlttBufferFaded[task->tClonePalIndex], PLTT_SIZE_4BPP);
+        BlendPalette(task->tPalIndex, 16, 10, RGB(13, 0, 15));
         break;
     case 2:
-        startLine = gSprites[task->data[13]].y + gSprites[task->data[13]].y2 - 32;
+    {
+        s16 startLine;
+
+        startLine = gSprites[task->tTargetSpriteId].y + gSprites[task->tTargetSpriteId].y2 - 32;
         if (startLine < 0)
             startLine = 0;
-
         if (position == 1)
-            task->data[10] = ScanlineEffect_InitWave(startLine, startLine + 64, 2, 6, 0, SCANLINE_EFFECT_REG_BG1HOFS, TRUE);
+            task->tScanlineTaskId = ScanlineEffect_InitWave(startLine, startLine + 64, 2, 6, 0, SCANLINE_EFFECT_REG_BG1HOFS, TRUE);
         else
-            task->data[10] = ScanlineEffect_InitWave(startLine, startLine + 64, 2, 6, 0, SCANLINE_EFFECT_REG_BG2HOFS, TRUE);
-
-        task->data[15]++;
+            task->tScanlineTaskId = ScanlineEffect_InitWave(startLine, startLine + 64, 2, 6, 0, SCANLINE_EFFECT_REG_BG2HOFS, TRUE);
         break;
+    }
     case 3:
         if (position == 1)
             SetGpuReg(REG_OFFSET_BLDCNT, (BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL | BLDCNT_TGT1_BG1));
         else
             SetGpuReg(REG_OFFSET_BLDCNT, (BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL | BLDCNT_TGT1_BG2));
-
         SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(0, 0x10));
-        task->data[15]++;
         break;
     case 4:
         if (position == 1)
             SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG1_ON);
         else
             SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG2_ON);
-
         task->func = AnimTask_SpiteTargetShadow_Step2;
-        task->data[15]++;
-        break;
-    default:
-        task->data[15]++;
         break;
     }
+    task->tState++;
 }
 
 static void AnimTask_SpiteTargetShadow_Step2(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
-    task->data[1]++;
-    task->data[5] = task->data[1] & 1;
-    if (task->data[5] == 0)
-        task->data[2] = gSineTable[task->data[1]] / 18;
+    task->tSinIndex++;
+    task->tBlendPhase = task->tSinIndex & 1;
+    if (task->tBlendPhase == 0)
+        task->tBlendA = gSineTable[task->tSinIndex] / 18;
 
-    if (task->data[5] == 1)
-        task->data[3] = 16 - (gSineTable[task->data[1]] / 18);
+    if (task->tBlendPhase == 1)
+        task->tBlendB = 16 - (gSineTable[task->tSinIndex] / 18);
 
-    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[2], task->data[3]));
-    if (task->data[1] == 128)
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->tBlendA, task->tBlendB));
+    if (task->tSinIndex == 128)
     {
-        task->data[15] = 0;
+        task->tState = 0;
         task->func = AnimTask_SpiteTargetShadow_Step3;
         task->func(taskId);
     }
@@ -712,22 +764,22 @@ static void AnimTask_SpiteTargetShadow_Step3(u8 taskId)
     struct Task *task = &gTasks[taskId];
     u8 rank = GetBattlerSpriteBGPriorityRank(gBattleAnimTarget);
 
-    switch (task->data[15])
+    switch (task->tState)
     {
     case 0:
         gScanlineEffect.state = 3;
-        task->data[14] = GetAnimBattlerSpriteId(ANIM_TARGET);
+        task->tBattlerSpriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
         if (rank == 1)
             ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG1_ON);
         else
             ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG2_ON);
         break;
     case 1:
-        BlendPalette(task->data[4], 16, 0, RGB(13, 0, 15));
+        BlendPalette(task->tPalIndex, 16, 0, RGB(13, 0, 15));
         break;
     case 2:
-        gSprites[task->data[14]].invisible = TRUE;
-        DestroySpriteWithActiveSheet(&gSprites[task->data[0]]);
+        gSprites[task->tBattlerSpriteId].invisible = TRUE;
+        DestroySpriteWithActiveSheet(&gSprites[task->tCloneSpriteId]);
         FreeSpritePaletteByTag(ANIM_TAG_BENT_SPOON);
         SetGpuReg(REG_OFFSET_BLDCNT, 0);
         SetGpuReg(REG_OFFSET_BLDALPHA, 0);
@@ -740,16 +792,39 @@ static void AnimTask_SpiteTargetShadow_Step3(u8 taskId)
         break;
     }
 
-    task->data[15]++;
+    task->tState++;
 }
+
+#undef tCloneSpriteId
+#undef tSinIndex
+#undef tBlendA
+#undef tBlendB
+#undef tPalIndex
+#undef tBlendPhase
+#undef tScanlineTaskId
+#undef tTargetSpriteId
+#undef tClonePalIndex
+#undef tBattlerSpriteId
+#undef tState
+
+#define sX            data[0] // 4 bits of fraction
+#define sY            data[1] // 4 bits of fraction
+#define sSpeedX       data[2]
+#define sSpeedY       data[3]
+#define sDuration     data[4]
+#define sDestX        data[5]
+#define sDestY        data[6]
+#define sHalfDuration data[7] // Never read
 
 static void AnimDestinyBondWhiteShadow(struct Sprite *sprite)
 {
+    CMD_ARGS(fromTarget, duration);
+
     s16 battler1X, battler1Y;
     s16 battler2X, battler2Y;
     s16 yDiff;
 
-    if (gBattleAnimArgs[0] == 0)
+    if (cmd->fromTarget == 0)
     {
         battler1X = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X);
         battler1Y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + 28;
@@ -765,14 +840,14 @@ static void AnimDestinyBondWhiteShadow(struct Sprite *sprite)
     }
 
     yDiff = battler2Y - battler1Y;
-    sprite->data[0] = battler1X * 16;
-    sprite->data[1] = battler1Y * 16;
-    sprite->data[2] = ((battler2X - battler1X) * 16) / gBattleAnimArgs[1];
-    sprite->data[3] = (yDiff * 16) / gBattleAnimArgs[1];
-    sprite->data[4] = gBattleAnimArgs[1];
-    sprite->data[5] = battler2X;
-    sprite->data[6] = battler2Y;
-    sprite->data[7] = sprite->data[4] / 2;
+    sprite->sX = battler1X * 16;
+    sprite->sY = battler1Y * 16;
+    sprite->sSpeedX = ((battler2X - battler1X) * 16) / cmd->duration;
+    sprite->sSpeedY = (yDiff * 16) / cmd->duration;
+    sprite->sDuration = cmd->duration;
+    sprite->sDestX = battler2X;
+    sprite->sDestY = battler2Y;
+    sprite->sHalfDuration = sprite->sDuration / 2;
     sprite->oam.priority = 2;
     sprite->x = battler1X;
     sprite->y = battler1Y;
@@ -782,61 +857,70 @@ static void AnimDestinyBondWhiteShadow(struct Sprite *sprite)
 
 static void AnimDestinyBondWhiteShadow_Step(struct Sprite *sprite)
 {
-    if (sprite->data[4])
+    if (sprite->sDuration)
     {
-        sprite->data[0] += sprite->data[2];
-        sprite->data[1] += sprite->data[3];
-        sprite->x = sprite->data[0] >> 4;
-        sprite->y = sprite->data[1] >> 4;
-        if (--sprite->data[4] == 0)
-            sprite->data[0] = 0;
+        sprite->sX += sprite->sSpeedX;
+        sprite->sY += sprite->sSpeedY;
+        sprite->x = sprite->sX >> 4;
+        sprite->y = sprite->sY >> 4;
+        if (--sprite->sDuration == 0)
+            sprite->sX = 0;
     }
 }
 
+#define tState          data[0]
+#define tTimer          data[5]
+#define tFadedIn        data[6]
+#define tBlendCount     data[7]
+#define tBlendA         data[8]
+#define tBlendB         data[9]
+#define tDelay          data[10]
+#define tNumShadows     data[12]
+#define tShadowSpriteId data[13]
+
 void AnimTask_DestinyBondWhiteShadow(u8 taskId)
 {
-    struct Task *task;
-    s16 battler;
-    u8 spriteId;
-    s16 baseX, baseY;
-    s16 x, y;
+    CMD_ARGS(delay, duration);
 
-    task = &gTasks[taskId];
+    struct Task *task = &gTasks[taskId];
+    s16 baseX, baseY, x, y, battler;
+    u8 spriteId;
+
     SetGpuReg(REG_OFFSET_BLDCNT, (BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL));
     SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(0, 0x10));
-    task->data[5] = 0;
-    task->data[6] = 0;
-    task->data[7] = 0;
-    task->data[8] = 0;
-    task->data[9] = 16;
-    task->data[10] = gBattleAnimArgs[0];
-
+    task->tTimer = 0;
+    task->tFadedIn = 0;
+    task->tBlendCount = 0;
+    task->tBlendA = 0;
+    task->tBlendB = 16;
+    task->tDelay = cmd->delay;
     baseX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     baseY = GetBattlerSpriteCoordAttr(gBattleAnimAttacker, BATTLER_COORD_ATTR_BOTTOM);
     if (!IsContest())
     {
         for (battler = 0; battler < MAX_BATTLERS_COUNT; battler++)
         {
-            if (battler != gBattleAnimAttacker
-             && battler != BATTLE_PARTNER(gBattleAnimAttacker)
-             && IsBattlerSpriteVisible(battler))
+            if (battler == gBattleAnimAttacker)
+                continue;
+            if (battler == BATTLE_PARTNER(gBattleAnimAttacker))
+                continue;
+            if (IsBattlerSpriteVisible(battler))
             {
                 spriteId = CreateSprite(&gDestinyBondWhiteShadowSpriteTemplate, baseX, baseY, 55);
                 if (spriteId != MAX_SPRITES)
                 {
                     x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2);
                     y = GetBattlerSpriteCoordAttr(battler, BATTLER_COORD_ATTR_BOTTOM);
-                    gSprites[spriteId].data[0] = baseX << 4;
-                    gSprites[spriteId].data[1] = baseY << 4;
-                    gSprites[spriteId].data[2] = ((x - baseX) << 4) / gBattleAnimArgs[1];
-                    gSprites[spriteId].data[3] = ((y - baseY) << 4) / gBattleAnimArgs[1];
-                    gSprites[spriteId].data[4] = gBattleAnimArgs[1];
-                    gSprites[spriteId].data[5] = x;
-                    gSprites[spriteId].data[6] = y;
+                    gSprites[spriteId].sX = baseX << 4;
+                    gSprites[spriteId].sY = baseY << 4;
+                    gSprites[spriteId].sSpeedX = ((x - baseX) << 4) / cmd->duration;
+                    gSprites[spriteId].sSpeedY = ((y - baseY) << 4) / cmd->duration;
+                    gSprites[spriteId].sDuration = cmd->duration;
+                    gSprites[spriteId].sDestX = x;
+                    gSprites[spriteId].sDestY = y;
                     gSprites[spriteId].callback = AnimDestinyBondWhiteShadow_Step;
-
-                    task->data[task->data[12] + 13] = spriteId;
-                    task->data[12]++;
+                    task->data[task->tNumShadows + 13] = spriteId;
+                    task->tNumShadows++;
                 }
             }
         }
@@ -848,91 +932,98 @@ void AnimTask_DestinyBondWhiteShadow(u8 taskId)
         {
             x = 48;
             y = 40;
-            gSprites[spriteId].data[0] = baseX << 4;
-            gSprites[spriteId].data[1] = baseY << 4;
-            gSprites[spriteId].data[2] = ((x - baseX) << 4) / gBattleAnimArgs[1];
-            gSprites[spriteId].data[3] = ((y - baseY) << 4) / gBattleAnimArgs[1];
-            gSprites[spriteId].data[4] = gBattleAnimArgs[1];
-            gSprites[spriteId].data[5] = x;
-            gSprites[spriteId].data[6] = y;
+            gSprites[spriteId].sX = baseX << 4;
+            gSprites[spriteId].sY = baseY << 4;
+            gSprites[spriteId].sSpeedX = ((x - baseX) << 4) / cmd->duration;
+            gSprites[spriteId].sSpeedY = ((y - baseY) << 4) / cmd->duration;
+            gSprites[spriteId].sDuration = cmd->duration;
+            gSprites[spriteId].sDestX = x;
+            gSprites[spriteId].sDestY = y;
             gSprites[spriteId].callback = AnimDestinyBondWhiteShadow_Step;
-
-            task->data[13] = spriteId;
-            task->data[12] = 1;
+            task->tShadowSpriteId = spriteId;
+            task->tNumShadows = 1;
         }
     }
-
     task->func = AnimTask_DestinyBondWhiteShadow_Step;
 }
+
+#undef sX
+#undef sY
+#undef sSpeedX
+#undef sSpeedY
+#undef sDuration
+#undef sDestX
+#undef sDestY
+#undef sHalfDuration
 
 static void AnimTask_DestinyBondWhiteShadow_Step(u8 taskId)
 {
     u16 i;
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        if (task->data[6] == 0)
+        if (task->tFadedIn == 0)
         {
-            if (++task->data[5] > 1)
+            if (++task->tTimer > 1)
             {
-                task->data[5] = 0;
-                task->data[7]++;
-                if (task->data[7] & 1)
+                task->tTimer = 0;
+                task->tBlendCount++;
+                if (task->tBlendCount & 1)
                 {
-                    if (task->data[8] < 16)
-                        task->data[8]++;
+                    if (task->tBlendA < 16)
+                        task->tBlendA++;
                 }
                 else
                 {
-                    if (task->data[9])
-                        task->data[9]--;
+                    if (task->tBlendB)
+                        task->tBlendB--;
                 }
 
-                SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[8], task->data[9]));
-                if (task->data[7] >= 24)
+                SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->tBlendA, task->tBlendB));
+                if (task->tBlendCount >= 24)
                 {
-                    task->data[7] = 0;
-                    task->data[6] = 1;
+                    task->tBlendCount = 0;
+                    task->tFadedIn = 1;
                 }
             }
         }
 
-        if (task->data[10])
-            task->data[10]--;
-        else if (task->data[6])
-            task->data[0]++;
+        if (task->tDelay)
+            task->tDelay--;
+        else if (task->tFadedIn)
+            task->tState++;
         break;
     case 1:
-        if (++task->data[5] > 1)
+        if (++task->tTimer > 1)
         {
-            task->data[5] = 0;
-            task->data[7]++;
-            if (task->data[7] & 1)
+            task->tTimer = 0;
+            task->tBlendCount++;
+            if (task->tBlendCount & 1)
             {
-                if (task->data[8])
-                    task->data[8]--;
+                if (task->tBlendA)
+                    task->tBlendA--;
             }
             else
             {
-                if (task->data[9] < 16)
-                    task->data[9]++;
+                if (task->tBlendB < 16)
+                    task->tBlendB++;
             }
 
-            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[8], task->data[9]));
-            if (task->data[8] == 0 && task->data[9] == 16)
+            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->tBlendA, task->tBlendB));
+            if (task->tBlendA == 0 && task->tBlendB == 16)
             {
-                for (i = 0; i < task->data[12]; i++)
+                for (i = 0; i < task->tNumShadows; i++)
                     DestroySprite(&gSprites[task->data[i + 13]]);
 
-                task->data[0]++;
+                task->tState++;
             }
         }
         break;
     case 2:
-        if (++task->data[5] > 0)
-            task->data[0]++;
+        if (++task->tTimer > 0)
+            task->tState++;
         break;
     case 3:
         SetGpuReg(REG_OFFSET_BLDCNT, 0);
@@ -941,6 +1032,24 @@ static void AnimTask_DestinyBondWhiteShadow_Step(u8 taskId)
         break;
     }
 }
+
+#undef tState
+#undef tTimer
+#undef tFadedIn
+#undef tBlendCount
+#undef tBlendA
+#undef tBlendB
+#undef tDelay
+#undef tNumShadows
+#undef tShadowSpriteId
+
+#define tStep           data[0]
+#define tLeftDistance   data[1]
+#define tRightDistance  data[2]
+#define tTopDistance    data[3]
+#define tBottomDistance data[4]
+#define tStartX         data[5]
+#define tStartY         data[6]
 
 void AnimTask_CurseStretchingBlackBg(u8 taskId)
 {
@@ -969,12 +1078,12 @@ void AnimTask_CurseStretchingBlackBg(u8 taskId)
     rightDistance = DISPLAY_WIDTH - startX;
     topDistance = startY;
     bottomDistance = 72;
-    gTasks[taskId].data[1] = leftDistance;
-    gTasks[taskId].data[2] = rightDistance;
-    gTasks[taskId].data[3] = topDistance;
-    gTasks[taskId].data[4] = bottomDistance;
-    gTasks[taskId].data[5] = startX;
-    gTasks[taskId].data[6] = startY;
+    gTasks[taskId].tLeftDistance = leftDistance;
+    gTasks[taskId].tRightDistance = rightDistance;
+    gTasks[taskId].tTopDistance = topDistance;
+    gTasks[taskId].tBottomDistance = bottomDistance;
+    gTasks[taskId].tStartX = startX;
+    gTasks[taskId].tStartY = startY;
     gTasks[taskId].func = AnimTask_CurseStretchingBlackBg_Step1;
 }
 
@@ -986,14 +1095,14 @@ static void AnimTask_CurseStretchingBlackBg_Step1(u8 taskId)
     u16 left, right, top, bottom;
     u16 selectedPalettes;
 
-    step = gTasks[taskId].data[0];
-    gTasks[taskId].data[0]++;
-    leftDistance = gTasks[taskId].data[1];
-    rightDistance = gTasks[taskId].data[2];
-    topDistance = gTasks[taskId].data[3];
-    bottomDistance = gTasks[taskId].data[4];
-    startX = gTasks[taskId].data[5];
-    startY = gTasks[taskId].data[6];
+    step = gTasks[taskId].tStep;
+    gTasks[taskId].tStep++;
+    leftDistance = gTasks[taskId].tLeftDistance;
+    rightDistance = gTasks[taskId].tRightDistance;
+    topDistance = gTasks[taskId].tTopDistance;
+    bottomDistance = gTasks[taskId].tBottomDistance;
+    startX = gTasks[taskId].tStartX;
+    startY = gTasks[taskId].tStartY;
 
     if (step < 16)
     {
@@ -1017,6 +1126,14 @@ static void AnimTask_CurseStretchingBlackBg_Step1(u8 taskId)
     gBattle_WIN0V = WIN_RANGE(top, bottom);
 }
 
+#undef tStep
+#undef tLeftDistance
+#undef tRightDistance
+#undef tTopDistance
+#undef tBottomDistance
+#undef tStartX
+#undef tStartY
+
 static void AnimTask_CurseStretchingBlackBg_Step2(u8 taskId)
 {
     if (!gPaletteFade.active)
@@ -1032,6 +1149,10 @@ static void AnimTask_CurseStretchingBlackBg_Step2(u8 taskId)
         DestroyAnimVisualTask(taskId);
     }
 }
+
+#define sDelay     data[0]
+#define sSpeedX    data[1]
+#define sMoveCount data[2]
 
 static void AnimCurseNail(struct Sprite *sprite)
 {
@@ -1052,68 +1173,76 @@ static void AnimCurseNail(struct Sprite *sprite)
     }
 
     sprite->x += xDelta;
-    sprite->data[1] = xDelta2;
-    sprite->data[0] = 60;
+    sprite->sSpeedX = xDelta2;
+    sprite->sDelay = 60;
     sprite->callback = AnimCurseNail_Step1;
 }
 
 static void AnimCurseNail_Step1(struct Sprite *sprite)
 {
-    u16 var0;
-
-    if (sprite->data[0] > 0)
+    if (sprite->sDelay > 0)
     {
-        sprite->data[0]--;
+        sprite->sDelay--;
+        return;
     }
-    else
+    sprite->x2 += sprite->sSpeedX;
+    if (sprite->x2 >= 8 || sprite->x2 <= -8)
     {
-        sprite->x2 += sprite->data[1];
-        var0 = sprite->x2 + 7;
-        if (var0 > 14)
+        sprite->x += sprite->x2;
+        sprite->x2 = 0;
+        sprite->oam.tileNum += 8;
+        sprite->sMoveCount++;
+        if (sprite->sMoveCount == 3)
         {
-            sprite->x += sprite->x2;
-            sprite->x2 = 0;
-            sprite->oam.tileNum += 8;
-            if (++sprite->data[2] == 3)
-            {
-                sprite->data[0] = 30;
-                sprite->callback = WaitAnimForDuration;
-                StoreSpriteCallbackInData6(sprite, AnimCurseNail_Step2);
-            }
-            else
-            {
-                sprite->data[0] = 40;
-            }
+            sprite->sWait_Duration = 30;
+            sprite->callback = WaitAnimForDuration;
+            StoreSpriteCallbackInData6(sprite, AnimCurseNail_Step2);
+        }
+        else
+        {
+            sprite->sDelay = 40;
         }
     }
 }
 
+#undef sDelay
+#undef sSpeedX
+#undef sMoveCount
+
+#define sState      data[0]
+#define sBlendTimer data[1]
+#define sBlend      data[2]
+
 static void AnimCurseNail_Step2(struct Sprite *sprite)
 {
-    if (sprite->data[0] == 0)
+    if (sprite->sState == 0)
     {
         SetGpuReg(REG_OFFSET_BLDCNT, (BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL));
         SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16, 0));
-        sprite->data[0]++;
-        sprite->data[1] = 0;
-        sprite->data[2] = 0;
+        sprite->sState++;
+        sprite->sBlendTimer = 0;
+        sprite->sBlend = 0;
     }
-    else if (sprite->data[1] < 2)
+    else if (sprite->sBlendTimer < 2)
     {
-        sprite->data[1]++;
+        sprite->sBlendTimer++;
     }
     else
     {
-        sprite->data[1] = 0;
-        sprite->data[2]++;
-        SetGpuReg(REG_OFFSET_BLDALPHA, (16 - sprite->data[2]) | (sprite->data[2] << 8));
-        if (sprite->data[2] == 16)
+        sprite->sBlendTimer = 0;
+        sprite->sBlend++;
+        SetGpuReg(REG_OFFSET_BLDALPHA, (16 - sprite->sBlend) | (sprite->sBlend << 8));
+        if (sprite->sBlend == 16)
         {
             sprite->invisible = TRUE;
             sprite->callback = AnimCurseNail_End;
         }
     }
 }
+
+#undef sState
+#undef sBlendTimer
+#undef sBlend
 
 static void AnimCurseNail_End(struct Sprite *sprite)
 {
@@ -1124,40 +1253,40 @@ static void AnimCurseNail_End(struct Sprite *sprite)
     DestroyAnimSprite(sprite);
 }
 
+#define sAngle     data[0]
+#define sRiseY     data[1] // 8 bits of fraction
+#define sFadeTimer data[2] // Never read
+#define sBlend     data[6]
+#define sTimer     data[7]
+
 static void AnimGhostStatusSprite(struct Sprite *sprite)
 {
-    u16 coeffB;
-    u16 coeffA;
+    u16 coeffB, coeffA;
 
-    sprite->x2 = Sin(sprite->data[0], 12);
+    sprite->x2 = Sin(sprite->sAngle, 12);
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
         sprite->x2 = -sprite->x2;
-
-    sprite->data[0] = (sprite->data[0] + 6) & 0xFF;
-    sprite->data[1] += 0x100;
-    sprite->y2 = -(sprite->data[1] >> 8);
-
-    sprite->data[7]++;
-    if (sprite->data[7] == 1)
+    sprite->sAngle = (sprite->sAngle + 6) & 0xFF;
+    sprite->sRiseY += 0x100;
+    sprite->y2 = -(sprite->sRiseY >> 8);
+    sprite->sTimer++;
+    if (sprite->sTimer == 1)
     {
-        sprite->data[6] = 0x050B;
+        sprite->sBlend = 0x050B;
         SetGpuReg(REG_OFFSET_BLDCNT, (BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL));
-        SetGpuReg(REG_OFFSET_BLDALPHA, sprite->data[6]);
+        SetGpuReg(REG_OFFSET_BLDALPHA, sprite->sBlend);
     }
-    else if (sprite->data[7] > 30)
+    else if (sprite->sTimer > 30)
     {
-        sprite->data[2]++;
-        coeffB = sprite->data[6] >> 8;
-        coeffA = sprite->data[6] & 0xFF;
-
+        sprite->sFadeTimer++;
+        coeffB = sprite->sBlend >> 8;
+        coeffA = sprite->sBlend & 0xFF;
         if (++coeffB > 16)
             coeffB = 16;
-        --coeffA;
-        if ((s16)coeffA < 0)
+        if ((s16)--coeffA < 0)
             coeffA = 0;
-
         SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(coeffA, coeffB));
-        sprite->data[6] = BLDALPHA_BLEND(coeffA, coeffB);
+        sprite->sBlend = BLDALPHA_BLEND(coeffA, coeffB);
         if (coeffB == 16 && coeffA == 0)
         {
             sprite->invisible = TRUE;
@@ -1166,6 +1295,12 @@ static void AnimGhostStatusSprite(struct Sprite *sprite)
     }
 }
 
+#undef sAngle
+#undef sRiseY
+#undef sFadeTimer
+#undef sBlend
+#undef sTimer
+
 static void AnimGhostStatusSprite_Step(struct Sprite *sprite)
 {
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
@@ -1173,25 +1308,46 @@ static void AnimGhostStatusSprite_Step(struct Sprite *sprite)
     DestroyAnimSprite(sprite);
 }
 
+#define tState         data[0]
+#define tTimer         data[1]
+#define tBlendA        data[3]
+#define tBlendB        data[4]
+#define tBgPriority    data[5]
+#define tSubpriority   data[6]
+#define tActiveSprites data[7]
+#define tFlamesDone    data[8]
+#define tX             data[9]
+#define tY             data[10]
+#define tAmplitude     data[11]
+
 void AnimTask_GrudgeFlames(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    task->data[0] = 0;
-    task->data[1] = 16;
-    task->data[9] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-    task->data[10] = GetBattlerYCoordWithElevation(gBattleAnimAttacker);
-    task->data[11] = (GetBattlerSpriteCoordAttr(gBattleAnimAttacker, BATTLER_COORD_ATTR_WIDTH) / 2) + 8;
-    task->data[7] = 0;
-    task->data[5] = GetBattlerSpriteBGPriority(gBattleAnimAttacker);
-    task->data[6] = GetBattlerSpriteSubpriority(gBattleAnimAttacker) - 2;
-    task->data[3] = 0;
-    task->data[4] = 16;
+    task->tState = 0;
+    task->tTimer = 16;
+    task->tX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+    task->tY = GetBattlerYCoordWithElevation(gBattleAnimAttacker);
+    task->tAmplitude = (GetBattlerSpriteCoordAttr(gBattleAnimAttacker, BATTLER_COORD_ATTR_WIDTH) / 2) + 8;
+    task->tActiveSprites = 0;
+    task->tBgPriority = GetBattlerSpriteBGPriority(gBattleAnimAttacker);
+    task->tSubpriority = GetBattlerSpriteSubpriority(gBattleAnimAttacker) - 2;
+    task->tBlendA = 0;
+    task->tBlendB = 16;
     SetGpuReg(REG_OFFSET_BLDCNT, (BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL));
     SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(0, 0x10));
-    task->data[8] = 0;
+    task->tFlamesDone = 0;
     task->func = AnimTask_GrudgeFlames_Step;
 }
+
+#define GRUDGE_FLAME_COUNT 6
+
+#define sTaskId           data[0]
+#define sAttackerIsPlayer data[1] // Turns the other way if set
+#define sAngle            data[2]
+#define sAmplitude        data[3]
+#define sTimer            data[5]
+#define sBobAngle         data[6]
 
 static void AnimTask_GrudgeFlames_Step(u8 taskId)
 {
@@ -1199,76 +1355,76 @@ static void AnimTask_GrudgeFlames_Step(u8 taskId)
     u8 spriteId;
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        for (i = 0; i < 6; i++)
+        for (i = 0; i < GRUDGE_FLAME_COUNT; i++)
         {
-            spriteId = CreateSprite(&gGrudgeFlameSpriteTemplate, task->data[9], task->data[10], task->data[6]);
+            spriteId = CreateSprite(&gGrudgeFlameSpriteTemplate, task->tX, task->tY, task->tSubpriority);
             if (spriteId != MAX_SPRITES)
             {
-                gSprites[spriteId].data[0] = taskId;
-                gSprites[spriteId].data[1] = GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER;
+                gSprites[spriteId].sTaskId = taskId;
+                gSprites[spriteId].sAttackerIsPlayer = GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER;
 
-                gSprites[spriteId].data[2] = (i * 42) & 0xFF;
-                gSprites[spriteId].data[3] = task->data[11];
-                gSprites[spriteId].data[5] = i * 6;
-                task->data[7]++;
+                gSprites[spriteId].sAngle = (i * (256 / GRUDGE_FLAME_COUNT)) & 0xFF;
+                gSprites[spriteId].sAmplitude = task->tAmplitude;
+                gSprites[spriteId].sTimer = i * 6;
+                task->tActiveSprites++;
             }
         }
 
-        task->data[0]++;
+        task->tState++;
         break;
     case 1:
-        if (++task->data[1] & 1)
+        if (++task->tTimer & 1)
         {
-            if (task->data[3] < 14)
-                task->data[3]++;
+            if (task->tBlendA < 14)
+                task->tBlendA++;
         }
         else
         {
-            if (task->data[4] > 4)
-                task->data[4]--;
+            if (task->tBlendB > 4)
+                task->tBlendB--;
         }
 
-        if (task->data[3] == 14 && task->data[4] == 4)
+        if (task->tBlendA == 14 && task->tBlendB == 4)
         {
-            task->data[1] = 0;
-            task->data[0]++;
+            task->tTimer = 0;
+            task->tState++;
         }
 
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[3], task->data[4]));
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->tBlendA, task->tBlendB));
         break;
     case 2:
-        if (++task->data[1] > 30)
+        if (++task->tTimer > 30)
         {
-            task->data[1] = 0;
-            task->data[0]++;
+            task->tTimer = 0;
+            task->tState++;
         }
         break;
     case 3:
-        if (++task->data[1] & 1)
+        if (++task->tTimer & 1)
         {
-            if (task->data[3] > 0)
-                task->data[3]--;
+            if (task->tBlendA > 0)
+                task->tBlendA--;
         }
         else
         {
-            if (task->data[4] < 16)
-                task->data[4]++;
+            if (task->tBlendB < 16)
+                task->tBlendB++;
         }
 
-        if (task->data[3] == 0 && task->data[4] == 16)
+        if (task->tBlendA == 0 && task->tBlendB == 16)
         {
-            task->data[8] = 1;
-            task->data[0]++;
+            task->tFlamesDone = 1;
+            task->tState++;
         }
 
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[3], task->data[4]));
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->tBlendA, task->tBlendB));
         break;
     case 4:
-        if (task->data[7] == 0)
-            task->data[0]++;
+        if (task->tActiveSprites == 0)
+            task->tState++;
         break;
     case 5:
         SetGpuReg(REG_OFFSET_BLDCNT, 0);
@@ -1282,59 +1438,45 @@ static void AnimGrudgeFlame(struct Sprite *sprite)
 {
     u16 index;
 
-    if (sprite->data[1] == 0)
-        sprite->data[2] += 2;
+    if (sprite->sAttackerIsPlayer == 0)
+        sprite->sAngle += 2;
     else
-        sprite->data[2] -= 2;
+        sprite->sAngle -= 2;
 
-    sprite->data[2] &= 0xFF;
-    sprite->x2 = Sin(sprite->data[2], sprite->data[3]);
+    sprite->sAngle &= 0xFF;
+    sprite->x2 = Sin(sprite->sAngle, sprite->sAmplitude);
 
-    index = sprite->data[2] - 65;
+    index = sprite->sAngle - 65;
     if (index < 127)
-        sprite->oam.priority = gTasks[sprite->data[0]].data[5] + 1;
+        sprite->oam.priority = gTasks[sprite->sTaskId].tBgPriority + 1;
     else
-        sprite->oam.priority = gTasks[sprite->data[0]].data[5];
+        sprite->oam.priority = gTasks[sprite->sTaskId].tBgPriority;
 
-    sprite->data[5]++;
-    sprite->data[6] = (sprite->data[5] * 8) & 0xFF;
-    sprite->y2 = Sin(sprite->data[6], 7);
-    if (gTasks[sprite->data[0]].data[8])
+    sprite->sTimer++;
+    sprite->sBobAngle = (sprite->sTimer * 8) & 0xFF;
+    sprite->y2 = Sin(sprite->sBobAngle, 7);
+    if (gTasks[sprite->sTaskId].tFlamesDone)
     {
-        gTasks[sprite->data[0]].data[7]--;
+        gTasks[sprite->sTaskId].tActiveSprites--;
         DestroySprite(sprite);
     }
 }
 
-static void AnimMonMoveCircular(struct Sprite *sprite)
-{
-    sprite->invisible = TRUE;
-    sprite->data[5] = gBattlerSpriteIds[gBattleAnimAttacker];
-    sprite->data[0] = 128;
-    sprite->data[1] = 10;
-    sprite->data[2] = gBattleAnimArgs[0];
-    sprite->data[3] = gBattleAnimArgs[1];
-    sprite->callback = AnimMonMoveCircular_Step;
+#undef tState
+#undef tTimer
+#undef tBlendA
+#undef tBlendB
+#undef tBgPriority
+#undef tSubpriority
+#undef tActiveSprites
+#undef tFlamesDone
+#undef tX
+#undef tY
+#undef tAmplitude
 
-    gSprites[sprite->data[5]].y += 8;
-}
-
-static void AnimMonMoveCircular_Step(struct Sprite *sprite)
-{
-    if (sprite->data[3])
-    {
-        sprite->data[3]--;
-        gSprites[sprite->data[5]].x2 = Sin(sprite->data[0], sprite->data[1]);
-        gSprites[sprite->data[5]].y2 = Cos(sprite->data[0], sprite->data[1]);
-        sprite->data[0] += sprite->data[2];
-        if (sprite->data[0] > 255)
-            sprite->data[0] -= 256;
-    }
-    else
-    {
-        gSprites[sprite->data[5]].x2 = 0;
-        gSprites[sprite->data[5]].y2 = 0;
-        gSprites[sprite->data[5]].y -= 8;
-        sprite->callback = DestroySpriteAndMatrix;
-    }
-}
+#undef sTaskId
+#undef sAttackerIsPlayer
+#undef sAngle
+#undef sAmplitude
+#undef sTimer
+#undef sBobAngle

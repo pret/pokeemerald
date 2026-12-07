@@ -62,7 +62,7 @@ void MoveBattlerSpriteToBG(u8 battler, bool8 toBG_2, bool8 setSpriteInvisible);
 bool8 IsContest(void);
 s8 BattleAnimAdjustPanning(s8 pan);
 s8 BattleAnimAdjustPanning2(s8 pan);
-s16 KeepPanInRange(s16 panArg, int oldPan);
+s16 KeepPanInRange(s16 pan);
 s16 CalculatePanIncrement(s16 sourcePan, s16 targetPan, s16 incrementPan);
 void RelocateBattleBgPal(u16 paletteNum, u16 *dest, u32 offset, bool8 largeScreen);
 void ResetBattleAnimBg(bool8 toBG2);
@@ -70,6 +70,55 @@ void ResetBattleAnimBg(bool8 toBG2);
 // battle_intro.c
 void DrawBattlerOnBg(int bgId, u8 x, u8 y, u8 battlerPosition, u8 paletteId, u8 *tiles, u16 *tilemap, u16 tilesOffset);
 void HandleIntroSlide(u8 environment);
+
+// Sprite data used by the translation helpers in battle_anim_mons.c
+// (InitAnimLinearTranslation, InitAnimArcTranslation, StartAnimLinearTranslation, ...)
+#define sTransl_Speed    data[0]
+#define sTransl_Duration data[0]
+#define sTransl_InitX    data[1]
+#define sTransl_DestX    data[2]
+#define sTransl_InitY    data[3]
+#define sTransl_DestY    data[4]
+#define sTransl_ArcAmpl  data[5]
+// After InitAnimLinearTranslation/InitAnimFastLinearTranslation
+#define sTransl_StepX    data[1] // Bit 0 set if moving left
+#define sTransl_StepY    data[2] // Bit 0 set if moving up
+#define sTransl_X        data[3] // 8 bits of fraction (4 for the fast variants)
+#define sTransl_Y        data[4] // 8 bits of fraction (4 for the fast variants)
+#define sTransl_ArcSpeed data[6] // Set by InitAnimArcTranslation
+#define sTransl_ArcPhase data[7] // 8 bits of fraction
+
+// Sprite data for WaitAnimForDuration and DestroyAnimSpriteAfterTimer
+#define sWait_Duration data[0]
+
+// Sprite data for TranslateSpriteInCircle, TranslateSpriteInGrowingCircle and TranslateSpriteInEllipse
+#define sCircle_Pos             data[0]
+#define sCircle_Amplitude       data[1] // X amplitude for an ellipse
+#define sCircle_Speed           data[2]
+#define sCircle_Duration        data[3]
+#define sCircle_AmplitudeY      data[4] // Ellipse only
+#define sCircle_AmplitudeSpeed  data[4] // Growing circle only
+#define sCircle_AmplitudeChange data[5] // Growing circle only, 8 bits of fraction
+#define sCircle_PosY            data[4] // Lissajous curve only
+#define sCircle_SpeedY          data[5] // Lissajous curve only
+
+// Sprite data for TranslateSpriteLinear and the fixed-point/by-id variants
+#define sLinear_Steps              data[0]
+#define sLinear_StepX              data[0] // ConvertPosDataToTranslateLinearData input, with sTransl_InitX..DestY
+#define sLinear_SpeedX             data[1]
+#define sLinear_SpeedY             data[2]
+#define sLinear_X                  data[3] // Fixed point only, 8 bits of fraction
+#define sLinear_Y                  data[4] // Fixed point only, 8 bits of fraction
+#define sLinear_SpriteId           data[3] // TranslateSpriteLinearById only
+#define sLinear_FixedPointSpriteId data[5] // TranslateSpriteLinearByIdFixedPoint only
+
+// Sprite data for TranslateSpriteLinearAndFlicker
+#define sFlicker_Steps    data[0]
+#define sFlicker_SpeedX   data[1]
+#define sFlicker_X        data[2] // 8 bits of fraction
+#define sFlicker_SpeedY   data[3]
+#define sFlicker_Y        data[4] // 8 bits of fraction
+#define sFlicker_Interval data[5] // 0 for no flicker
 
 // battle_anim_mons.c
 void TranslateSpriteInEllipse(struct Sprite *sprite);
@@ -103,8 +152,8 @@ void AnimTravelDiagonally(struct Sprite *sprite);
 void InitAnimLinearTranslation(struct Sprite *sprite);
 void AnimTranslateLinear_WithFollowup(struct Sprite *sprite);
 u8 GetBattlerSpriteBGPriority(u8 battler);
-void *LoadPointerFromVars(s16 lo, s16 hi);
-void StorePointerInVars(s16 *lo, s16 *hi, const void *ptr);
+s32 LoadWordFromVars(s16 lo, s16 hi);
+void StoreWordInVars(s16 *lo, s16 *hi, s32 value);
 void InitPrioritiesForVisibleBattlers(void);
 void GetBattleAnimBg1Data(struct BattleAnimBgData *out);
 void GetBattleAnimBgData(struct BattleAnimBgData *out, u32 bgId);
@@ -228,8 +277,10 @@ void SetAnimBgAttribute(u8 bgId, u8 attributeId, u8 value);
 int GetAnimBgAttribute(u8 bgId, u8 attributeId);
 
 // battle_anim_effects_1.c
-void SetSpriteNextToMonHead(u8 battler, struct Sprite *sprite);
 void AnimMoveTwisterParticle(struct Sprite *sprite);
+
+// battle_anim_effects_2.c
+void SetSpriteNextToMonHead(u8 battler, struct Sprite *sprite);
 void AnimParticleBurst(struct Sprite *sprite);
 
 // battle_anim_water.c
