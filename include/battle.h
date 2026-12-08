@@ -4,6 +4,9 @@
 // should they be included here or included individually by every file?
 #include "constants/battle.h"
 #include "battle_main.h"
+#include "battle_server.h"
+#include "battle_sprite_opponent.h"
+#include "battle_sprite_player.h"
 #include "battle_message.h"
 #include "battle_util.h"
 #include "battle_script_commands.h"
@@ -109,7 +112,7 @@ struct ProtectStruct
     u32 helpingHand:1;
     u32 bounceMove:1;
     u32 stealMove:1;
-    u32 flag0Unknown:1; // Only set to 0 once.
+    u32 destinyBond:1; // Unused, only cleared
     u32 prlzImmobility:1;
     u32 confusionSelfDmg:1;
     u32 targetNotAffected:1;
@@ -119,9 +122,9 @@ struct ProtectStruct
     u32 loveImmobility:1;
     u32 usedDisabledMove:1;
     u32 usedTauntedMove:1;
-    u32 flag2Unknown:1; // Only set to 0 once. Checked in 'WasUnableToUseMove' function.
+    u32 usedTormentedMove:1; // Never set
     u32 flinchImmobility:1;
-    u32 notFirstStrike:1;
+    u32 ppDeducted:1;
     u32 palaceUnableToUseMove:1;
     u32 physicalDmg;
     u32 specialDmg;
@@ -351,6 +354,8 @@ struct LinkBattlerHeader
     struct BattleEnigmaBerry battleEnigmaBerry;
 };
 
+// Game Freak accessed this as a flat u8 array indexed by byte offsets. Code that
+// writes to it through casted pointers instead of indexing does so to match that.
 struct BattleStruct
 {
     u8 turnEffectsTracker;
@@ -399,7 +404,7 @@ struct BattleStruct
     u8 unused_5;
     u8 absentBattlerFlags;
     u8 palaceFlags; // First 4 bits are "is <= 50% HP and not asleep" for each battler, last 4 bits are selected moves to pass to AI
-    u8 field_93; // related to choosing pokemon?
+    u8 switchInRecorded; // Bit per battler: replacement after a faint has been recorded
     u8 wallyBattleState;
     u8 wallyMovesState;
     u8 wallyWaitFrames;
@@ -522,7 +527,7 @@ struct BattleSpriteInfo
     u16 invisible:1; // 0x1
     u16 lowHpSong:1; // 0x2
     u16 behindSubstitute:1; // 0x4
-    u16 flag_x8:1; // 0x8
+    u16 substituteHiddenForMove:1; // 0x8, the doll is swapped back to the mon while its move animation plays
     u16 hpNumbersNoBars:1; // 0x10
     u16 transformSpecies;
 };
@@ -539,7 +544,7 @@ struct BattleAnimationInfo
     u8 ballThrowCaseId;
     u8 introAnimActive:1;
     u8 wildMonInvisible:1;
-    u8 field_9_x1C:3;
+    u8 partyStatusSummaryCount:3;
     u8 field_9_x20:1;
     u8 field_9_x40:1;
     u8 field_9_x80:1;
@@ -633,10 +638,10 @@ extern u8 gBattleEnvironment;
 extern u32 gUnusedFirstBattleVar1;
 extern u8 *gBattleAnimBgTileBuffer;
 extern u8 *gBattleAnimBgTilemapBuffer;
-extern u8 gBattleBufferA[MAX_BATTLERS_COUNT][0x200];
-extern u8 gBattleBufferB[MAX_BATTLERS_COUNT][0x200];
+extern u8 gBattleServerBuffer[MAX_BATTLERS_COUNT][0x200];
+extern u8 gBattleClientBuffer[MAX_BATTLERS_COUNT][0x200];
 extern u8 gActiveBattler;
-extern u32 gBattleControllerExecFlags;
+extern u32 gBattleClientExecFlags;
 extern u8 gBattlersCount;
 extern u16 gBattlerPartyIndexes[MAX_BATTLERS_COUNT];
 extern u8 gBattlerPositions[MAX_BATTLERS_COUNT];
@@ -662,6 +667,8 @@ extern u8 gBattlerFainted;
 extern u8 gEffectBattler;
 extern u8 gPotentialItemEffectBattler;
 extern u8 gAbsentBattlerFlags;
+extern u32 gFlickerArray[25];
+extern u8 gUnusedBattlersArray[MAX_BATTLERS_COUNT];
 extern u8 gCritMultiplier;
 extern u8 gMultiHitCounter;
 extern const u8 *gBattlescriptCurrInstr;
@@ -713,20 +720,20 @@ extern u32 gTransformedPersonalities[MAX_BATTLERS_COUNT];
 extern u8 gPlayerDpadHoldFrames;
 extern struct BattleSpriteData *gBattleSpritesDataPtr;
 extern struct MonSpritesGfx *gMonSpritesGfxPtr;
-extern struct BattleHealthboxInfo *gBattleControllerOpponentHealthboxData;
-extern struct BattleHealthboxInfo *gBattleControllerOpponentFlankHealthboxData;
+extern struct BattleHealthboxInfo *gBattleClientOpponentHealthboxData;
+extern struct BattleHealthboxInfo *gBattleClientOpponentFlankHealthboxData;
 extern u16 gBattleMovePower;
 extern u16 gMoveToLearn;
 extern u8 gBattleMonForms[MAX_BATTLERS_COUNT];
 
 extern MainCallback gPreBattleCallback1;
-extern void (*gBattleMainFunc)(void);
+extern void (*gBattleServerFunc)(void);
 extern struct BattleResults gBattleResults;
 extern u8 gLeveledUpInBattle;
-extern void (*gBattlerControllerFuncs[MAX_BATTLERS_COUNT])(void);
+extern void (*gBattlerClientFuncs[MAX_BATTLERS_COUNT])(void);
 extern u8 gHealthboxSpriteIds[MAX_BATTLERS_COUNT];
 extern u8 gMultiUsePlayerCursor;
 extern u8 gNumberOfMovesToChoose;
-extern u8 gBattleControllerData[MAX_BATTLERS_COUNT];
+extern u8 gBattleClientData[MAX_BATTLERS_COUNT];
 
 #endif // GUARD_BATTLE_H
