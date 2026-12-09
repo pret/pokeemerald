@@ -49,6 +49,7 @@ SECTIONS {
     {
         src/rom_header.o(.text);
         src/rom_header_gf.o(.text.*);
+        . = 0x204; /* GF started code here, leaving a gap after the header */
         src/crt0.o(.text);
         src/main.o(.text);
         src/malloc.o(.text);
