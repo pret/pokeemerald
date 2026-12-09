@@ -30,23 +30,34 @@ extern const u8 FarawayIsland_Interior_EventScript_HideMewWhenGrassCut[];
 extern const u8 gFieldEffectPic_CutGrass[];
 extern const u16 gFieldEffectPal_CutGrass[];
 
-// cut 'square' defines
+// Cut clears a square of grass in front of the player, larger with Hyper Cutter.
 #define CUT_NORMAL_SIDE 3
-#define CUT_NORMAL_AREA CUT_NORMAL_SIDE * CUT_NORMAL_SIDE
+#define CUT_NORMAL_AREA (CUT_NORMAL_SIDE * CUT_NORMAL_SIDE)
 
 #define CUT_HYPER_SIDE 5
-#define CUT_HYPER_AREA CUT_HYPER_SIDE * CUT_HYPER_SIDE
+#define CUT_HYPER_AREA (CUT_HYPER_SIDE * CUT_HYPER_SIDE)
+
+// The player's tile, the middle of the Hyper Cutter square.
+#define CUT_HYPER_CENTER (CUT_HYPER_AREA / 2)
 
 #define CUT_SPRITE_ARRAY_COUNT 8
 
-struct HyperCutterUnk
+// Sides of the Hyper Cutter square that HandleLongGrassOnHyper fixes
+enum
+{
+    HYPER_CUT_LEFT,
+    HYPER_CUT_RIGHT,
+};
+
+// A tile Hyper Cutter can reach beyond the normal 3x3 square, and which tiles
+// of that square (1-9, 0 for none) must be passable to reach it.
+struct HyperCutTile
 {
     s8 x;
     s8 y;
-    u8 unk2[2];
+    u8 tiles[2];
 };
 
-// this file's functions
 static void FieldCallback_CutTree(void);
 static void FieldCallback_CutGrass(void);
 static void StartCutTreeFieldEffect(void);
@@ -58,17 +69,14 @@ static void CutGrassSpriteCallback2(struct Sprite *);
 static void CutGrassSpriteCallbackEnd(struct Sprite *);
 static void HandleLongGrassOnHyper(u8, s16, s16);
 
-// IWRAM variables
 static u8 sCutSquareSide;
 static u8 sTileCountFromPlayer_X;
 static u8 sTileCountFromPlayer_Y;
 static bool8 sHyperCutTiles[CUT_HYPER_AREA];
 
-// EWRAM variables
 static EWRAM_DATA u8 *sCutGrassSpriteArrayPtr = NULL;
 
-// const rom data
-static const struct HyperCutterUnk sHyperCutStruct[] =
+static const struct HyperCutTile sHyperCutStruct[] =
 {
     {-2, -2, {1}},
     {-1, -2, {1}},
@@ -134,15 +142,17 @@ static const struct SpriteTemplate sSpriteTemplate_CutGrass =
     .callback = CutGrassSpriteCallback1,
 };
 
-// code
 bool8 SetUpFieldMove_Cut(void)
 {
-    s16 x, y;
-    u8 i, j;
     u8 tileBehavior;
+    u8 i, j;
+    s16 x, y;
     u8 userAbility;
-    bool8 cutTiles[CUT_NORMAL_AREA];
     bool8 ret;
+    bool8 tileCuttable;
+    u8 tileToCheck;
+    bool8 cutTiles[CUT_NORMAL_AREA];
+    u8 tileArrayId;
 
     if (CheckObjectGraphicsInFrontOfPlayer(OBJ_EVENT_GFX_CUTTABLE_TREE) == TRUE)
     {
@@ -151,128 +161,121 @@ bool8 SetUpFieldMove_Cut(void)
         gPostMenuFieldCallback = FieldCallback_CutTree;
         return TRUE;
     }
+
+    PlayerGetDestCoords(&gPlayerFacingPosition.x, &gPlayerFacingPosition.y);
+    userAbility = GetMonAbility(&gPlayerParty[GetCursorSelectionMonId()]);
+    if (userAbility == ABILITY_HYPER_CUTTER)
+    {
+        sCutSquareSide = CUT_HYPER_SIDE;
+        sTileCountFromPlayer_X = 2;
+        sTileCountFromPlayer_Y = 2;
+    }
     else
     {
-        PlayerGetDestCoords(&gPlayerFacingPosition.x, &gPlayerFacingPosition.y);
-        userAbility = GetMonAbility(&gPlayerParty[GetCursorSelectionMonId()]);
-        if (userAbility == ABILITY_HYPER_CUTTER)
-        {
-            sCutSquareSide = CUT_HYPER_SIDE;
-            sTileCountFromPlayer_X = 2;
-            sTileCountFromPlayer_Y = 2;
-        }
-        else
-        {
-            sCutSquareSide = CUT_NORMAL_SIDE;
-            sTileCountFromPlayer_X = 1;
-            sTileCountFromPlayer_Y = 1;
-        }
+        sCutSquareSide = CUT_NORMAL_SIDE;
+        sTileCountFromPlayer_X = 1;
+        sTileCountFromPlayer_Y = 1;
+    }
 
-        for (i = 0; i < CUT_NORMAL_AREA; i++)
-            cutTiles[i] = FALSE;
-        for (i = 0; i < CUT_HYPER_AREA; i++)
-            sHyperCutTiles[i] = FALSE;
+    for (i = 0; i < CUT_NORMAL_AREA; i++)
+        cutTiles[i] = FALSE;
+    for (i = 0; i < CUT_HYPER_AREA; i++)
+        sHyperCutTiles[i] = FALSE;
+    ret = FALSE;
 
-        ret = FALSE;
-
-        for (i = 0; i < CUT_NORMAL_SIDE; i++)
+    for (i = 0; i < CUT_NORMAL_SIDE; i++)
+    {
+        y = gPlayerFacingPosition.y - 1 + i;
+        for (j = 0; j < CUT_NORMAL_SIDE; j++)
         {
-            y = i - 1 + gPlayerFacingPosition.y;
-            for (j = 0; j < CUT_NORMAL_SIDE; j++)
+            x = gPlayerFacingPosition.x - 1 + j;
+            if (MapGridGetElevationAt(x, y) == gPlayerFacingPosition.elevation)
             {
-                x = j - 1 + gPlayerFacingPosition.x;
-                if (MapGridGetElevationAt(x, y) == gPlayerFacingPosition.elevation)
+                tileBehavior = MapGridGetMetatileBehaviorAt(x, y);
+                if (MetatileBehavior_IsPokeGrass(tileBehavior) == TRUE
+                 || MetatileBehavior_IsAshGrass(tileBehavior) == TRUE)
                 {
-                    tileBehavior = MapGridGetMetatileBehaviorAt(x, y);
-                    if (MetatileBehavior_IsPokeGrass(tileBehavior) == TRUE
-                    || MetatileBehavior_IsAshGrass(tileBehavior) == TRUE)
-                    {
-                        // Standing in front of grass.
-                        sHyperCutTiles[6 + (i * 5) + j] = TRUE;
-                        ret = TRUE;
-                    }
-                #ifdef BUGFIX
-                    // Collision has a range 0-3, any value != 0 is impassable
-                    if (MapGridGetCollisionAt(x, y))
-                #else
-                    if (MapGridGetCollisionAt(x, y) == 1)
-                #endif
-                    {
-                        cutTiles[i * 3 + j] = FALSE;
-                    }
-                    else
-                    {
-                        cutTiles[i * 3 + j] = TRUE;
-                        if (MetatileBehavior_IsCuttableGrass(tileBehavior) == TRUE)
-                            sHyperCutTiles[6 + (i * 5) + j] = TRUE;
-                    }
+                    // Standing in front of grass.
+                    sHyperCutTiles[CUT_HYPER_SIDE + i * CUT_HYPER_SIDE + (1 + j)] = TRUE;
+                    ret = TRUE;
+                }
+            #ifdef BUGFIX
+                // Collision has a range 0-3, any value != 0 is impassable
+                if (MapGridGetCollisionAt(x, y))
+            #else
+                if (MapGridGetCollisionAt(x, y) == 1)
+            #endif
+                {
+                    cutTiles[i * CUT_NORMAL_SIDE + j] = FALSE;
                 }
                 else
                 {
-                    cutTiles[i * 3 + j] = FALSE;
+                    cutTiles[i * CUT_NORMAL_SIDE + j] = TRUE;
+                    if (MetatileBehavior_IsCuttableGrass(tileBehavior) == TRUE)
+                        sHyperCutTiles[CUT_HYPER_SIDE + i * CUT_HYPER_SIDE + (1 + j)] = TRUE;
                 }
             }
+            else
+            {
+                cutTiles[i * CUT_NORMAL_SIDE + j] = FALSE;
+            }
         }
+    }
 
-        if (userAbility != ABILITY_HYPER_CUTTER)
+    if (userAbility != ABILITY_HYPER_CUTTER)
+    {
+        if (ret == TRUE)
         {
-            if (ret == TRUE)
-            {
-                gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
-                gPostMenuFieldCallback = FieldCallback_CutGrass;
-            }
+            gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
+            gPostMenuFieldCallback = FieldCallback_CutGrass;
         }
-        else
-        {
-            bool8 tileCuttable;
-            for (i = 0; i < 16; i++)
-            {
-                x = gPlayerFacingPosition.x + sHyperCutStruct[i].x;
-                y = gPlayerFacingPosition.y + sHyperCutStruct[i].y;
-                tileCuttable = TRUE;
-
-                for (j = 0; j < 2; ++j)
-                {
-                    if (sHyperCutStruct[i].unk2[j] == 0) break; // one line required to match -g
-                    if (cutTiles[(u8)(sHyperCutStruct[i].unk2[j] - 1)] == FALSE)
-                    {
-                        tileCuttable = FALSE;
-                        break;
-                    }
-                }
-
-                if (tileCuttable == TRUE)
-                {
-                    if (MapGridGetElevationAt(x, y) == gPlayerFacingPosition.elevation)
-                    {
-                        u8 tileArrayId = ((sHyperCutStruct[i].y * 5) + 12) + (sHyperCutStruct[i].x);
-                        tileBehavior = MapGridGetMetatileBehaviorAt(x, y);
-                        if (MetatileBehavior_IsPokeGrass(tileBehavior) == TRUE
-                        || MetatileBehavior_IsAshGrass(tileBehavior) == TRUE)
-                        {
-                            gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
-                            gPostMenuFieldCallback = FieldCallback_CutGrass;
-                            sHyperCutTiles[tileArrayId] = TRUE;
-                            ret = TRUE;
-                        }
-                        else
-                        {
-                            if (MetatileBehavior_IsCuttableGrass(tileBehavior) == TRUE)
-                                sHyperCutTiles[tileArrayId] = TRUE;
-                        }
-                    }
-                }
-            }
-
-            if (ret == TRUE)
-            {
-                gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
-                gPostMenuFieldCallback = FieldCallback_CutGrass;
-            }
-        }
-
         return ret;
     }
+
+    // Hyper Cutter reaches the outer ring of the 5x5 square, but only past tiles that can be walked on.
+    for (i = 0; i < ARRAY_COUNT(sHyperCutStruct); i++)
+    {
+        x = gPlayerFacingPosition.x + sHyperCutStruct[i].x;
+        y = gPlayerFacingPosition.y + sHyperCutStruct[i].y;
+        tileCuttable = TRUE;
+        for (j = 0; j < ARRAY_COUNT(sHyperCutStruct[0].tiles); j++)
+        {
+            if (sHyperCutStruct[i].tiles[j] == 0) break; // Must be one line to match, since -g line notes affect codegen
+            tileToCheck = sHyperCutStruct[i].tiles[j] - 1;
+            if (cutTiles[tileToCheck] == FALSE)
+            {
+                tileCuttable = FALSE;
+                break;
+            }
+        }
+        if (tileCuttable == TRUE)
+        {
+            if (MapGridGetElevationAt(x, y) == gPlayerFacingPosition.elevation)
+            {
+                tileArrayId = CUT_HYPER_CENTER + CUT_HYPER_SIDE * sHyperCutStruct[i].y + sHyperCutStruct[i].x;
+                tileBehavior = MapGridGetMetatileBehaviorAt(x, y);
+                if (MetatileBehavior_IsPokeGrass(tileBehavior) == TRUE
+                 || MetatileBehavior_IsAshGrass(tileBehavior) == TRUE)
+                {
+                    gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
+                    gPostMenuFieldCallback = FieldCallback_CutGrass;
+                    sHyperCutTiles[tileArrayId] = TRUE;
+                    ret = TRUE;
+                }
+                else if (MetatileBehavior_IsCuttableGrass(tileBehavior) == TRUE)
+                {
+                    sHyperCutTiles[tileArrayId] = TRUE;
+                }
+            }
+        }
+    }
+
+    if (ret == TRUE)
+    {
+        gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
+        gPostMenuFieldCallback = FieldCallback_CutGrass;
+    }
+    return ret;
 }
 
 static void FieldCallback_CutGrass(void)
@@ -315,8 +318,9 @@ static void StartCutGrassFieldEffect(void)
 
 bool8 FldEff_CutGrass(void)
 {
-    s16 x, y;
     u8 i = 0;
+    s16 x = 0, y = 0;
+    s8 xAdd, yAdd;
 
     PlaySE(SE_M_CUT);
     PlayerGetDestCoords(&gPlayerFacingPosition.x, &gPlayerFacingPosition.y);
@@ -324,12 +328,10 @@ bool8 FldEff_CutGrass(void)
     {
         if (sHyperCutTiles[i] == TRUE)
         {
-            s8 xAdd = (i % 5) - 2;
-            s8 yAdd = (i / 5) - 2;
-
-            x = xAdd + gPlayerFacingPosition.x;
-            y = yAdd + gPlayerFacingPosition.y;
-
+            xAdd = (s8)(i % CUT_HYPER_SIDE) - 2;
+            yAdd = (s8)(i / CUT_HYPER_SIDE) - 2;
+            x = gPlayerFacingPosition.x + xAdd;
+            y = gPlayerFacingPosition.y + yAdd;
             SetCutGrassMetatile(x, y);
             AllowObjectAtPosTriggerGroundEffects(x, y);
         }
@@ -350,7 +352,7 @@ bool8 FldEff_CutGrass(void)
     return FALSE;
 }
 
-// set map grid metatile depending on x, y
+// Replaces cuttable grass at (x, y) with the ground beneath it.
 static void SetCutGrassMetatile(s16 x, s16 y)
 {
     switch (MapGridGetMetatileIdAt(x, y))
@@ -400,28 +402,28 @@ enum
 
 static u8 GetLongGrassCaseAt(s16 x, s16 y)
 {
-    u16 metatileId = MapGridGetMetatileIdAt(x, y);
+    u16 metatileId;
 
+    metatileId = MapGridGetMetatileIdAt(x, y);
     if (metatileId == METATILE_General_Grass)
         return LONG_GRASS_FIELD;
-    else if (metatileId == METATILE_Fortree_SecretBase_LongGrass_TopLeft)
+    if (metatileId == METATILE_Fortree_SecretBase_LongGrass_TopLeft)
         return LONG_GRASS_BASE_LEFT;
-    else if (metatileId == METATILE_Fortree_SecretBase_LongGrass_TopMid)
+    if (metatileId == METATILE_Fortree_SecretBase_LongGrass_TopMid)
         return LONG_GRASS_BASE_CENTER;
-    else if (metatileId == METATILE_Fortree_SecretBase_LongGrass_TopRight)
+    if (metatileId == METATILE_Fortree_SecretBase_LongGrass_TopRight)
         return LONG_GRASS_BASE_RIGHT;
-    else
-        return LONG_GRASS_NONE;
+    return LONG_GRASS_NONE;
 }
 
 static void SetCutGrassMetatiles(s16 x, s16 y)
 {
-    s16 i;
-    s16 lowerY = y + sCutSquareSide;
+    s16 currentX, lowerY, i;
 
+    lowerY = y + sCutSquareSide;
     for (i = 0; i < sCutSquareSide; i++)
     {
-        s16 currentX = x + i;
+        currentX = x + i;
         if (MapGridGetMetatileIdAt(currentX, y) == METATILE_General_LongGrass)
         {
             switch (GetLongGrassCaseAt(currentX, y + 1))
@@ -455,36 +457,37 @@ static void SetCutGrassMetatiles(s16 x, s16 y)
 
     if (sCutSquareSide == CUT_HYPER_SIDE)
     {
-        HandleLongGrassOnHyper(0, x, y);
-        HandleLongGrassOnHyper(1, x, y);
+        HandleLongGrassOnHyper(HYPER_CUT_LEFT, x, y);
+        HandleLongGrassOnHyper(HYPER_CUT_RIGHT, x, y);
     }
 }
 
-static void HandleLongGrassOnHyper(u8 caseId, s16 x, s16 y)
+// Fixes long grass on a column of the Hyper Cutter square outside the normal 3x3 one.
+static void HandleLongGrassOnHyper(u8 side, s16 x, s16 y)
 {
     s16 newX;
-    bool8 arr[3];
+    bool8 cut[3];
 
-    if (caseId == 0)
+    if (side == HYPER_CUT_LEFT)
     {
-        arr[0] = sHyperCutTiles[5];
-        arr[1] = sHyperCutTiles[10];
-        arr[2] = sHyperCutTiles[15];
+        cut[0] = sHyperCutTiles[5];
+        cut[1] = sHyperCutTiles[10];
+        cut[2] = sHyperCutTiles[15];
         newX = x;
     }
-    else if (caseId == 1)
+    else if (side == HYPER_CUT_RIGHT)
     {
-        arr[0] = sHyperCutTiles[9];
-        arr[1] = sHyperCutTiles[14];
-        arr[2] = sHyperCutTiles[19];
-        newX = x + 4;
+        cut[0] = sHyperCutTiles[9];
+        cut[1] = sHyperCutTiles[14];
+        cut[2] = sHyperCutTiles[19];
+        newX = x + (CUT_HYPER_SIDE - 1);
     }
-    else // invalid case
+    else
     {
         return;
     }
 
-    if (arr[0] == TRUE)
+    if (cut[0] == TRUE)
     {
         if (MapGridGetMetatileIdAt(newX, y + 3) == METATILE_Fortree_LongGrass_Root)
             MapGridSetMetatileIdAt(newX, y + 3, METATILE_General_Grass);
@@ -495,7 +498,7 @@ static void HandleLongGrassOnHyper(u8 caseId, s16 x, s16 y)
         if (MapGridGetMetatileIdAt(newX, y + 3) == METATILE_Fortree_SecretBase_LongGrass_BottomRight)
             MapGridSetMetatileIdAt(newX, y + 3, METATILE_Fortree_SecretBase_LongGrass_TopRight);
     }
-    if (arr[1] == TRUE)
+    if (cut[1] == TRUE)
     {
         if (MapGridGetMetatileIdAt(newX, y + 2) == METATILE_General_LongGrass)
         {
@@ -525,7 +528,7 @@ static void HandleLongGrassOnHyper(u8 caseId, s16 x, s16 y)
         if (MapGridGetMetatileIdAt(newX, y + 4) == METATILE_Fortree_SecretBase_LongGrass_BottomRight)
             MapGridSetMetatileIdAt(newX, y + 4, METATILE_Fortree_SecretBase_LongGrass_TopRight);
     }
-    if (arr[2] == TRUE)
+    if (cut[2] == TRUE)
     {
         if (MapGridGetMetatileIdAt(newX, y + 3) == METATILE_General_LongGrass)
         {
@@ -589,51 +592,48 @@ static void CutGrassSpriteCallbackEnd(struct Sprite *sprite)
 
 void FixLongGrassMetatilesWindowTop(s16 x, s16 y)
 {
-    u8 metatileBehavior = MapGridGetMetatileBehaviorAt(x, y);
-    if (MetatileBehavior_IsLongGrass_Duplicate(metatileBehavior))
+    if (MetatileBehavior_IsLongGrass_Duplicate(MapGridGetMetatileBehaviorAt(x, y)) == FALSE)
+        return;
+
+    switch (GetLongGrassCaseAt(x, y + 1))
     {
-        switch (GetLongGrassCaseAt(x, y + 1))
-        {
-        case LONG_GRASS_FIELD:
-            MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_LongGrass_Root);
-            break;
-        case LONG_GRASS_BASE_LEFT:
-            MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_BottomLeft);
-            break;
-        case LONG_GRASS_BASE_CENTER:
-            MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_BottomMid);
-            break;
-        case LONG_GRASS_BASE_RIGHT:
-            MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_BottomRight);
-            break;
-        }
+    case LONG_GRASS_FIELD:
+        MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_LongGrass_Root);
+        break;
+    case LONG_GRASS_BASE_LEFT:
+        MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_BottomLeft);
+        break;
+    case LONG_GRASS_BASE_CENTER:
+        MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_BottomMid);
+        break;
+    case LONG_GRASS_BASE_RIGHT:
+        MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_BottomRight);
+        break;
     }
 }
 
 void FixLongGrassMetatilesWindowBottom(s16 x, s16 y)
 {
-    if (MapGridGetMetatileIdAt(x, y) == METATILE_General_Grass)
+    if (MapGridGetMetatileIdAt(x, y) != METATILE_General_Grass)
+        return;
+
+    if (MetatileBehavior_IsLongGrassSouthEdge(MapGridGetMetatileBehaviorAt(x, y + 1)) == FALSE)
+        return;
+
+    switch (MapGridGetMetatileIdAt(x, y + 1))
     {
-        u8 metatileBehavior = MapGridGetMetatileBehaviorAt(x, y + 1);
-        if (MetatileBehavior_IsLongGrassSouthEdge(metatileBehavior))
-        {
-            s32 metatileId = MapGridGetMetatileIdAt(x, y + 1);
-            switch (metatileId)
-            {
-            case METATILE_Fortree_LongGrass_Root:
-                MapGridSetMetatileIdAt(x, y + 1, METATILE_General_Grass);
-                break;
-            case METATILE_Fortree_SecretBase_LongGrass_BottomLeft:
-                MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_TopLeft);
-                break;
-            case METATILE_Fortree_SecretBase_LongGrass_BottomMid:
-                MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_TopMid);
-                break;
-            case METATILE_Fortree_SecretBase_LongGrass_BottomRight:
-                MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_TopRight);
-                break;
-            }
-        }
+    case METATILE_Fortree_LongGrass_Root:
+        MapGridSetMetatileIdAt(x, y + 1, METATILE_General_Grass);
+        break;
+    case METATILE_Fortree_SecretBase_LongGrass_BottomLeft:
+        MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_TopLeft);
+        break;
+    case METATILE_Fortree_SecretBase_LongGrass_BottomMid:
+        MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_TopMid);
+        break;
+    case METATILE_Fortree_SecretBase_LongGrass_BottomRight:
+        MapGridSetMetatileIdAt(x, y + 1, METATILE_Fortree_SecretBase_LongGrass_TopRight);
+        break;
     }
 }
 
