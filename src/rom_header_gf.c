@@ -5,6 +5,7 @@
 #include "battle_main.h"
 #include "item.h"
 #include "pokeball.h"
+#include "region_map.h"
 
 // The purpose of this struct is for outside applications to be
 // able to access parts of the ROM or its save file, like a public API.
@@ -15,6 +16,45 @@
 // these values useful, so there's some potential benefit to keeping it.
 // If there's a compilation problem below, just comment out the assignment
 // instead of changing this struct.
+struct GFRomHeaderDataLengths
+{
+    u8 playerName;
+    u8 trainerName;
+    u8 pokemonName;        // Buffer size
+    u8 pokemonNameDisplay; // Displayed size
+    u8 moveName;
+    u8 itemName;
+    u8 berryName;
+    u8 abilityName;
+    u8 typeName;
+    u8 mapNameWidth;
+    u8 mapNameMax;
+    u8 trainerClassName;
+    u8 decorationName;
+    u8 pokedexCategory;
+    u8 eos;
+    u8 frontierTrainerName;
+    u8 easyChatWord;
+};
+
+struct GFRomHeaderBagCounts
+{
+    u8 items;
+    u8 keyItems;
+    u8 pokeballs;
+    u8 tmHms;
+    u8 berries;
+    u8 pcItems;
+};
+
+// Set to disable that software's link with this game
+struct GFRomHeaderDisabledSoftware
+{
+    u32 pokemonBox:1;
+    u32 colosseum:1;
+    u32 unused:30;
+};
+
 struct GFRomHeader
 {
     u32 version;
@@ -39,23 +79,7 @@ struct GFRomHeader
     u32 pokedexFlag;
     u32 mysteryEventFlag;
     u32 pokedexCount;
-    u8 playerNameLength;
-    u8 trainerNameLength;
-    u8 pokemonNameLength1;
-    u8 pokemonNameLength2;
-    u8 unk5;
-    u8 unk6;
-    u8 unk7;
-    u8 unk8;
-    u8 unk9;
-    u8 unk10;
-    u8 unk11;
-    u8 unk12;
-    u8 unk13;
-    u8 unk14;
-    u8 unk15;
-    u8 unk16;
-    u8 unk17;
+    struct GFRomHeaderDataLengths dataLengths;
     u32 saveBlock2Size;
     u32 saveBlock1Size;
     u32 partyCountOffset;
@@ -68,7 +92,7 @@ struct GFRomHeader
     u32 frontierStatusOffset2;
     u32 externalEventFlagsOffset;
     u32 externalEventDataOffset;
-    u32 unk18;
+    struct GFRomHeaderDisabledSoftware disabledSoftware;
     const struct SpeciesInfo *speciesInfo;
     const u8 (*abilityNames)[];
     const u8 *const *abilityDescriptions;
@@ -79,21 +103,14 @@ struct GFRomHeader
     u32 gcnLinkFlagsOffset;
     u32 gameClearFlag;
     u32 ribbonFlag;
-    u8 bagCountItems;
-    u8 bagCountKeyItems;
-    u8 bagCountPokeballs;
-    u8 bagCountTMHMs;
-    u8 bagCountBerries;
-    u8 pcItemsCount;
+    struct GFRomHeaderBagCounts bagCounts;
     u32 pcItemsOffset;
     u32 giftRibbonsOffset;
     u32 enigmaBerryOffset;
     u32 enigmaBerrySize;
-    const u8 *moveDescriptions;
-    u32 unk20;
 };
 
-// This seems to need to be in the text section for some reason.
+// GF linked this at 0x08000100, right after the cartridge header, padded to 0x100 bytes.
 // To avoid a changed section attributes warning it's put in a special .text.consts section.
 __attribute__((section(".text.consts")))
 static const struct GFRomHeader sGFRomHeader = {
@@ -119,24 +136,25 @@ static const struct GFRomHeader sGFRomHeader = {
     .pokedexFlag = FLAG_RECEIVED_POKEDEX_FROM_BIRCH,
     .mysteryEventFlag = FLAG_SYS_MYSTERY_EVENT_ENABLE,
     .pokedexCount = NATIONAL_DEX_COUNT,
-    .playerNameLength = PLAYER_NAME_LENGTH,
-    .trainerNameLength = TRAINER_NAME_LENGTH,
-    .pokemonNameLength1 = POKEMON_NAME_LENGTH,
-    .pokemonNameLength2 = POKEMON_NAME_LENGTH,
-    // Two of the below 12s are likely move/ability name length, given their presence in this header
-    .unk5 = 12,
-    .unk6 = 12,
-    .unk7 = 6,
-    .unk8 = 12,
-    .unk9 = 6,
-    .unk10 = 16,
-    .unk11 = 18,
-    .unk12 = 12,
-    .unk13 = 15,
-    .unk14 = 11,
-    .unk15 = 1,
-    .unk16 = 8,
-    .unk17 = 12,
+    .dataLengths = {
+        .playerName = PLAYER_NAME_LENGTH,
+        .trainerName = TRAINER_NAME_LENGTH,
+        .pokemonName = POKEMON_NAME_LENGTH,
+        .pokemonNameDisplay = POKEMON_NAME_LENGTH,
+        .moveName = MOVE_NAME_LENGTH,
+        .itemName = 12, // ITEM_NAME_LENGTH is the padded buffer size
+        .berryName = BERRY_NAME_LENGTH,
+        .abilityName = ABILITY_NAME_LENGTH,
+        .typeName = TYPE_NAME_LENGTH,
+        .mapNameWidth = MAP_NAME_LENGTH,
+        .mapNameMax = MAP_NAME_MAX_LENGTH,
+        .trainerClassName = TRAINER_CLASS_NAME_LENGTH,
+        .decorationName = DECORATION_NAME_LENGTH,
+        .pokedexCategory = POKEDEX_CATEGORY_NAME_LENGTH,
+        .eos = 1,
+        .frontierTrainerName = PLAYER_NAME_LENGTH + 1,
+        .easyChatWord = EASY_CHAT_WORD_LENGTH,
+    },
     .saveBlock2Size = sizeof(struct SaveBlock2),
     .saveBlock1Size = sizeof(struct SaveBlock1),
     .partyCountOffset = offsetof(struct SaveBlock1, playerPartyCount),
@@ -149,7 +167,10 @@ static const struct GFRomHeader sGFRomHeader = {
     .frontierStatusOffset2 = offsetof(struct SaveBlock2, frontier.challengeStatus),
     .externalEventFlagsOffset = offsetof(struct SaveBlock1, externalEventFlags),
     .externalEventDataOffset = offsetof(struct SaveBlock1, externalEventData),
-    .unk18 = 0x00000000,
+    .disabledSoftware = {
+        .pokemonBox = FALSE,
+        .colosseum = FALSE,
+    },
     .speciesInfo = gSpeciesInfo,
     .abilityNames = gAbilityNames,
     .abilityDescriptions = gAbilityDescriptionPointers,
@@ -160,16 +181,19 @@ static const struct GFRomHeader sGFRomHeader = {
     .gcnLinkFlagsOffset = offsetof(struct SaveBlock2, gcnLinkFlags),
     .gameClearFlag = FLAG_SYS_GAME_CLEAR,
     .ribbonFlag = FLAG_SYS_RIBBON_GET,
-    .bagCountItems = BAG_ITEMS_COUNT,
-    .bagCountKeyItems = BAG_KEYITEMS_COUNT,
-    .bagCountPokeballs = BAG_POKEBALLS_COUNT,
-    .bagCountTMHMs = BAG_TMHM_COUNT,
-    .bagCountBerries = BAG_BERRIES_COUNT,
-    .pcItemsCount = PC_ITEMS_COUNT,
+    .bagCounts = {
+        .items = BAG_ITEMS_COUNT,
+        .keyItems = BAG_KEYITEMS_COUNT,
+        .pokeballs = BAG_POKEBALLS_COUNT,
+        .tmHms = BAG_TMHM_COUNT,
+        .berries = BAG_BERRIES_COUNT,
+        .pcItems = PC_ITEMS_COUNT,
+    },
     .pcItemsOffset = offsetof(struct SaveBlock1, pcItems),
     .giftRibbonsOffset = offsetof(struct SaveBlock1, giftRibbons),
     .enigmaBerryOffset = offsetof(struct SaveBlock1, enigmaBerry),
     .enigmaBerrySize = sizeof(struct EnigmaBerry),
-    .moveDescriptions = NULL,
-    .unk20 = 0x00000000, // 0xFFFFFFFF in FRLG
 };
+
+__attribute__((section(".text.consts")))
+static const u8 sGFRomHeaderPadding[0x100 - sizeof(struct GFRomHeader)] = {0};
