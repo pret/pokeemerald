@@ -1,7 +1,7 @@
 #include "global.h"
 #include "battle.h"
 #include "battle_anim.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "battle_interface.h"
 #include "battle_message.h"
 #include "bg.h"
@@ -35,10 +35,10 @@ static void SafariHandleDrawTrainerPic(void);
 static void SafariHandleTrainerSlide(void);
 static void SafariHandleTrainerSlideBack(void);
 static void SafariHandleFaintAnimation(void);
-static void SafariHandlePaletteFade(void);
+static void SafariHandlePartyFainted(void);
 static void SafariHandleSuccessBallThrowAnim(void);
 static void SafariHandleBallThrowAnim(void);
-static void SafariHandlePause(void);
+static void SafariHandleLevelUp(void);
 static void SafariHandleMoveAnimation(void);
 static void SafariHandlePrintString(void);
 static void SafariHandlePrintSelectionString(void);
@@ -47,7 +47,7 @@ static void SafariHandleYesNoBox(void);
 static void SafariHandleChooseMove(void);
 static void SafariHandleChooseItem(void);
 static void SafariHandleChoosePokemon(void);
-static void SafariHandleCmd23(void);
+static void SafariHandleRunAway(void);
 static void SafariHandleHealthBarUpdate(void);
 static void SafariHandleExpUpdate(void);
 static void SafariHandleStatusIconUpdate(void);
@@ -56,17 +56,17 @@ static void SafariHandleStatusXor(void);
 static void SafariHandleDataTransfer(void);
 static void SafariHandleDMA3Transfer(void);
 static void SafariHandlePlayBGM(void);
-static void SafariHandleCmd32(void);
-static void SafariHandleTwoReturnValues(void);
-static void SafariHandleChosenMonReturnValue(void);
-static void SafariHandleOneReturnValue(void);
-static void SafariHandleOneReturnValue_Duplicate(void);
-static void SafariHandleClearUnkVar(void);
-static void SafariHandleSetUnkVar(void);
-static void SafariHandleClearUnkFlag(void);
-static void SafariHandleToggleUnkFlag(void);
+static void SafariHandleCryTransfer(void);
+static void SafariHandleSelection(void);
+static void SafariHandleChosenMon(void);
+static void SafariHandleChosenItem(void);
+static void SafariHandleChosenBall(void);
+static void SafariHandleClearAnimLoopCount(void);
+static void SafariHandleSetAnimLoopCount(void);
+static void SafariHandleClearAnimFlag(void);
+static void SafariHandleToggleAnimFlag(void);
 static void SafariHandleHitAnimation(void);
-static void SafariHandleCantSwitch(void);
+static void SafariHandleHideHealthbox(void);
 static void SafariHandlePlaySE(void);
 static void SafariHandlePlayFanfareOrBGM(void);
 static void SafariHandleFaintingCry(void);
@@ -86,82 +86,82 @@ static void SafariBufferRunCommand(void);
 static void SafariBufferExecCompleted(void);
 static void CompleteWhenChosePokeblock(void);
 
-static void (*const sSafariBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
+static void (*const sSafariBufferCommands[CLIENT_CMDS_COUNT])(void) =
 {
-    [CONTROLLER_GETMONDATA]               = SafariHandleGetMonData,
-    [CONTROLLER_GETRAWMONDATA]            = SafariHandleGetRawMonData,
-    [CONTROLLER_SETMONDATA]               = SafariHandleSetMonData,
-    [CONTROLLER_SETRAWMONDATA]            = SafariHandleSetRawMonData,
-    [CONTROLLER_LOADMONSPRITE]            = SafariHandleLoadMonSprite,
-    [CONTROLLER_SWITCHINANIM]             = SafariHandleSwitchInAnim,
-    [CONTROLLER_RETURNMONTOBALL]          = SafariHandleReturnMonToBall,
-    [CONTROLLER_DRAWTRAINERPIC]           = SafariHandleDrawTrainerPic,
-    [CONTROLLER_TRAINERSLIDE]             = SafariHandleTrainerSlide,
-    [CONTROLLER_TRAINERSLIDEBACK]         = SafariHandleTrainerSlideBack,
-    [CONTROLLER_FAINTANIMATION]           = SafariHandleFaintAnimation,
-    [CONTROLLER_PALETTEFADE]              = SafariHandlePaletteFade,
-    [CONTROLLER_SUCCESSBALLTHROWANIM]     = SafariHandleSuccessBallThrowAnim,
-    [CONTROLLER_BALLTHROWANIM]            = SafariHandleBallThrowAnim,
-    [CONTROLLER_PAUSE]                    = SafariHandlePause,
-    [CONTROLLER_MOVEANIMATION]            = SafariHandleMoveAnimation,
-    [CONTROLLER_PRINTSTRING]              = SafariHandlePrintString,
-    [CONTROLLER_PRINTSTRINGPLAYERONLY]    = SafariHandlePrintSelectionString,
-    [CONTROLLER_CHOOSEACTION]             = SafariHandleChooseAction,
-    [CONTROLLER_YESNOBOX]                 = SafariHandleYesNoBox,
-    [CONTROLLER_CHOOSEMOVE]               = SafariHandleChooseMove,
-    [CONTROLLER_OPENBAG]                  = SafariHandleChooseItem,
-    [CONTROLLER_CHOOSEPOKEMON]            = SafariHandleChoosePokemon,
-    [CONTROLLER_23]                       = SafariHandleCmd23,
-    [CONTROLLER_HEALTHBARUPDATE]          = SafariHandleHealthBarUpdate,
-    [CONTROLLER_EXPUPDATE]                = SafariHandleExpUpdate,
-    [CONTROLLER_STATUSICONUPDATE]         = SafariHandleStatusIconUpdate,
-    [CONTROLLER_STATUSANIMATION]          = SafariHandleStatusAnimation,
-    [CONTROLLER_STATUSXOR]                = SafariHandleStatusXor,
-    [CONTROLLER_DATATRANSFER]             = SafariHandleDataTransfer,
-    [CONTROLLER_DMA3TRANSFER]             = SafariHandleDMA3Transfer,
-    [CONTROLLER_PLAYBGM]                  = SafariHandlePlayBGM,
-    [CONTROLLER_32]                       = SafariHandleCmd32,
-    [CONTROLLER_TWORETURNVALUES]          = SafariHandleTwoReturnValues,
-    [CONTROLLER_CHOSENMONRETURNVALUE]     = SafariHandleChosenMonReturnValue,
-    [CONTROLLER_ONERETURNVALUE]           = SafariHandleOneReturnValue,
-    [CONTROLLER_ONERETURNVALUE_DUPLICATE] = SafariHandleOneReturnValue_Duplicate,
-    [CONTROLLER_CLEARUNKVAR]              = SafariHandleClearUnkVar,
-    [CONTROLLER_SETUNKVAR]                = SafariHandleSetUnkVar,
-    [CONTROLLER_CLEARUNKFLAG]             = SafariHandleClearUnkFlag,
-    [CONTROLLER_TOGGLEUNKFLAG]            = SafariHandleToggleUnkFlag,
-    [CONTROLLER_HITANIMATION]             = SafariHandleHitAnimation,
-    [CONTROLLER_CANTSWITCH]               = SafariHandleCantSwitch,
-    [CONTROLLER_PLAYSE]                   = SafariHandlePlaySE,
-    [CONTROLLER_PLAYFANFAREORBGM]         = SafariHandlePlayFanfareOrBGM,
-    [CONTROLLER_FAINTINGCRY]              = SafariHandleFaintingCry,
-    [CONTROLLER_INTROSLIDE]               = SafariHandleIntroSlide,
-    [CONTROLLER_INTROTRAINERBALLTHROW]    = SafariHandleIntroTrainerBallThrow,
-    [CONTROLLER_DRAWPARTYSTATUSSUMMARY]   = SafariHandleDrawPartyStatusSummary,
-    [CONTROLLER_HIDEPARTYSTATUSSUMMARY]   = SafariHandleHidePartyStatusSummary,
-    [CONTROLLER_ENDBOUNCE]                = SafariHandleEndBounceEffect,
-    [CONTROLLER_SPRITEINVISIBILITY]       = SafariHandleSpriteInvisibility,
-    [CONTROLLER_BATTLEANIMATION]          = SafariHandleBattleAnimation,
-    [CONTROLLER_LINKSTANDBYMSG]           = SafariHandleLinkStandbyMsg,
-    [CONTROLLER_RESETACTIONMOVESELECTION] = SafariHandleResetActionMoveSelection,
-    [CONTROLLER_ENDLINKBATTLE]            = SafariHandleEndLinkBattle,
-    [CONTROLLER_TERMINATOR_NOP]           = SafariCmdEnd
+    [CLIENT_GETMONDATA]               = SafariHandleGetMonData,
+    [CLIENT_GETRAWMONDATA]            = SafariHandleGetRawMonData,
+    [CLIENT_SETMONDATA]               = SafariHandleSetMonData,
+    [CLIENT_SETRAWMONDATA]            = SafariHandleSetRawMonData,
+    [CLIENT_LOADMONSPRITE]            = SafariHandleLoadMonSprite,
+    [CLIENT_SWITCHINANIM]             = SafariHandleSwitchInAnim,
+    [CLIENT_RETURNMONTOBALL]          = SafariHandleReturnMonToBall,
+    [CLIENT_DRAWTRAINERPIC]           = SafariHandleDrawTrainerPic,
+    [CLIENT_TRAINERSLIDE]             = SafariHandleTrainerSlide,
+    [CLIENT_TRAINERSLIDEBACK]         = SafariHandleTrainerSlideBack,
+    [CLIENT_FAINTANIMATION]           = SafariHandleFaintAnimation,
+    [CLIENT_PARTYFAINTED]             = SafariHandlePartyFainted,
+    [CLIENT_SUCCESSBALLTHROWANIM]     = SafariHandleSuccessBallThrowAnim,
+    [CLIENT_BALLTHROWANIM]            = SafariHandleBallThrowAnim,
+    [CLIENT_LEVELUP]                  = SafariHandleLevelUp,
+    [CLIENT_MOVEANIMATION]            = SafariHandleMoveAnimation,
+    [CLIENT_PRINTSTRING]              = SafariHandlePrintString,
+    [CLIENT_PRINTSTRINGPLAYERONLY]    = SafariHandlePrintSelectionString,
+    [CLIENT_CHOOSEACTION]             = SafariHandleChooseAction,
+    [CLIENT_YESNOBOX]                 = SafariHandleYesNoBox,
+    [CLIENT_CHOOSEMOVE]               = SafariHandleChooseMove,
+    [CLIENT_OPENBAG]                  = SafariHandleChooseItem,
+    [CLIENT_CHOOSEPOKEMON]            = SafariHandleChoosePokemon,
+    [CLIENT_RUNAWAY]                  = SafariHandleRunAway,
+    [CLIENT_HEALTHBARUPDATE]          = SafariHandleHealthBarUpdate,
+    [CLIENT_EXPUPDATE]                = SafariHandleExpUpdate,
+    [CLIENT_STATUSICONUPDATE]         = SafariHandleStatusIconUpdate,
+    [CLIENT_STATUSANIMATION]          = SafariHandleStatusAnimation,
+    [CLIENT_STATUSXOR]                = SafariHandleStatusXor,
+    [CLIENT_DATATRANSFER]             = SafariHandleDataTransfer,
+    [CLIENT_DMA3TRANSFER]             = SafariHandleDMA3Transfer,
+    [CLIENT_PLAYBGM]                  = SafariHandlePlayBGM,
+    [CLIENT_CRYTRANSFER]              = SafariHandleCryTransfer,
+    [CLIENT_SELECTION]                = SafariHandleSelection,
+    [CLIENT_CHOSENMON]                = SafariHandleChosenMon,
+    [CLIENT_CHOSENITEM]               = SafariHandleChosenItem,
+    [CLIENT_CHOSENBALL]               = SafariHandleChosenBall,
+    [CLIENT_CLEARANIMLOOPCOUNT]       = SafariHandleClearAnimLoopCount,
+    [CLIENT_SETANIMLOOPCOUNT]         = SafariHandleSetAnimLoopCount,
+    [CLIENT_CLEARANIMFLAG]            = SafariHandleClearAnimFlag,
+    [CLIENT_TOGGLEANIMFLAG]           = SafariHandleToggleAnimFlag,
+    [CLIENT_HITANIMATION]             = SafariHandleHitAnimation,
+    [CLIENT_HIDEHEALTHBOX]            = SafariHandleHideHealthbox,
+    [CLIENT_PLAYSE]                   = SafariHandlePlaySE,
+    [CLIENT_PLAYFANFAREORBGM]         = SafariHandlePlayFanfareOrBGM,
+    [CLIENT_FAINTINGCRY]              = SafariHandleFaintingCry,
+    [CLIENT_INTROSLIDE]               = SafariHandleIntroSlide,
+    [CLIENT_INTROTRAINERBALLTHROW]    = SafariHandleIntroTrainerBallThrow,
+    [CLIENT_DRAWPARTYSTATUSSUMMARY]   = SafariHandleDrawPartyStatusSummary,
+    [CLIENT_HIDEPARTYSTATUSSUMMARY]   = SafariHandleHidePartyStatusSummary,
+    [CLIENT_ENDBOUNCE]                = SafariHandleEndBounceEffect,
+    [CLIENT_SPRITEINVISIBILITY]       = SafariHandleSpriteInvisibility,
+    [CLIENT_BATTLEANIMATION]          = SafariHandleBattleAnimation,
+    [CLIENT_LINKSTANDBYMSG]           = SafariHandleLinkStandbyMsg,
+    [CLIENT_RESETACTIONMOVESELECTION] = SafariHandleResetActionMoveSelection,
+    [CLIENT_ENDLINKBATTLE]            = SafariHandleEndLinkBattle,
+    [CLIENT_TERMINATOR_NOP]           = SafariCmdEnd
 };
 
 static void UNUSED SpriteCB_Null4(void)
 {
 }
 
-void SetControllerToSafari(void)
+void SetClientToSafari(void)
 {
-    gBattlerControllerFuncs[gActiveBattler] = SafariBufferRunCommand;
+    gBattlerClientFuncs[gActiveBattler] = SafariBufferRunCommand;
 }
 
 static void SafariBufferRunCommand(void)
 {
-    if (gBattleControllerExecFlags & gBitTable[gActiveBattler])
+    if (IS_BATTLE_CLIENT_ACTIVE_ON_LOCAL(gActiveBattler))
     {
-        if (gBattleBufferA[gActiveBattler][0] < ARRAY_COUNT(sSafariBufferCommands))
-            sSafariBufferCommands[gBattleBufferA[gActiveBattler][0]]();
+        if (gBattleServerBuffer[gActiveBattler][0] < ARRAY_COUNT(sSafariBufferCommands))
+            sSafariBufferCommands[gBattleServerBuffer[gActiveBattler][0]]();
         else
             SafariBufferExecCompleted();
     }
@@ -176,16 +176,16 @@ static void HandleInputChooseAction(void)
         switch (gActionSelectionCursor[gActiveBattler])
         {
         case 0:
-            BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SAFARI_BALL, 0);
+            BtlClient_EmitSelection(B_COMM_FROM_CLIENT, B_ACTION_SAFARI_BALL, 0);
             break;
         case 1:
-            BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SAFARI_POKEBLOCK, 0);
+            BtlClient_EmitSelection(B_COMM_FROM_CLIENT, B_ACTION_SAFARI_POKEBLOCK, 0);
             break;
         case 2:
-            BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SAFARI_GO_NEAR, 0);
+            BtlClient_EmitSelection(B_COMM_FROM_CLIENT, B_ACTION_SAFARI_GO_NEAR, 0);
             break;
         case 3:
-            BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SAFARI_RUN, 0);
+            BtlClient_EmitSelection(B_COMM_FROM_CLIENT, B_ACTION_SAFARI_RUN, 0);
             break;
         }
         SafariBufferExecCompleted();
@@ -270,7 +270,7 @@ static void SafariOpenPokeblockCase(void)
 {
     if (!gPaletteFade.active)
     {
-        gBattlerControllerFuncs[gActiveBattler] = CompleteWhenChosePokeblock;
+        gBattlerClientFuncs[gActiveBattler] = CompleteWhenChosePokeblock;
         FreeAllWindowBuffers();
         OpenPokeblockCaseInBattle();
     }
@@ -280,7 +280,7 @@ static void CompleteWhenChosePokeblock(void)
 {
     if (gMain.callback2 == BattleMainCB2 && !gPaletteFade.active)
     {
-        BtlController_EmitOneReturnValue(B_COMM_TO_ENGINE, gSpecialVar_ItemId);
+        BtlClient_EmitChosenItem(B_COMM_FROM_CLIENT, gSpecialVar_ItemId);
         SafariBufferExecCompleted();
     }
 }
@@ -293,17 +293,17 @@ static void CompleteOnFinishedBattleAnimation(void)
 
 static void SafariBufferExecCompleted(void)
 {
-    gBattlerControllerFuncs[gActiveBattler] = SafariBufferRunCommand;
+    gBattlerClientFuncs[gActiveBattler] = SafariBufferRunCommand;
     if (gBattleTypeFlags & BATTLE_TYPE_LINK)
     {
         u8 playerId = GetMultiplayerId();
 
-        PrepareBufferDataTransferLink(B_COMM_CONTROLLER_IS_DONE, 4, &playerId);
-        gBattleBufferA[gActiveBattler][0] = CONTROLLER_TERMINATOR_NOP;
+        PrepareBufferDataTransferLink(B_COMM_CLIENT_IS_DONE, 4, &playerId);
+        gBattleServerBuffer[gActiveBattler][0] = CLIENT_TERMINATOR_NOP;
     }
     else
     {
-        gBattleControllerExecFlags &= ~gBitTable[gActiveBattler];
+        MARK_BATTLE_CLIENT_IDLE_ON_LOCAL(gActiveBattler);
     }
 }
 
@@ -363,7 +363,7 @@ static void SafariHandleDrawTrainerPic(void)
     gSprites[gBattlerSpriteIds[gActiveBattler]].x2 = DISPLAY_WIDTH;
     gSprites[gBattlerSpriteIds[gActiveBattler]].sSpeedX = -2;
     gSprites[gBattlerSpriteIds[gActiveBattler]].callback = SpriteCB_TrainerSlideIn;
-    gBattlerControllerFuncs[gActiveBattler] = CompleteOnBattlerSpriteCallbackDummy;
+    gBattlerClientFuncs[gActiveBattler] = CompleteOnBattlerSpriteCallbackDummy;
 }
 
 #undef sSpeedX
@@ -383,7 +383,7 @@ static void SafariHandleFaintAnimation(void)
     SafariBufferExecCompleted();
 }
 
-static void SafariHandlePaletteFade(void)
+static void SafariHandlePartyFainted(void)
 {
     SafariBufferExecCompleted();
 }
@@ -393,20 +393,20 @@ static void SafariHandleSuccessBallThrowAnim(void)
     gBattleSpritesDataPtr->animationData->ballThrowCaseId = BALL_3_SHAKES_SUCCESS;
     gDoingBattleAnim = TRUE;
     InitAndLaunchSpecialAnimation(gActiveBattler, gActiveBattler, GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT), B_ANIM_BALL_THROW_WITH_TRAINER);
-    gBattlerControllerFuncs[gActiveBattler] = CompleteOnSpecialAnimDone;
+    gBattlerClientFuncs[gActiveBattler] = CompleteOnSpecialAnimDone;
 }
 
 static void SafariHandleBallThrowAnim(void)
 {
-    u8 ballThrowCaseId = gBattleBufferA[gActiveBattler][1];
+    u8 ballThrowCaseId = gBattleServerBuffer[gActiveBattler][1];
 
     gBattleSpritesDataPtr->animationData->ballThrowCaseId = ballThrowCaseId;
     gDoingBattleAnim = TRUE;
     InitAndLaunchSpecialAnimation(gActiveBattler, gActiveBattler, GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT), B_ANIM_BALL_THROW_WITH_TRAINER);
-    gBattlerControllerFuncs[gActiveBattler] = CompleteOnSpecialAnimDone;
+    gBattlerClientFuncs[gActiveBattler] = CompleteOnSpecialAnimDone;
 }
 
-static void SafariHandlePause(void)
+static void SafariHandleLevelUp(void)
 {
     SafariBufferExecCompleted();
 }
@@ -422,10 +422,10 @@ static void SafariHandlePrintString(void)
 
     gBattle_BG0_X = 0;
     gBattle_BG0_Y = 0;
-    stringId = (u16 *)(&gBattleBufferA[gActiveBattler][2]);
+    stringId = (u16 *)(&gBattleServerBuffer[gActiveBattler][2]);
     BufferStringBattle(*stringId);
     BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MSG);
-    gBattlerControllerFuncs[gActiveBattler] = CompleteOnInactiveTextPrinter;
+    gBattlerClientFuncs[gActiveBattler] = CompleteOnInactiveTextPrinter;
 }
 
 static void SafariHandlePrintSelectionString(void)
@@ -442,7 +442,7 @@ static void HandleChooseActionAfterDma3(void)
     {
         gBattle_BG0_X = 0;
         gBattle_BG0_Y = DISPLAY_HEIGHT;
-        gBattlerControllerFuncs[gActiveBattler] = HandleInputChooseAction;
+        gBattlerClientFuncs[gActiveBattler] = HandleInputChooseAction;
     }
 }
 
@@ -450,7 +450,7 @@ static void SafariHandleChooseAction(void)
 {
     s32 i;
 
-    gBattlerControllerFuncs[gActiveBattler] = HandleChooseActionAfterDma3;
+    gBattlerClientFuncs[gActiveBattler] = HandleChooseActionAfterDma3;
     BattlePutTextOnWindow(gText_SafariZoneMenu, B_WIN_ACTION_MENU);
 
     for (i = 0; i < 4; i++)
@@ -474,7 +474,7 @@ static void SafariHandleChooseMove(void)
 static void SafariHandleChooseItem(void)
 {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
-    gBattlerControllerFuncs[gActiveBattler] = SafariOpenPokeblockCase;
+    gBattlerClientFuncs[gActiveBattler] = SafariOpenPokeblockCase;
     gBattlerInMenuId = gActiveBattler;
 }
 
@@ -483,7 +483,7 @@ static void SafariHandleChoosePokemon(void)
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleCmd23(void)
+static void SafariHandleRunAway(void)
 {
     SafariBufferExecCompleted();
 }
@@ -529,47 +529,47 @@ static void SafariHandlePlayBGM(void)
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleCmd32(void)
+static void SafariHandleCryTransfer(void)
 {
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleTwoReturnValues(void)
+static void SafariHandleSelection(void)
 {
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleChosenMonReturnValue(void)
+static void SafariHandleChosenMon(void)
 {
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleOneReturnValue(void)
+static void SafariHandleChosenItem(void)
 {
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleOneReturnValue_Duplicate(void)
+static void SafariHandleChosenBall(void)
 {
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleClearUnkVar(void)
+static void SafariHandleClearAnimLoopCount(void)
 {
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleSetUnkVar(void)
+static void SafariHandleSetAnimLoopCount(void)
 {
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleClearUnkFlag(void)
+static void SafariHandleClearAnimFlag(void)
 {
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleToggleUnkFlag(void)
+static void SafariHandleToggleAnimFlag(void)
 {
     SafariBufferExecCompleted();
 }
@@ -579,7 +579,7 @@ static void SafariHandleHitAnimation(void)
     SafariBufferExecCompleted();
 }
 
-static void SafariHandleCantSwitch(void)
+static void SafariHandleHideHealthbox(void)
 {
     SafariBufferExecCompleted();
 }
@@ -593,20 +593,20 @@ static void SafariHandlePlaySE(void)
     else
         pan = SOUND_PAN_TARGET;
 
-    PlaySE12WithPanning(gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8), pan);
+    PlaySE12WithPanning(gBattleServerBuffer[gActiveBattler][1] | (gBattleServerBuffer[gActiveBattler][2] << 8), pan);
     SafariBufferExecCompleted();
 }
 
 static void SafariHandlePlayFanfareOrBGM(void)
 {
-    if (gBattleBufferA[gActiveBattler][3])
+    if (gBattleServerBuffer[gActiveBattler][3])
     {
         BattleStopLowHpSound();
-        PlayBGM(gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8));
+        PlayBGM(gBattleServerBuffer[gActiveBattler][1] | (gBattleServerBuffer[gActiveBattler][2] << 8));
     }
     else
     {
-        PlayFanfare(gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8));
+        PlayFanfare(gBattleServerBuffer[gActiveBattler][1] | (gBattleServerBuffer[gActiveBattler][2] << 8));
     }
 
     SafariBufferExecCompleted();
@@ -622,7 +622,7 @@ static void SafariHandleFaintingCry(void)
 
 static void SafariHandleIntroSlide(void)
 {
-    HandleIntroSlide(gBattleBufferA[gActiveBattler][1]);
+    HandleIntroSlide(gBattleServerBuffer[gActiveBattler][1]);
     gIntroSlideFlags |= 1;
     SafariBufferExecCompleted();
 }
@@ -632,7 +632,7 @@ static void SafariHandleIntroTrainerBallThrow(void)
     UpdateHealthboxAttribute(gHealthboxSpriteIds[gActiveBattler], &gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], HEALTHBOX_SAFARI_ALL_TEXT);
     StartHealthboxSlideIn(gActiveBattler);
     SetHealthboxSpriteVisible(gHealthboxSpriteIds[gActiveBattler]);
-    gBattlerControllerFuncs[gActiveBattler] = CompleteOnHealthboxSpriteCallbackDummy;
+    gBattlerClientFuncs[gActiveBattler] = CompleteOnHealthboxSpriteCallbackDummy;
 }
 
 static void SafariHandleDrawPartyStatusSummary(void)
@@ -657,13 +657,13 @@ static void SafariHandleSpriteInvisibility(void)
 
 static void SafariHandleBattleAnimation(void)
 {
-    u8 animationId = gBattleBufferA[gActiveBattler][1];
-    u16 argument = gBattleBufferA[gActiveBattler][2] | (gBattleBufferA[gActiveBattler][3] << 8);
+    u8 animationId = gBattleServerBuffer[gActiveBattler][1];
+    u16 argument = gBattleServerBuffer[gActiveBattler][2] | (gBattleServerBuffer[gActiveBattler][3] << 8);
 
     if (TryHandleLaunchBattleTableAnimation(gActiveBattler, gActiveBattler, gActiveBattler, animationId, argument))
         SafariBufferExecCompleted();
     else
-        gBattlerControllerFuncs[gActiveBattler] = CompleteOnFinishedBattleAnimation;
+        gBattlerClientFuncs[gActiveBattler] = CompleteOnFinishedBattleAnimation;
 }
 
 static void SafariHandleLinkStandbyMsg(void)
@@ -678,12 +678,12 @@ static void SafariHandleResetActionMoveSelection(void)
 
 static void SafariHandleEndLinkBattle(void)
 {
-    gBattleOutcome = gBattleBufferA[gActiveBattler][1];
+    gBattleOutcome = gBattleServerBuffer[gActiveBattler][1];
     FadeOutMapMusic(5);
     BeginFastPaletteFade(3);
     SafariBufferExecCompleted();
     if ((gBattleTypeFlags & BATTLE_TYPE_LINK) && !(gBattleTypeFlags & BATTLE_TYPE_IS_MASTER))
-        gBattlerControllerFuncs[gActiveBattler] = SafariSetBattleEndCallbacks;
+        gBattlerClientFuncs[gActiveBattler] = SafariSetBattleEndCallbacks;
 }
 
 static void SafariCmdEnd(void)

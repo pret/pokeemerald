@@ -20,7 +20,7 @@
 #include "window.h"
 #include "battle_message.h"
 #include "battle_ai_script_commands.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "event_data.h"
 #include "link.h"
 #include "field_weather.h"
@@ -315,7 +315,7 @@ void HandleAction_UseItem(void)
     gBattle_BG0_X = 0;
     gBattle_BG0_Y = 0;
     ClearFuryCutterDestinyBondGrudge(gBattlerAttacker);
-    gLastUsedItem = gBattleBufferB[gBattlerAttacker][1] | (gBattleBufferB[gBattlerAttacker][2] << 8);
+    gLastUsedItem = gBattleClientBuffer[gBattlerAttacker][1] | (gBattleClientBuffer[gBattlerAttacker][2] << 8);
 
     if (gLastUsedItem <= LAST_BALL) // is ball
     {
@@ -563,8 +563,8 @@ void HandleAction_ThrowPokeblock(void)
     gBattlerAttacker = gBattlerByTurnOrder[gCurrentTurnActionNumber];
     gBattle_BG0_X = 0;
     gBattle_BG0_Y = 0;
-    gBattleCommunication[MULTISTRING_CHOOSER] = gBattleBufferB[gBattlerAttacker][1] - 1;
-    gLastUsedItem = gBattleBufferB[gBattlerAttacker][2];
+    gBattleCommunication[MULTISTRING_CHOOSER] = gBattleClientBuffer[gBattlerAttacker][1] - 1;
+    gLastUsedItem = gBattleClientBuffer[gBattlerAttacker][2];
 
     if (gBattleResults.pokeblockThrows < 255)
         gBattleResults.pokeblockThrows++;
@@ -759,8 +759,8 @@ void PressurePPLose(u8 target, u8 attacker, u16 move)
     if (MOVE_IS_PERMANENT(attacker, moveIndex))
     {
         gActiveBattler = attacker;
-        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_PPMOVE1_BATTLE + moveIndex, 0, 1, &gBattleMons[gActiveBattler].pp[moveIndex]);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_PPMOVE1_BATTLE + moveIndex, 0, 1, &gBattleMons[gActiveBattler].pp[moveIndex]);
+        MarkBattlerForClientExec(gActiveBattler);
     }
 }
 
@@ -791,8 +791,8 @@ void PressurePPLoseOnUsingImprison(u8 attacker)
     if (imprisonPos != MAX_MON_MOVES && MOVE_IS_PERMANENT(attacker, imprisonPos))
     {
         gActiveBattler = attacker;
-        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_PPMOVE1_BATTLE + imprisonPos, 0, 1, &gBattleMons[gActiveBattler].pp[imprisonPos]);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_PPMOVE1_BATTLE + imprisonPos, 0, 1, &gBattleMons[gActiveBattler].pp[imprisonPos]);
+        MarkBattlerForClientExec(gActiveBattler);
     }
 }
 
@@ -822,56 +822,56 @@ void PressurePPLoseOnUsingPerishSong(u8 attacker)
     if (perishSongPos != MAX_MON_MOVES && MOVE_IS_PERMANENT(attacker, perishSongPos))
     {
         gActiveBattler = attacker;
-        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_PPMOVE1_BATTLE + perishSongPos, 0, 1, &gBattleMons[gActiveBattler].pp[perishSongPos]);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_PPMOVE1_BATTLE + perishSongPos, 0, 1, &gBattleMons[gActiveBattler].pp[perishSongPos]);
+        MarkBattlerForClientExec(gActiveBattler);
     }
 }
 
-// See comments for MarkBattlerForControllerExec.
-static void UNUSED MarkAllBattlersForControllerExec(void)
+// See comments for MarkBattlerForClientExec.
+static void UNUSED MarkAllBattlersForClientExec(void)
 {
     int i;
 
     if (gBattleTypeFlags & BATTLE_TYPE_LINK)
     {
         for (i = 0; i < gBattlersCount; i++)
-            MARK_BATTLE_CONTROLLER_MESSAGE_OUTBOUND_OVER_LINK(i);
+            MARK_BATTLE_CLIENT_MESSAGE_OUTBOUND_OVER_LINK(i);
     }
     else
     {
         for (i = 0; i < gBattlersCount; i++)
-            MARK_BATTLE_CONTROLLER_ACTIVE_ON_LOCAL(i);
+            MARK_BATTLE_CLIENT_ACTIVE_ON_LOCAL(i);
     }
 }
 
-// Called when the battle engine dispatches a message to a battle controller.
+// Called when the battle server dispatches a message to a battle client.
 //
-// During a singleplayer battle, we just immediately mark the controller as
+// During a singleplayer battle, we just immediately mark the client as
 // active. During a multiplayer link, we do things a little differently. We
 // set a bit indicating that we're sending a message over the link. That
 // message will be received by all other players... *and* by us, the player
 // sending it, at which point we'll invoke MarkBattlerReceivedLinkData,
-// below, to clear the "we're sending a message" bit and set the "controller
+// below, to clear the "we're sending a message" bit and set the "client
 // is now active" bit.
-void MarkBattlerForControllerExec(u8 battler)
+void MarkBattlerForClientExec(u8 battler)
 {
     if (gBattleTypeFlags & BATTLE_TYPE_LINK)
-        MARK_BATTLE_CONTROLLER_MESSAGE_OUTBOUND_OVER_LINK(battler);
+        MARK_BATTLE_CLIENT_MESSAGE_OUTBOUND_OVER_LINK(battler);
     else
-        MARK_BATTLE_CONTROLLER_ACTIVE_ON_LOCAL(battler);
+        MARK_BATTLE_CLIENT_ACTIVE_ON_LOCAL(battler);
 }
 
-// Called when a message dispatched from the battle engine to a battle
-// controller is received over link communications. All players assume
+// Called when a message dispatched from the battle server to a battle
+// client is received over link communications. All players assume
 // that if they've received the message, everyone else has as well.
 void MarkBattlerReceivedLinkData(u8 battler)
 {
     s32 i;
 
     for (i = 0; i < GetLinkPlayerCount(); i++)
-        MARK_BATTLE_CONTROLLER_ACTIVE_FOR_PLAYER(battler, i);
+        MARK_BATTLE_CLIENT_ACTIVE_FOR_PLAYER(battler, i);
 
-    MARK_BATTLE_CONTROLLER_MESSAGE_SYNCHRONIZED_OVER_LINK(battler);
+    MARK_BATTLE_CLIENT_MESSAGE_SYNCHRONIZED_OVER_LINK(battler);
 }
 
 void CancelMultiTurnMoves(u8 battler)
@@ -895,7 +895,7 @@ bool8 WasUnableToUseMove(u8 battler)
         || gProtectStructs[battler].loveImmobility
         || gProtectStructs[battler].usedDisabledMove
         || gProtectStructs[battler].usedTauntedMove
-        || gProtectStructs[battler].flag2Unknown
+        || gProtectStructs[battler].usedTormentedMove
         || gProtectStructs[battler].flinchImmobility
         || gProtectStructs[battler].confusionSelfDmg)
         return TRUE;
@@ -906,8 +906,8 @@ bool8 WasUnableToUseMove(u8 battler)
 void PrepareStringBattle(u16 stringId, u8 battler)
 {
     gActiveBattler = battler;
-    BtlController_EmitPrintString(B_COMM_TO_CONTROLLER, stringId);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitPrintString(B_COMM_FROM_SERVER, stringId);
+    MarkBattlerForClientExec(gActiveBattler);
 }
 
 void ResetSentPokesToOpponentValue(void)
@@ -976,7 +976,7 @@ void BattleScriptPop(void)
 u8 TrySetCantSelectMoveBattleScript(void)
 {
     u8 limitations = 0;
-    u16 move = gBattleMons[gActiveBattler].moves[gBattleBufferB[gActiveBattler][2]];
+    u16 move = gBattleMons[gActiveBattler].moves[gBattleClientBuffer[gActiveBattler][2]];
     u8 holdEffect;
     u16 *choicedMove = &gBattleStruct->choicedMove[gActiveBattler];
 
@@ -1063,7 +1063,7 @@ u8 TrySetCantSelectMoveBattleScript(void)
         }
     }
 
-    if (gBattleMons[gActiveBattler].pp[gBattleBufferB[gActiveBattler][2]] == 0)
+    if (gBattleMons[gActiveBattler].pp[gBattleClientBuffer[gActiveBattler][2]] == 0)
     {
         if (gBattleTypeFlags & BATTLE_TYPE_PALACE)
         {
@@ -1430,7 +1430,7 @@ u8 DoFieldEndTurnEffects(void)
             break;
         }
     } while (effect == 0);
-    return (gBattleMainFunc != BattleTurnPassed);
+    return (gBattleServerFunc != BattleTurnPassed);
 }
 
 enum
@@ -1631,8 +1631,8 @@ u8 DoBattlerEndTurnEffects(void)
                             gBattleCommunication[MULTISTRING_CHOOSER] = 1;
                             BattleScriptExecute(BattleScript_MonWokeUpInUproar);
                             gActiveBattler = gBattlerAttacker;
-                            BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
-                            MarkBattlerForControllerExec(gActiveBattler);
+                            BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
+                            MarkBattlerForClientExec(gActiveBattler);
                             break;
                         }
                     }
@@ -1756,8 +1756,8 @@ u8 DoBattlerEndTurnEffects(void)
                     {
                         CancelMultiTurnMoves(gActiveBattler);
                         gBattleMons[gActiveBattler].status1 |= STATUS1_SLEEP_TURN((Random() & 3) + 2); // 2-5 turns of sleep
-                        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
-                        MarkBattlerForControllerExec(gActiveBattler);
+                        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
+                        MarkBattlerForClientExec(gActiveBattler);
                         gEffectBattler = gActiveBattler;
                         BattleScriptExecute(BattleScript_YawnMakesAsleep);
                         effect++;
@@ -2256,8 +2256,8 @@ u8 AtkCanceler_UnableToUseMove(void)
     if (effect == 2)
     {
         gActiveBattler = gBattlerAttacker;
-        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
+        MarkBattlerForClientExec(gActiveBattler);
     }
     return effect;
 }
@@ -2620,8 +2620,8 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                         gBattleMons[battler].status2 &= ~STATUS2_NIGHTMARE;  // fix nightmare glitch
                         gBattleScripting.battler = gActiveBattler = battler;
                         BattleScriptPushCursorAndCallback(BattleScript_ShedSkinActivates);
-                        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[battler].status1);
-                        MarkBattlerForControllerExec(gActiveBattler);
+                        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[battler].status1);
+                        MarkBattlerForClientExec(gActiveBattler);
                         effect++;
                     }
                     break;
@@ -2667,7 +2667,7 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                 case ABILITY_VOLT_ABSORB:
                     if (moveType == TYPE_ELECTRIC && gBattleMoves[move].power != 0)
                     {
-                        if (gProtectStructs[gBattlerAttacker].notFirstStrike)
+                        if (gProtectStructs[gBattlerAttacker].ppDeducted)
                             gBattlescriptCurrInstr = BattleScript_MoveHPDrain;
                         else
                             gBattlescriptCurrInstr = BattleScript_MoveHPDrain_PPLoss;
@@ -2678,7 +2678,7 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                 case ABILITY_WATER_ABSORB:
                     if (moveType == TYPE_WATER && gBattleMoves[move].power != 0)
                     {
-                        if (gProtectStructs[gBattlerAttacker].notFirstStrike)
+                        if (gProtectStructs[gBattlerAttacker].ppDeducted)
                             gBattlescriptCurrInstr = BattleScript_MoveHPDrain;
                         else
                             gBattlescriptCurrInstr = BattleScript_MoveHPDrain_PPLoss;
@@ -2692,7 +2692,7 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                         if (!(gBattleResources->flags->flags[battler] & RESOURCE_FLAG_FLASH_FIRE))
                         {
                             gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_FLASH_FIRE_BOOST;
-                            if (gProtectStructs[gBattlerAttacker].notFirstStrike)
+                            if (gProtectStructs[gBattlerAttacker].ppDeducted)
                                 gBattlescriptCurrInstr = BattleScript_FlashFireBoost;
                             else
                                 gBattlescriptCurrInstr = BattleScript_FlashFireBoost_PPLoss;
@@ -2703,7 +2703,7 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                         else
                         {
                             gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_FLASH_FIRE_NO_BOOST;
-                            if (gProtectStructs[gBattlerAttacker].notFirstStrike)
+                            if (gProtectStructs[gBattlerAttacker].ppDeducted)
                                 gBattlescriptCurrInstr = BattleScript_FlashFireBoost;
                             else
                                 gBattlescriptCurrInstr = BattleScript_FlashFireBoost_PPLoss;
@@ -2717,7 +2717,7 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                 {
                     if (gBattleMons[battler].maxHP == gBattleMons[battler].hp)
                     {
-                        if ((gProtectStructs[gBattlerAttacker].notFirstStrike))
+                        if ((gProtectStructs[gBattlerAttacker].ppDeducted))
                             gBattlescriptCurrInstr = BattleScript_MonMadeMoveUseless;
                         else
                             gBattlescriptCurrInstr = BattleScript_MonMadeMoveUseless_PPLoss;
@@ -2932,8 +2932,8 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                     gBattlescriptCurrInstr = BattleScript_AbilityCuredStatus;
                     gBattleScripting.battler = battler;
                     gActiveBattler = battler;
-                    BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
+                    MarkBattlerForClientExec(gActiveBattler);
                     return effect;
                 }
             }
@@ -3187,8 +3187,8 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
 void BattleScriptExecute(const u8 *BS_ptr)
 {
     gBattlescriptCurrInstr = BS_ptr;
-    gBattleResources->battleCallbackStack->function[gBattleResources->battleCallbackStack->size++] = gBattleMainFunc;
-    gBattleMainFunc = RunBattleScriptCommands_PopCallbacksStack;
+    gBattleResources->battleCallbackStack->function[gBattleResources->battleCallbackStack->size++] = gBattleServerFunc;
+    gBattleServerFunc = RunBattleScriptCommands_PopCallbacksStack;
     gCurrentActionFuncId = 0;
 }
 
@@ -3196,8 +3196,8 @@ void BattleScriptPushCursorAndCallback(const u8 *BS_ptr)
 {
     BattleScriptPushCursor();
     gBattlescriptCurrInstr = BS_ptr;
-    gBattleResources->battleCallbackStack->function[gBattleResources->battleCallbackStack->size++] = gBattleMainFunc;
-    gBattleMainFunc = RunBattleScriptCommands;
+    gBattleResources->battleCallbackStack->function[gBattleResources->battleCallbackStack->size++] = gBattleServerFunc;
+    gBattleServerFunc = RunBattleScriptCommands;
 }
 
 enum
@@ -3360,8 +3360,8 @@ u8 ItemBattleEffects(u8 caseID, u8 battler, bool8 moveTurn)
                         PREPARE_MOVE_BUFFER(gBattleTextBuff1, move);
 
                         BattleScriptExecute(BattleScript_BerryPPHealEnd2);
-                        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, i + REQUEST_PPMOVE1_BATTLE, 0, 1, &changedPP);
-                        MarkBattlerForControllerExec(gActiveBattler);
+                        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, i + REQUEST_PPMOVE1_BATTLE, 0, 1, &changedPP);
+                        MarkBattlerForClientExec(gActiveBattler);
                         effect = ITEM_PP_CHANGE;
                     }
                 }
@@ -3595,8 +3595,8 @@ u8 ItemBattleEffects(u8 caseID, u8 battler, bool8 moveTurn)
                 switch (effect)
                 {
                 case ITEM_STATUS_CHANGE:
-                    BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[battler].status1);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[battler].status1);
+                    MarkBattlerForClientExec(gActiveBattler);
                     break;
                 case ITEM_PP_CHANGE:
                     if (MOVE_IS_PERMANENT(battler, i))
@@ -3746,8 +3746,8 @@ u8 ItemBattleEffects(u8 caseID, u8 battler, bool8 moveTurn)
                 gBattleScripting.battler = battler;
                 gPotentialItemEffectBattler = battler;
                 gActiveBattler = battler;
-                BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
+                MarkBattlerForClientExec(gActiveBattler);
                 break;
             }
         }
@@ -3807,7 +3807,7 @@ void ClearFuryCutterDestinyBondGrudge(u8 battler)
 
 void HandleAction_RunBattleScript(void) // identical to RunBattleScriptCommands
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
         gBattleScriptingCommandsTable[*gBattlescriptCurrInstr]();
 }
 

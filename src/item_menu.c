@@ -1,7 +1,7 @@
 #include "global.h"
 #include "item_menu.h"
 #include "battle.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "battle_pyramid.h"
 #include "frontier_util.h"
 #include "battle_pyramid_bag.h"

@@ -18,7 +18,7 @@
 #include "agb_flash.h"
 #include "sound.h"
 #include "battle.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "text.h"
 #include "intro.h"
 #include "main.h"

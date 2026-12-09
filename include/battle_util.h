@@ -68,7 +68,7 @@ u8 GetBattlerForBattleScript(u8 caseId);
 void PressurePPLose(u8 target, u8 attacker, u16 move);
 void PressurePPLoseOnUsingPerishSong(u8 attacker);
 void PressurePPLoseOnUsingImprison(u8 attacker);
-void MarkBattlerForControllerExec(u8 battler);
+void MarkBattlerForClientExec(u8 battler);
 void MarkBattlerReceivedLinkData(u8 battler);
 void CancelMultiTurnMoves(u8 battler);
 bool8 WasUnableToUseMove(u8 battler);
