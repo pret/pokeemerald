@@ -264,6 +264,40 @@ enum {
 // between 2 Pokémon with held items
 #define MAX_ITEM_ICONS 3
 
+// Layout of the Pokémon icons
+#define MON_ICON_WIDTH  24
+#define MON_ICON_HEIGHT 24
+#define BOX_ICONS_X 100 // Position of the top-left icon in the box
+#define BOX_ICONS_Y 44
+#define BOX_ICONS_MIN_X 68 // Icons scrolling out of the box stop once they reach these
+#define BOX_ICONS_MAX_X 252
+#define PARTY_ICONS_X 152 // Position of the top icon in the party menu's right column
+#define PARTY_ICONS_Y 16
+#define PARTY_LEAD_ICON_X 104
+#define PARTY_LEAD_ICON_Y (PARTY_ICONS_Y + MON_ICON_HEIGHT * 2)
+#define PARTY_CANCEL_BUTTON_Y 144
+#define CURSOR_ICON_OFFSET_Y 12 // The hand cursor sits this far above the icon it points at
+
+// The hand cursor wraps around when it moves past these
+#define CURSOR_MIN_X 64
+#define CURSOR_MAX_X (DISPLAY_WIDTH + 16)
+#define CURSOR_MIN_Y (-16)
+#define CURSOR_MAX_Y (DISPLAY_HEIGHT + 16)
+
+#define PARTY_MENU_TILEMAP_WIDTH  12
+#define PARTY_MENU_TILEMAP_HEIGHT 22
+
+// Distance and speed that the box contents move when scrolling to another box
+#define BOX_SCROLL_WIDTH 192
+#define BOX_SCROLL_SPEED 6
+
+#define BOX_TITLE_Y 28
+#define BOX_SCROLL_ARROW_X 92
+#define BOX_SCROLL_ARROW_Y 28
+#define BOX_SCROLL_ARROW_SPACING 136
+#define BOX_SCROLL_ARROW_MIN_X 72
+#define BOX_SCROLL_ARROW_MAX_X (DISPLAY_WIDTH + 8)
+
 // IDs for the item icons affine anims
 enum {
     ITEM_ANIM_NONE,
@@ -1351,21 +1385,17 @@ void DrawTextWindowAndBufferTiles(const u8 *string, void *dst, u8 zero1, u8 zero
     tileBytesToBuffer = bytesToBuffer;
     if (tileBytesToBuffer > 6u)
         tileBytesToBuffer = 6;
-    remainingBytes = bytesToBuffer - 6;
-    if (tileBytesToBuffer > 0)
+    for (i = 0; i < tileBytesToBuffer; i++)
     {
-        for (i = tileBytesToBuffer; i != 0; i--)
-        {
-            CpuCopy16(tileData1, dst, 0x80);
-            CpuCopy16(tileData2, dst + 0x80, 0x80);
-            tileData1 += 0x80;
-            tileData2 += 0x80;
-            dst += 0x100;
-        }
+        CpuCopy16(tileData1, dst, 0x80);
+        CpuCopy16(tileData2, dst + 0x80, 0x80);
+        tileData1 += 0x80;
+        tileData2 += 0x80;
+        dst += 0x100;
     }
 
     // Never used. bytesToBuffer is always passed <= 6, so remainingBytes is always <= 0 here
-    if (remainingBytes > 0)
+    if ((remainingBytes = bytesToBuffer - 6) > 0)
         CpuFill16((zero2 << 4) | zero2, dst, (u32)(remainingBytes) * 0x100);
 
     RemoveWindow(windowId);
@@ -4044,7 +4074,7 @@ static void InitSupplementalTilemaps(void)
 {
     LZ77UnCompWram(gStorageSystemPartyMenu_Tilemap, sStorage->partyMenuTilemapBuffer);
     LoadPalette(gStorageSystemPartyMenu_Pal, BG_PLTT_ID(1), PLTT_SIZE_4BPP);
-    TilemapUtil_SetMap(TILEMAPID_PARTY_MENU, 1, sStorage->partyMenuTilemapBuffer, 12, 22);
+    TilemapUtil_SetMap(TILEMAPID_PARTY_MENU, 1, sStorage->partyMenuTilemapBuffer, PARTY_MENU_TILEMAP_WIDTH, PARTY_MENU_TILEMAP_HEIGHT);
     TilemapUtil_SetMap(TILEMAPID_CLOSE_BUTTON, 1, sCloseBoxButton_Tilemap, 9, 4);
     TilemapUtil_SetPos(TILEMAPID_PARTY_MENU, 10, 0);
     TilemapUtil_SetPos(TILEMAPID_CLOSE_BUTTON, 21, 0);
@@ -4058,7 +4088,7 @@ static void InitSupplementalTilemaps(void)
     }
     else
     {
-        TilemapUtil_SetRect(TILEMAPID_PARTY_MENU, 0, 20, 12, 2);
+        TilemapUtil_SetRect(TILEMAPID_PARTY_MENU, 0, 20, PARTY_MENU_TILEMAP_WIDTH, 2);
         UpdateCloseBoxButtonTilemap(TRUE);
         TilemapUtil_Update(TILEMAPID_PARTY_MENU);
         TilemapUtil_Update(TILEMAPID_CLOSE_BUTTON);
@@ -4200,23 +4230,21 @@ static void SetPartySlotTilemap(u8 partyId, bool8 hasMon)
     else
         data = sPartySlotEmpty_Tilemap;
 
-    index = 3 * (3 * (partyId - 1) + 1);
-    index *= 4;
-    index += 7;
+    index = 7 + (1 + (partyId - 1) * 3) * PARTY_MENU_TILEMAP_WIDTH;
     for (i = 0; i < 3; i++)
     {
         for (j = 0; j < 4; j++)
             sStorage->partyMenuTilemapBuffer[index + j] = data[j];
 
         data += 4;
-        index += 12;
+        index += PARTY_MENU_TILEMAP_WIDTH;
     }
 }
 
 static void UpdatePartySlotColors(void)
 {
     SetPartySlotTilemaps();
-    TilemapUtil_SetRect(TILEMAPID_PARTY_MENU, 0, 0, 12, 22);
+    TilemapUtil_SetRect(TILEMAPID_PARTY_MENU, 0, 0, PARTY_MENU_TILEMAP_WIDTH, PARTY_MENU_TILEMAP_HEIGHT);
     TilemapUtil_Update(TILEMAPID_PARTY_MENU);
     ScheduleBgCopyTilemapToVram(1);
 }
@@ -4453,7 +4481,7 @@ static void InitBoxMonSprites(u8 boxId)
             if (species != SPECIES_NONE)
             {
                 personality = GetBoxMonDataAt(boxId, boxPosition, MON_DATA_PERSONALITY);
-                sStorage->boxMonsSprites[count] = CreateMonIconSprite(species, personality, 8 * (3 * j) + 100, 8 * (3 * i) + 44, 2, 19 - j);
+                sStorage->boxMonsSprites[count] = CreateMonIconSprite(species, personality, BOX_ICONS_X + j * MON_ICON_WIDTH, BOX_ICONS_Y + i * MON_ICON_HEIGHT, 2, 19 - j);
             }
             else
             {
@@ -4481,8 +4509,8 @@ static void CreateBoxMonIconAtPos(u8 boxPosition)
 
     if (species != SPECIES_NONE)
     {
-        s16 x = 8 * (3 * (boxPosition % IN_BOX_COLUMNS)) + 100;
-        s16 y = 8 * (3 * (boxPosition / IN_BOX_COLUMNS)) + 44;
+        s16 x = BOX_ICONS_X + (boxPosition % IN_BOX_COLUMNS) * MON_ICON_WIDTH;
+        s16 y = BOX_ICONS_Y + (boxPosition / IN_BOX_COLUMNS) * MON_ICON_HEIGHT;
         u32 personality = GetCurrentBoxMonData(boxPosition, MON_DATA_PERSONALITY);
 
         sStorage->boxMonsSprites[boxPosition] = CreateMonIconSprite(species, personality, x, y, 2, 19 - (boxPosition % IN_BOX_COLUMNS));
@@ -4542,7 +4570,7 @@ static void SpriteCB_BoxMonIconScrollOut(struct Sprite *sprite)
         sprite->sScrollOutX = sprite->x + sprite->x2;
 
         // Check if icon offscreen
-        if (sprite->sScrollOutX <= 68 || sprite->sScrollOutX >= 252)
+        if (sprite->sScrollOutX <= BOX_ICONS_MIN_X || sprite->sScrollOutX >= BOX_ICONS_MAX_X)
             sprite->callback = SpriteCallbackDummy;
     }
 }
@@ -4569,8 +4597,8 @@ static void DestroyBoxMonIconsInColumn(u8 column)
 static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
 {
     s32 i;
-    u16 y = 44;
-    s16 xDest = 8 * (3 * column) + 100;
+    u16 y = BOX_ICONS_Y;
+    s16 xDest = BOX_ICONS_X + column * MON_ICON_WIDTH;
     u16 x = xDest - ((distance + 1) * speed);
     u8 subpriority = 19 - column;
     u8 iconsCreated = 0;
@@ -4595,7 +4623,7 @@ static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
                 }
             }
             boxPosition += IN_BOX_COLUMNS;
-            y += 24;
+            y += MON_ICON_HEIGHT;
         }
     }
     else
@@ -4621,7 +4649,7 @@ static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
                 }
             }
             boxPosition += IN_BOX_COLUMNS;
-            y += 24;
+            y += MON_ICON_HEIGHT;
         }
     }
 
@@ -4640,7 +4668,7 @@ static void InitBoxMonIconScroll(u8 boxId, s8 direction)
     sStorage->iconScrollToBoxId = boxId;
     sStorage->iconScrollDirection = direction;
     sStorage->iconScrollDistance = 32;
-    sStorage->iconScrollSpeed = -(6 * direction);
+    sStorage->iconScrollSpeed = -(direction * BOX_SCROLL_SPEED);
     sStorage->iconScrollNumIncoming = 0;
     GetIncomingBoxMonData(boxId);
     if (direction > 0)
@@ -4648,7 +4676,7 @@ static void InitBoxMonIconScroll(u8 boxId, s8 direction)
     else
         sStorage->iconScrollCurColumn = IN_BOX_COLUMNS - 1;
 
-    sStorage->iconScrollPos = (24 * sStorage->iconScrollCurColumn) + 100;
+    sStorage->iconScrollPos = BOX_ICONS_X + (sStorage->iconScrollCurColumn * MON_ICON_WIDTH);
     StartBoxMonIconsScrollOut(sStorage->iconScrollSpeed);
 }
 
@@ -4665,7 +4693,7 @@ static bool8 UpdateBoxMonIconScroll(void)
         {
             // A column of icons has gone offscreen, destroy them
             DestroyBoxMonIconsInColumn(sStorage->iconScrollCurColumn);
-            sStorage->iconScrollPos += sStorage->iconScrollDirection * 24;
+            sStorage->iconScrollPos += sStorage->iconScrollDirection * MON_ICON_WIDTH;
             sStorage->iconScrollState++;
         }
         break;
@@ -4742,7 +4770,7 @@ static void CreatePartyMonsSprites(bool8 visible)
     u16 species = GetMonData(&gPlayerParty[0], MON_DATA_SPECIES_OR_EGG);
     u32 personality = GetMonData(&gPlayerParty[0], MON_DATA_PERSONALITY);
 
-    sStorage->partySprites[0] = CreateMonIconSprite(species, personality, 104, 64, 1, 12);
+    sStorage->partySprites[0] = CreateMonIconSprite(species, personality, PARTY_LEAD_ICON_X, PARTY_LEAD_ICON_Y, 1, 12);
     count = 1;
     for (i = 1; i < PARTY_SIZE; i++)
     {
@@ -4750,7 +4778,7 @@ static void CreatePartyMonsSprites(bool8 visible)
         if (species != SPECIES_NONE)
         {
             personality = GetMonData(&gPlayerParty[i], MON_DATA_PERSONALITY);
-            sStorage->partySprites[i] = CreateMonIconSprite(species, personality, 152,  8 * (3 * (i - 1)) + 16, 1, 12);
+            sStorage->partySprites[i] = CreateMonIconSprite(species, personality, PARTY_ICONS_X, PARTY_ICONS_Y + (i - 1) * MON_ICON_HEIGHT, 1, 12);
             count++;
         }
         else
@@ -4816,9 +4844,9 @@ static void MovePartySpriteToNextSlot(struct Sprite *sprite, u16 partyId)
 
     sprite->sPartyId = partyId;
     if (partyId == 0)
-        x = 104, y = 64;
+        x = PARTY_LEAD_ICON_X, y = PARTY_LEAD_ICON_Y;
     else
-        x = 152, y = 8 * (3 * (partyId - 1)) + 16;
+        x = PARTY_ICONS_X, y = PARTY_ICONS_Y + (partyId - 1) * MON_ICON_HEIGHT;
 
     sprite->sMonX = (u16)(sprite->x) * 8;
     sprite->sMonY = (u16)(sprite->y) * 8;
@@ -4842,13 +4870,13 @@ static void SpriteCB_MovePartyMonToNextSlot(struct Sprite *sprite)
     {
         if (sprite->sPartyId == 0)
         {
-            sprite->x = 104;
-            sprite->y = 64;
+            sprite->x = PARTY_LEAD_ICON_X;
+            sprite->y = PARTY_LEAD_ICON_Y;
         }
         else
         {
-            sprite->x = 152;
-            sprite->y = 8 * (3 * (sprite->sPartyId - 1)) + 16;
+            sprite->x = PARTY_ICONS_X;
+            sprite->y = PARTY_ICONS_Y + (sprite->sPartyId - 1) * MON_ICON_HEIGHT;
         }
         sprite->callback = SpriteCallbackDummy;
         sStorage->partySprites[sprite->sPartyId] = sprite;
@@ -4874,7 +4902,8 @@ static void DestroyMovingMonIcon(void)
 
 static void MovePartySprites(s16 yDelta)
 {
-    u16 i, posY;
+    u16 i;
+    s16 posY;
 
     for (i = 0; i < PARTY_SIZE; i++)
     {
@@ -4882,8 +4911,7 @@ static void MovePartySprites(s16 yDelta)
         {
             sStorage->partySprites[i]->y += yDelta;
             posY = sStorage->partySprites[i]->y + sStorage->partySprites[i]->y2 + sStorage->partySprites[i]->centerToCornerVecY;
-            posY += 16;
-            if (posY > 192)
+            if (posY < -16 || posY > 176)
                 sStorage->partySprites[i]->invisible = TRUE;
             else
                 sStorage->partySprites[i]->invisible = FALSE;
@@ -5241,7 +5269,7 @@ static void SetUpScrollToBox(u8 boxId)
 {
     s8 direction = DetermineBoxScrollDirection(boxId);
 
-    sStorage->scrollSpeed = (direction > 0) ? 6 : -6;
+    sStorage->scrollSpeed = (direction > 0) ? BOX_SCROLL_SPEED : -BOX_SCROLL_SPEED;
     sStorage->scrollUnused1 = (direction > 0) ? 1 : 2;
     sStorage->scrollTimer = 32;
     sStorage->scrollToBoxIdUnused = boxId;
@@ -5505,7 +5533,7 @@ static void InitBoxTitle(u8 boxId)
     // Title is split across two sprites
     for (i = 0; i < 2; i++)
     {
-        u8 spriteId = CreateSprite(&sSpriteTemplate_BoxTitle, x + i * 32, 28, 24);
+        u8 spriteId = CreateSprite(&sSpriteTemplate_BoxTitle, x + i * 32, BOX_TITLE_Y, 24);
         sStorage->curBoxTitleSprites[i] = &gSprites[spriteId];
         StartSpriteAnim(sStorage->curBoxTitleSprites[i], i);
     }
@@ -5522,11 +5550,10 @@ static void InitBoxTitle(u8 boxId)
 
 static void CreateIncomingBoxTitle(u8 boxId, s8 direction)
 {
-    u16 palOffset;
-    s16 x, adjustedX;
-    u16 i;
     struct SpriteSheet spriteSheet = {sStorage->boxTitleTiles, 0x200, GFXTAG_BOX_TITLE};
     struct SpriteTemplate template = sSpriteTemplate_BoxTitle;
+    u16 palOffset, spriteId, i;
+    s16 x, adjustedX;
 
     sStorage->boxTitleCycleId = (sStorage->boxTitleCycleId == 0);
     if (sStorage->boxTitleCycleId == 0)
@@ -5547,22 +5574,20 @@ static void CreateIncomingBoxTitle(u8 boxId, s8 direction)
     LoadSpriteSheet(&spriteSheet);
     LoadPalette(sBoxTitleColors[GetBoxWallpaper(boxId)], palOffset, sizeof(sBoxTitleColors[0]));
     x = GetBoxTitleBaseX(GetBoxNamePtr(boxId));
-    adjustedX = x;
-    adjustedX += direction * 192;
+    adjustedX = x + direction * BOX_SCROLL_WIDTH;
 
     // Title is split across two sprites
     for (i = 0; i < 2; i++)
     {
-        u8 spriteId = CreateSprite(&template, i * 32 + adjustedX, 28, 24);
-
+        spriteId = CreateSprite(&template, adjustedX + i * 32, BOX_TITLE_Y, 24);
         sStorage->nextBoxTitleSprites[i] = &gSprites[spriteId];
-        sStorage->nextBoxTitleSprites[i]->sSpeed = (-direction) * 6;
+        sStorage->nextBoxTitleSprites[i]->sSpeed = (-direction) * BOX_SCROLL_SPEED;
         sStorage->nextBoxTitleSprites[i]->sIncomingX = i * 32 + x;
         sStorage->nextBoxTitleSprites[i]->sIncomingDelay = 0;
         sStorage->nextBoxTitleSprites[i]->callback = SpriteCB_IncomingBoxTitle;
         StartSpriteAnim(sStorage->nextBoxTitleSprites[i], i);
 
-        sStorage->curBoxTitleSprites[i]->sSpeed = (-direction) * 6;
+        sStorage->curBoxTitleSprites[i]->sSpeed = (-direction) * BOX_SCROLL_SPEED;
         sStorage->curBoxTitleSprites[i]->sOutgoingDelay = 1;
         sStorage->curBoxTitleSprites[i]->callback = SpriteCB_OutgoingBoxTitle;
     }
@@ -5641,7 +5666,7 @@ static void CreateBoxScrollArrows(void)
     LoadSpriteSheet(&sSpriteSheet_Arrow);
     for (i = 0; i < 2; i++)
     {
-        u8 spriteId = CreateSprite(&sSpriteTemplate_Arrow, 92 + i * 136, 28, 22);
+        u8 spriteId = CreateSprite(&sSpriteTemplate_Arrow, BOX_SCROLL_ARROW_X + i * BOX_SCROLL_ARROW_SPACING, BOX_SCROLL_ARROW_Y, 22);
         if (spriteId != MAX_SPRITES)
         {
             struct Sprite *sprite = &gSprites[spriteId];
@@ -5668,15 +5693,15 @@ static void StartBoxScrollArrowsSlide(s8 direction)
     {
         sStorage->arrowSprites[0]->sTimer = 29;
         sStorage->arrowSprites[1]->sTimer = 5;
-        sStorage->arrowSprites[0]->data[2] = 72;
-        sStorage->arrowSprites[1]->data[2] = 72;
+        sStorage->arrowSprites[0]->data[2] = BOX_SCROLL_ARROW_MIN_X;
+        sStorage->arrowSprites[1]->data[2] = BOX_SCROLL_ARROW_MIN_X;
     }
     else
     {
         sStorage->arrowSprites[0]->sTimer = 5;
         sStorage->arrowSprites[1]->sTimer = 29;
-        sStorage->arrowSprites[0]->data[2] = DISPLAY_WIDTH + 8;
-        sStorage->arrowSprites[1]->data[2] = DISPLAY_WIDTH + 8;
+        sStorage->arrowSprites[0]->data[2] = BOX_SCROLL_ARROW_MAX_X;
+        sStorage->arrowSprites[1]->data[2] = BOX_SCROLL_ARROW_MAX_X;
     }
     sStorage->arrowSprites[0]->data[7] = 0;
     sStorage->arrowSprites[1]->data[7] = 1;
@@ -5689,7 +5714,7 @@ static void StopBoxScrollArrowsSlide(void)
 
     for (i = 0; i < 2; i++)
     {
-        sStorage->arrowSprites[i]->x = 136 * i + 92;
+        sStorage->arrowSprites[i]->x = BOX_SCROLL_ARROW_X + i * BOX_SCROLL_ARROW_SPACING;
         sStorage->arrowSprites[i]->x2 = 0;
         sStorage->arrowSprites[i]->invisible = FALSE;
     }
@@ -5744,7 +5769,7 @@ static void SpriteCB_Arrow(struct Sprite *sprite)
         break;
     case 3:
         sprite->x -= sStorage->scrollSpeed;
-        if (sprite->x <= 72 || sprite->x >= DISPLAY_WIDTH + 8)
+        if (sprite->x <= BOX_SCROLL_ARROW_MIN_X || sprite->x >= BOX_SCROLL_ARROW_MAX_X)
             sprite->invisible = TRUE;
         if (--sprite->sTimer == 0)
         {
@@ -5822,24 +5847,24 @@ static void GetCursorCoordsByPos(u8 cursorArea, u8 cursorPosition, u16 *x, u16 *
     switch (cursorArea)
     {
     case CURSOR_AREA_IN_BOX:
-        *x = (cursorPosition % IN_BOX_COLUMNS) * 24 + 100;
-        *y = (cursorPosition / IN_BOX_COLUMNS) * 24 +  32;
+        *x = BOX_ICONS_X + (cursorPosition % IN_BOX_COLUMNS) * MON_ICON_WIDTH;
+        *y = (BOX_ICONS_Y + (cursorPosition / IN_BOX_COLUMNS) * MON_ICON_HEIGHT) - CURSOR_ICON_OFFSET_Y;
         break;
     case CURSOR_AREA_IN_PARTY:
         if (cursorPosition == 0)
         {
-            *x = 104;
-            *y = 52;
+            *x = PARTY_LEAD_ICON_X;
+            *y = PARTY_LEAD_ICON_Y - CURSOR_ICON_OFFSET_Y;
         }
         else if (cursorPosition == PARTY_SIZE)
         {
-            *x = 152;
-            *y = 132;
+            *x = PARTY_ICONS_X;
+            *y = PARTY_CANCEL_BUTTON_Y - CURSOR_ICON_OFFSET_Y;
         }
         else
         {
-            *x = 152;
-            *y = (cursorPosition - 1) * 24 + 4;
+            *x = PARTY_ICONS_X;
+            *y = PARTY_ICONS_Y + (cursorPosition - 1) * MON_ICON_HEIGHT - CURSOR_ICON_OFFSET_Y;
         }
         break;
     case CURSOR_AREA_BOX_TITLE:
@@ -5890,31 +5915,31 @@ static bool8 UpdateCursorPos(void)
         sStorage->cursorSprite->y = sStorage->cursorNewY >> 8;
 
         // Limit cursor on right
-        if (sStorage->cursorSprite->x > DISPLAY_WIDTH + 16)
+        if (sStorage->cursorSprite->x > CURSOR_MAX_X)
         {
-            tmp = sStorage->cursorSprite->x - (DISPLAY_WIDTH + 16);
-            sStorage->cursorSprite->x = tmp + 64;
+            tmp = sStorage->cursorSprite->x - CURSOR_MAX_X;
+            sStorage->cursorSprite->x = CURSOR_MIN_X + tmp;
         }
 
         // Limit cursor on left
-        if (sStorage->cursorSprite->x < 64)
+        if (sStorage->cursorSprite->x < CURSOR_MIN_X)
         {
-            tmp = 64 - sStorage->cursorSprite->x;
-            sStorage->cursorSprite->x = DISPLAY_WIDTH + 16 - tmp;
+            tmp = CURSOR_MIN_X - sStorage->cursorSprite->x;
+            sStorage->cursorSprite->x = CURSOR_MAX_X - tmp;
         }
 
         // Limit cursor on bottom
-        if (sStorage->cursorSprite->y > DISPLAY_HEIGHT + 16)
+        if (sStorage->cursorSprite->y > CURSOR_MAX_Y)
         {
-            tmp = sStorage->cursorSprite->y - (DISPLAY_HEIGHT + 16);
-            sStorage->cursorSprite->y = tmp - 16;
+            tmp = sStorage->cursorSprite->y - CURSOR_MAX_Y;
+            sStorage->cursorSprite->y = CURSOR_MIN_Y + tmp;
         }
 
         // Limit cursor on top
-        if (sStorage->cursorSprite->y < -16)
+        if (sStorage->cursorSprite->y < CURSOR_MIN_Y)
         {
-            tmp = -16 - sStorage->cursorSprite->y;
-            sStorage->cursorSprite->y = DISPLAY_HEIGHT + 16 - tmp;
+            tmp = CURSOR_MIN_Y - sStorage->cursorSprite->y;
+            sStorage->cursorSprite->y = CURSOR_MAX_Y - tmp;
         }
 
         // Cursor flips vertically when moving on/off the top buttons
@@ -5961,10 +5986,10 @@ static void InitCursorMove(void)
             yDistance = sStorage->cursorTargetY - sStorage->cursorSprite->y;
             break;
         case -1: // Wrap from top to bottom
-            yDistance = sStorage->cursorTargetY - 192 - sStorage->cursorSprite->y;
+            yDistance = -((CURSOR_MAX_Y - sStorage->cursorTargetY) + (sStorage->cursorSprite->y - CURSOR_MIN_Y));
             break;
         case 1: // Wrap from bottom to top
-            yDistance = sStorage->cursorTargetY + 192 - sStorage->cursorSprite->y;
+            yDistance = (sStorage->cursorTargetY - CURSOR_MIN_Y) + (CURSOR_MAX_Y - sStorage->cursorSprite->y);
             break;
     }
 
@@ -5974,10 +5999,10 @@ static void InitCursorMove(void)
             xDistance = sStorage->cursorTargetX - sStorage->cursorSprite->x;
             break;
         case -1: // Wrap from left to right
-            xDistance = sStorage->cursorTargetX - 192 - sStorage->cursorSprite->x;
+            xDistance = -((CURSOR_MAX_X - sStorage->cursorTargetX) + (sStorage->cursorSprite->x - CURSOR_MIN_X));
             break;
         case 1: // Wrap from right to left
-            xDistance = sStorage->cursorTargetX + 192 - sStorage->cursorSprite->x;
+            xDistance = (sStorage->cursorTargetX - CURSOR_MIN_X) + (CURSOR_MAX_X - sStorage->cursorSprite->x);
             break;
     }
 
@@ -9062,20 +9087,20 @@ static void SetItemIconPosition(u8 id, u8 cursorArea, u8 cursorPos)
     case CURSOR_AREA_IN_BOX:
         x = cursorPos % IN_BOX_COLUMNS;
         y = cursorPos / IN_BOX_COLUMNS;
-        sStorage->itemIcons[id].sprite->x = (24 * x) + 112;
-        sStorage->itemIcons[id].sprite->y = (24 * y) + 56;
+        sStorage->itemIcons[id].sprite->x = BOX_ICONS_X + x * MON_ICON_WIDTH + MON_ICON_WIDTH / 2;
+        sStorage->itemIcons[id].sprite->y = BOX_ICONS_Y + y * MON_ICON_HEIGHT + MON_ICON_HEIGHT / 2;
         sStorage->itemIcons[id].sprite->oam.priority = 2;
         break;
     case CURSOR_AREA_IN_PARTY:
         if (cursorPos == 0)
         {
-            sStorage->itemIcons[id].sprite->x = 116;
-            sStorage->itemIcons[id].sprite->y = 76;
+            sStorage->itemIcons[id].sprite->x = PARTY_LEAD_ICON_X + MON_ICON_WIDTH / 2;
+            sStorage->itemIcons[id].sprite->y = PARTY_LEAD_ICON_Y + MON_ICON_HEIGHT / 2;
         }
         else
         {
-            sStorage->itemIcons[id].sprite->x = 164;
-            sStorage->itemIcons[id].sprite->y = 24 * (cursorPos - 1) + 28;
+            sStorage->itemIcons[id].sprite->x = PARTY_ICONS_X + MON_ICON_WIDTH / 2;
+            sStorage->itemIcons[id].sprite->y = PARTY_ICONS_Y + (cursorPos - 1) * MON_ICON_HEIGHT + MON_ICON_HEIGHT / 2;
         }
         sStorage->itemIcons[id].sprite->oam.priority = 1;
         break;

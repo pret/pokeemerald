@@ -53,6 +53,9 @@
 #include "constants/rgb.h"
 #include "constants/songs.h"
 
+// Returned by UnionRoomHandleYesNo when the Yes/No prompt is closed because the other player left
+#define YESNO_FORCE_CLOSED (-3)
+
 // States for Task_RunUnionRoom
 enum {
     UR_STATE_INIT,
@@ -548,7 +551,7 @@ static void Task_TryBecomeLinkLeader(u8 taskId)
             SendRfuStatusToPartner(data->joinRequestAnswer, ReadAsU16(data->playerList->players[data->playerCount].rfu.data.compatibility.playerTrainerId), data->playerList->players[data->playerCount].rfu.name);
             data->state = LL_STATE_UPDATE_AFTER_JOIN_REQUEST;
             break;
-        case -3:
+        case YESNO_FORCE_CLOSED:
             data->state = LL_STATE_WAIT_DISCONNECT_CHILD;
             break;
         }
@@ -1043,7 +1046,6 @@ static void Task_TryJoinLinkGroup(u8 taskId)
             id = ListMenu_ProcessInput(data->listTaskId);
             if (JOY_NEW(A_BUTTON) && id != LIST_NOTHING_CHOSEN)
             {
-                // Needed to match
                 u32 UNUSED activity = data->playerList->players[id].rfu.data.activity;
 
                 if (data->playerList->players[id].groupScheduledAnim == UNION_ROOM_SPAWN_IN && !data->playerList->players[id].rfu.data.startedActivity)
@@ -1191,7 +1193,7 @@ static void Task_TryJoinLinkGroup(u8 taskId)
             data->state = LG_STATE_ASK_JOIN_GROUP;
             RedrawListMenu(data->listTaskId);
             break;
-        case -3:
+        case YESNO_FORCE_CLOSED:
             data->state = LG_STATE_MAIN;
             RedrawListMenu(data->listTaskId);
             break;
@@ -2149,7 +2151,6 @@ static void Task_CardOrNewsWithFriend(u8 taskId)
             id = ListMenu_ProcessInput(data->listTaskId);
             if (JOY_NEW(A_BUTTON) && id != LIST_NOTHING_CHOSEN)
             {
-                // Needed to match
                 u32 UNUSED activity = data->playerList->players[id].rfu.data.activity;
 
                 if (data->playerList->players[id].groupScheduledAnim == UNION_ROOM_SPAWN_IN && !data->playerList->players[id].rfu.data.startedActivity)
@@ -3628,7 +3629,7 @@ static s8 UnionRoomHandleYesNo(u8 *state, bool32 noDraw)
     {
     case 0:
         if (noDraw)
-            return -3;
+            return YESNO_FORCE_CLOSED;
         DisplayYesNoMenuDefaultYes();
         (*state)++;
         break;
@@ -3637,7 +3638,7 @@ static s8 UnionRoomHandleYesNo(u8 *state, bool32 noDraw)
         {
             EraseYesNoWindow();
             *state = 0;
-            return -3;
+            return YESNO_FORCE_CLOSED;
         }
         input = Menu_ProcessInputNoWrapClearOnChoose();
         if (input == MENU_B_PRESSED || input == 0 || input == 1)
@@ -4094,6 +4095,11 @@ static void ItemPrintFunc_EmptyList(u8 windowId, u32 itemId, u8 y)
 {
 }
 
+#define TRADE_BOARD_NAME_X    8
+#define TRADE_BOARD_TYPE_X    68
+#define TRADE_BOARD_SPECIES_X 118
+#define TRADE_BOARD_LEVEL_X   198
+
 static void TradeBoardPrintItemInfo(u8 windowId, u8 y, struct RfuGameData *data, const u8 *playerName, u8 colorIdx)
 {
     u8 levelStr[4];
@@ -4101,17 +4107,17 @@ static void TradeBoardPrintItemInfo(u8 windowId, u8 y, struct RfuGameData *data,
     u8 type = data->tradeType;
     u8 level = data->tradeLevel;
 
-    PrintUnionRoomText(windowId, FONT_NORMAL, playerName, 8, y, colorIdx);
+    PrintUnionRoomText(windowId, FONT_NORMAL, playerName, TRADE_BOARD_NAME_X, y, colorIdx);
     if (species == SPECIES_EGG)
     {
-        PrintUnionRoomText(windowId, FONT_NORMAL, sText_EggTrade, 68, y, colorIdx);
+        PrintUnionRoomText(windowId, FONT_NORMAL, sText_EggTrade, TRADE_BOARD_TYPE_X, y, colorIdx);
     }
     else
     {
-        BlitMenuInfoIcon(windowId, type + 1, 68, y);
-        PrintUnionRoomText(windowId, FONT_NORMAL, gSpeciesNames[species], 118, y, colorIdx);
+        BlitMenuInfoIcon(windowId, type + 1, TRADE_BOARD_TYPE_X, y);
+        PrintUnionRoomText(windowId, FONT_NORMAL, gSpeciesNames[species], TRADE_BOARD_SPECIES_X, y, colorIdx);
         ConvertIntToDecimalStringN(levelStr, level, STR_CONV_MODE_RIGHT_ALIGN, 3);
-        PrintUnionRoomText(windowId, FONT_NORMAL, levelStr, 198, y, colorIdx);
+        PrintUnionRoomText(windowId, FONT_NORMAL, levelStr, TRADE_BOARD_LEVEL_X, y, colorIdx);
     }
 }
 
