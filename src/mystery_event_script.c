@@ -15,12 +15,10 @@
 #include "util.h"
 #include "mystery_event_msg.h"
 #include "pokemon_storage_system.h"
+#include "constants/mystery_gift.h"
 
 extern ScrCmdFunc gMysteryEventScriptCmdTable[];
 extern ScrCmdFunc gMysteryEventScriptCmdTableEnd[];
-
-// 0x1 in FireRed, 0x2 in LeafGreen, 0x80 in Ruby, 0x100 in Sapphire
-#define VERSION_MASK (1 << 9)
 
 #define mScriptBase data[0]
 #define mOffset data[1]
@@ -29,18 +27,15 @@ extern ScrCmdFunc gMysteryEventScriptCmdTableEnd[];
 
 EWRAM_DATA static struct ScriptContext sMysteryEventScriptContext = {0};
 
-static bool32 CheckCompatibility(u16 unk0, u32 unk1, u16 unk2, u32 version)
+static bool32 CheckCompatibility(u16 area, u32 language, u16 generation, u32 version)
 {
-    // 0x1 in English FRLG, 0x2 in English RS, 0x4 in German RS
-    if (!(unk0 & 0x1))
+    if (!(area & AREA_MASK))
         return FALSE;
 
-    // Same as above
-    if (!(unk1 & 0x1))
+    if (!(language & LANGUAGE_MASK))
         return FALSE;
 
-    // 0x1 in FRLG, 0x4 in RS
-    if (!(unk2 & 0x4))
+    if (!(generation & GEN_MASK))
         return FALSE;
 
     if (!(version & VERSION_MASK))
@@ -117,7 +112,7 @@ static bool32 IsRecordMixingGiftValid(void)
     struct RecordMixingGiftData *data = &gSaveBlock1Ptr->recordMixingGift.data;
     int checksum = CalcRecordMixingGiftChecksum();
 
-    if (data->unk0 == 0
+    if (data->type == 0
         || data->quantity == 0
         || data->itemId == 0
         || checksum == 0
@@ -132,15 +127,15 @@ static void ClearRecordMixingGift(void)
     CpuFill16(0, &gSaveBlock1Ptr->recordMixingGift, sizeof(gSaveBlock1Ptr->recordMixingGift));
 }
 
-static void SetRecordMixingGift(u8 unk, u8 quantity, u16 itemId)
+static void SetRecordMixingGift(u8 type, u8 quantity, u16 itemId)
 {
-    if (!unk || !quantity || !itemId)
+    if (!type || !quantity || !itemId)
     {
         ClearRecordMixingGift();
     }
     else
     {
-        gSaveBlock1Ptr->recordMixingGift.data.unk0 = unk;
+        gSaveBlock1Ptr->recordMixingGift.data.type = type;
         gSaveBlock1Ptr->recordMixingGift.data.quantity = quantity;
         gSaveBlock1Ptr->recordMixingGift.data.itemId = itemId;
         gSaveBlock1Ptr->recordMixingGift.checksum = CalcRecordMixingGiftChecksum();
@@ -177,18 +172,18 @@ bool8 MEScrCmd_end(struct ScriptContext *ctx)
 
 bool8 MEScrCmd_checkcompat(struct ScriptContext *ctx)
 {
-    u16 unk0;
-    u32 unk1;
-    u16 unk2;
+    u16 area;
+    u32 language;
+    u16 generation;
     u32 version;
 
     ctx->mOffset = ScriptReadWord(ctx);
-    unk0 = ScriptReadHalfword(ctx);
-    unk1 = ScriptReadWord(ctx);
-    unk2 = ScriptReadHalfword(ctx);
+    area = ScriptReadHalfword(ctx);
+    language = ScriptReadWord(ctx);
+    generation = ScriptReadHalfword(ctx);
     version = ScriptReadWord(ctx);
 
-    if (CheckCompatibility(unk0, unk1, unk2, version) == TRUE)
+    if (CheckCompatibility(area, language, generation, version) == TRUE)
         ctx->mValid = TRUE;
     else
         SetIncompatible();
@@ -301,10 +296,10 @@ bool8 MEScrCmd_addrareword(struct ScriptContext *ctx)
 
 bool8 MEScrCmd_setrecordmixinggift(struct ScriptContext *ctx)
 {
-    u8 unk = ScriptReadByte(ctx);
+    u8 type = ScriptReadByte(ctx);
     u8 quantity = ScriptReadByte(ctx);
     u16 itemId = ScriptReadHalfword(ctx);
-    SetRecordMixingGift(unk, quantity, itemId);
+    SetRecordMixingGift(type, quantity, itemId);
     return FALSE;
 }
 
