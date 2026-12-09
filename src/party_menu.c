@@ -495,41 +495,45 @@ static void InitPartyMenu(u8 menuType, u8 layout, u8 partyAction, bool8 keepCurs
     if (sPartyMenuInternal == NULL)
     {
         SetMainCallback2(callback);
+        return;
+    }
+
+    gPartyMenu.menuType = menuType;
+    gPartyMenu.exitCallback = callback;
+    gPartyMenu.action = partyAction;
+    sPartyMenuInternal->messageId = messageId;
+    sPartyMenuInternal->task = task;
+    sPartyMenuInternal->exitCallback = NULL;
+    sPartyMenuInternal->lastSelectedSlot = 0;
+    sPartyMenuInternal->spriteIdConfirmPokeball = 0x7F;
+    sPartyMenuInternal->spriteIdCancelPokeball = 0x7F;
+
+    if (menuType == PARTY_MENU_TYPE_CHOOSE_HALF)
+        sPartyMenuInternal->chooseHalf = TRUE;
+    else
+        sPartyMenuInternal->chooseHalf = FALSE;
+
+    if (layout != KEEP_PARTY_LAYOUT)
+        gPartyMenu.layout = layout;
+
+    for (i = 0; i < ARRAY_COUNT(sPartyMenuInternal->data); i++)
+        sPartyMenuInternal->data[i] = 0;
+    for (i = 0; i < ARRAY_COUNT(sPartyMenuInternal->windowId); i++)
+        sPartyMenuInternal->windowId[i] = WINDOW_NONE;
+
+    if (!keepCursorPos)
+    {
+        gPartyMenu.slotId = 0;
     }
     else
     {
-        gPartyMenu.menuType = menuType;
-        gPartyMenu.exitCallback = callback;
-        gPartyMenu.action = partyAction;
-        sPartyMenuInternal->messageId = messageId;
-        sPartyMenuInternal->task = task;
-        sPartyMenuInternal->exitCallback = NULL;
-        sPartyMenuInternal->lastSelectedSlot = 0;
-        sPartyMenuInternal->spriteIdConfirmPokeball = 0x7F;
-        sPartyMenuInternal->spriteIdCancelPokeball = 0x7F;
-
-        if (menuType == PARTY_MENU_TYPE_CHOOSE_HALF)
-            sPartyMenuInternal->chooseHalf = TRUE;
-        else
-            sPartyMenuInternal->chooseHalf = FALSE;
-
-        if (layout != KEEP_PARTY_LAYOUT)
-            gPartyMenu.layout = layout;
-
-        for (i = 0; i < ARRAY_COUNT(sPartyMenuInternal->data); i++)
-            sPartyMenuInternal->data[i] = 0;
-        for (i = 0; i < ARRAY_COUNT(sPartyMenuInternal->windowId); i++)
-            sPartyMenuInternal->windowId[i] = WINDOW_NONE;
-
-        if (!keepCursorPos)
+        if (gPartyMenu.slotId >= PARTY_SIZE || GetMonData(&gPlayerParty[gPartyMenu.slotId], MON_DATA_SPECIES) == SPECIES_NONE)
             gPartyMenu.slotId = 0;
-        else if (gPartyMenu.slotId > PARTY_SIZE - 1 || GetMonData(&gPlayerParty[gPartyMenu.slotId], MON_DATA_SPECIES) == SPECIES_NONE)
-            gPartyMenu.slotId = 0;
-
-        gTextFlags.autoScroll = 0;
-        CalculatePlayerPartyCount();
-        SetMainCallback2(CB2_InitPartyMenu);
     }
+
+    gTextFlags.autoScroll = 0;
+    CalculatePlayerPartyCount();
+    SetMainCallback2(CB2_InitPartyMenu);
 }
 
 static void CB2_UpdatePartyMenu(void)
@@ -599,11 +603,8 @@ static bool8 ShowPartyMenu(void)
             ExitPartyMenu();
             return TRUE;
         }
-        else
-        {
-            sPartyMenuInternal->data[0] = 0;
-            gMain.state++;
-        }
+        sPartyMenuInternal->data[0] = 0;
+        gMain.state++;
         break;
     case 8:
         if (AllocPartyMenuBgGfx())
@@ -635,18 +636,16 @@ static bool8 ShowPartyMenu(void)
         gMain.state++;
         break;
     case 15:
-        if (CreatePartyMonSpritesLoop())
-        {
-            sPartyMenuInternal->data[0] = 0;
-            gMain.state++;
-        }
+        if (!CreatePartyMonSpritesLoop())
+            break;
+        sPartyMenuInternal->data[0] = 0;
+        gMain.state++;
         break;
     case 16:
-        if (RenderPartyMenuBoxes())
-        {
-            sPartyMenuInternal->data[0] = 0;
-            gMain.state++;
-        }
+        if (!RenderPartyMenuBoxes())
+            break;
+        sPartyMenuInternal->data[0] = 0;
+        gMain.state++;
         break;
     case 17:
         CreateCancelConfirmPokeballSprites();
@@ -1294,74 +1293,63 @@ static void HandleChooseMonSelection(u8 taskId, s8 *slotPtr)
     if (*slotPtr == PARTY_SIZE)
     {
         gPartyMenu.task(taskId);
+        return;
     }
-    else
-    {
-        switch (gPartyMenu.action)
-        {
-        case PARTY_ACTION_SOFTBOILED:
-            if (IsSelectedMonNotEgg((u8 *)slotPtr))
-            {
-                PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[1]);
-                Task_TryUseSoftboiledOnPartyMon(taskId);
-            }
-            break;
-        case PARTY_ACTION_USE_ITEM:
-            if (IsSelectedMonNotEgg((u8 *)slotPtr))
-            {
-                if (gPartyMenu.menuType == PARTY_MENU_TYPE_IN_BATTLE)
-                    sPartyMenuInternal->exitCallback = CB2_SetUpExitToBattleScreen;
 
-                PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[1]);
-                gItemUseCB(taskId, Task_ClosePartyMenuAfterText);
-            }
-            break;
-        case PARTY_ACTION_MOVE_TUTOR:
-            if (IsSelectedMonNotEgg((u8 *)slotPtr))
-            {
-                PlaySE(SE_SELECT);
-                PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[1]);
-                TryTutorSelectedMon(taskId);
-            }
-            break;
-        case PARTY_ACTION_GIVE_MAILBOX_MAIL:
-            if (IsSelectedMonNotEgg((u8 *)slotPtr))
-            {
-                PlaySE(SE_SELECT);
-                PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[1]);
-                TryGiveMailToSelectedMon(taskId);
-            }
-            break;
-        case PARTY_ACTION_GIVE_ITEM:
-        case PARTY_ACTION_GIVE_PC_ITEM:
-            if (IsSelectedMonNotEgg((u8 *)slotPtr))
-            {
-                PlaySE(SE_SELECT);
-                PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[1]);
-                TryGiveItemOrMailToSelectedMon(taskId);
-            }
-            break;
-        case PARTY_ACTION_SWITCH:
-            PlaySE(SE_SELECT);
-            SwitchSelectedMons(taskId);
-            break;
-        case PARTY_ACTION_CHOOSE_AND_CLOSE:
-            PlaySE(SE_SELECT);
-            Task_ClosePartyMenu(taskId);
-            break;
-        case PARTY_ACTION_MINIGAME:
-            if (IsSelectedMonNotEgg((u8 *)slotPtr))
-            {
-                TryEnterMonForMinigame(taskId, (u8)*slotPtr);
-            }
-            break;
-        default:
-        case PARTY_ACTION_ABILITY_PREVENTS:
-        case PARTY_ACTION_SWITCHING:
-            PlaySE(SE_SELECT);
-            Task_TryCreateSelectionWindow(taskId);
-            break;
-        }
+    switch (gPartyMenu.action)
+    {
+    case PARTY_ACTION_SOFTBOILED:
+        if (IsSelectedMonNotEgg((u8 *)slotPtr) == FALSE)
+            return;
+        PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[1]);
+        Task_TryUseSoftboiledOnPartyMon(taskId);
+        break;
+    case PARTY_ACTION_USE_ITEM:
+        if (IsSelectedMonNotEgg((u8 *)slotPtr) == FALSE)
+            return;
+        if (gPartyMenu.menuType == PARTY_MENU_TYPE_IN_BATTLE)
+            sPartyMenuInternal->exitCallback = CB2_SetUpExitToBattleScreen;
+        PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[1]);
+        gItemUseCB(taskId, Task_ClosePartyMenuAfterText);
+        break;
+    case PARTY_ACTION_MOVE_TUTOR:
+        if (IsSelectedMonNotEgg((u8 *)slotPtr) == FALSE)
+            return;
+        PlaySE(SE_SELECT);
+        PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[1]);
+        TryTutorSelectedMon(taskId);
+        break;
+    case PARTY_ACTION_GIVE_MAILBOX_MAIL:
+        if (IsSelectedMonNotEgg((u8 *)slotPtr) == FALSE)
+            return;
+        PlaySE(SE_SELECT);
+        PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[1]);
+        TryGiveMailToSelectedMon(taskId);
+        break;
+    case PARTY_ACTION_GIVE_ITEM:
+    case PARTY_ACTION_GIVE_PC_ITEM:
+        if (IsSelectedMonNotEgg((u8 *)slotPtr) == FALSE)
+            return;
+        PlaySE(SE_SELECT);
+        PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[1]);
+        TryGiveItemOrMailToSelectedMon(taskId);
+        break;
+    case PARTY_ACTION_SWITCH:
+        PlaySE(SE_SELECT);
+        SwitchSelectedMons(taskId);
+        break;
+    case PARTY_ACTION_CHOOSE_AND_CLOSE:
+        PlaySE(SE_SELECT);
+        Task_ClosePartyMenu(taskId);
+        break;
+    case PARTY_ACTION_MINIGAME:
+        if (IsSelectedMonNotEgg((u8 *)slotPtr) == FALSE)
+            return;
+        TryEnterMonForMinigame(taskId, *slotPtr);
+        break;
+    default:
+        PlaySE(SE_SELECT);
+        Task_TryCreateSelectionWindow(taskId);
     }
 }
 
@@ -1393,15 +1381,13 @@ static void HandleChooseMonCancel(u8 taskId, s8 *slotPtr)
         break;
     default:
         PlaySE(SE_SELECT);
-        if (DisplayCancelChooseMonYesNo(taskId) != TRUE)
-        {
-            if (!MenuHelpers_IsLinkActive())
-                gSpecialVar_0x8004 = PARTY_SIZE + 1;
-            gPartyMenuUseExitCallback = FALSE;
-            *slotPtr = PARTY_SIZE + 1;
-            Task_ClosePartyMenu(taskId);
-        }
-        break;
+        if (DisplayCancelChooseMonYesNo(taskId) == TRUE)
+            return;
+        if (!MenuHelpers_IsLinkActive())
+            gSpecialVar_0x8004 = PARTY_SIZE + 1;
+        gPartyMenuUseExitCallback = FALSE;
+        *slotPtr = PARTY_SIZE + 1;
+        Task_ClosePartyMenu(taskId);
     }
 }
 
@@ -1504,18 +1490,21 @@ static u16 PartyMenuButtonHandler(s8 *slotPtr)
 
 static void UpdateCurrentPartySelection(s8 *slotPtr, s8 movementDir)
 {
-    s8 newSlotId = *slotPtr;
-    u8 layout = gPartyMenu.layout;
+    s8 oldSlot = *slotPtr;
 
-    if (layout == PARTY_LAYOUT_SINGLE)
+    switch (gPartyMenu.layout)
+    {
+    case PARTY_LAYOUT_SINGLE:
         UpdatePartySelectionSingleLayout(slotPtr, movementDir);
-    else
+        break;
+    default:
         UpdatePartySelectionDoubleLayout(slotPtr, movementDir);
+    }
 
-    if (*slotPtr != newSlotId)
+    if (*slotPtr != oldSlot)
     {
         PlaySE(SE_SELECT);
-        AnimatePartySlot(newSlotId, 0);
+        AnimatePartySlot(oldSlot, 0);
         AnimatePartySlot(*slotPtr, 1);
     }
 }
@@ -1587,10 +1576,9 @@ static void UpdatePartySelectionSingleLayout(s8 *slotPtr, s8 movementDir)
 
 static void UpdatePartySelectionDoubleLayout(s8 *slotPtr, s8 movementDir)
 {
-    // PARTY_SIZE + 1 is Cancel, PARTY_SIZE is Confirm
-    // newSlot is used temporarily as a movement direction during its later assignment
-    s8 newSlot = movementDir;
+    s8 newSlot;
 
+    // PARTY_SIZE + 1 is Cancel, PARTY_SIZE is Confirm
     switch (movementDir)
     {
     case MENU_DIR_UP:
@@ -1599,12 +1587,12 @@ static void UpdatePartySelectionDoubleLayout(s8 *slotPtr, s8 movementDir)
             *slotPtr = PARTY_SIZE + 1;
             break;
         }
-        else if (*slotPtr == PARTY_SIZE)
+        if (*slotPtr == PARTY_SIZE)
         {
             *slotPtr = gPlayerPartyCount - 1;
             break;
         }
-        else if (*slotPtr == PARTY_SIZE + 1)
+        if (*slotPtr == PARTY_SIZE + 1)
         {
             if (sPartyMenuInternal->chooseHalf)
             {
@@ -1613,34 +1601,35 @@ static void UpdatePartySelectionDoubleLayout(s8 *slotPtr, s8 movementDir)
             }
             (*slotPtr)--;
         }
-        newSlot = GetNewSlotDoubleLayout(*slotPtr, newSlot);
-        if (newSlot != -1)
-            *slotPtr = newSlot;
+
+        newSlot = GetNewSlotDoubleLayout(*slotPtr, movementDir);
+        if (newSlot == -1)
+            break;
+        *slotPtr = newSlot;
         break;
     case MENU_DIR_DOWN:
         if (*slotPtr == PARTY_SIZE)
         {
             *slotPtr = PARTY_SIZE + 1;
+            break;
         }
-        else if (*slotPtr == PARTY_SIZE + 1)
+        if (*slotPtr == PARTY_SIZE + 1)
         {
             *slotPtr = 0;
+            break;
         }
-        else
+
+        newSlot = GetNewSlotDoubleLayout(*slotPtr, movementDir);
+        if (newSlot != -1)
         {
-            newSlot = GetNewSlotDoubleLayout(*slotPtr, MENU_DIR_DOWN);
-            if (newSlot == -1)
-            {
-                if (sPartyMenuInternal->chooseHalf)
-                    *slotPtr = PARTY_SIZE;
-                else
-                    *slotPtr = PARTY_SIZE + 1;
-            }
-            else
-            {
-                *slotPtr = newSlot;
-            }
+            *slotPtr = newSlot;
+            break;
         }
+
+        if (sPartyMenuInternal->chooseHalf)
+            *slotPtr = PARTY_SIZE;
+        else
+            *slotPtr = PARTY_SIZE + 1;
         break;
     case MENU_DIR_RIGHT:
         if (*slotPtr == 0)
@@ -1650,21 +1639,24 @@ static void UpdatePartySelectionDoubleLayout(s8 *slotPtr, s8 movementDir)
                 if (GetMonData(&gPlayerParty[3], MON_DATA_SPECIES) != SPECIES_NONE)
                     *slotPtr = 3;
             }
-            else if (GetMonData(&gPlayerParty[2], MON_DATA_SPECIES) != SPECIES_NONE)
+            else
             {
-                *slotPtr = 2;
+                if (GetMonData(&gPlayerParty[2], MON_DATA_SPECIES) != SPECIES_NONE)
+                    *slotPtr = 2;
             }
+            break;
         }
-        else if (*slotPtr == 1)
+        if (*slotPtr == 1)
         {
             if (sPartyMenuInternal->lastSelectedSlot == 5)
             {
                 if (GetMonData(&gPlayerParty[5], MON_DATA_SPECIES) != SPECIES_NONE)
                     *slotPtr = 5;
             }
-            else if (GetMonData(&gPlayerParty[4], MON_DATA_SPECIES) != SPECIES_NONE)
+            else
             {
-                *slotPtr = 4;
+                if (GetMonData(&gPlayerParty[4], MON_DATA_SPECIES) != SPECIES_NONE)
+                    *slotPtr = 4;
             }
         }
         break;
@@ -1673,13 +1665,13 @@ static void UpdatePartySelectionDoubleLayout(s8 *slotPtr, s8 movementDir)
         {
             sPartyMenuInternal->lastSelectedSlot = *slotPtr;
             *slotPtr = 0;
+            break;
         }
-        else if (*slotPtr == 4 || *slotPtr == 5)
+        if (*slotPtr == 4 || *slotPtr == 5)
         {
             sPartyMenuInternal->lastSelectedSlot = *slotPtr;
             *slotPtr = 1;
         }
-        break;
     }
 }
 
@@ -1688,11 +1680,12 @@ static s8 GetNewSlotDoubleLayout(s8 slotId, s8 movementDir)
     while (TRUE)
     {
         slotId += movementDir;
-        if ((u8)slotId >= PARTY_SIZE)
+        if (slotId >= PARTY_SIZE || slotId < 0)
             return -1;
         if (GetMonData(&gPlayerParty[slotId], MON_DATA_SPECIES) != SPECIES_NONE)
-            return slotId;
+            break;
     }
+    return slotId;
 }
 
 u8 *GetMonNickname(struct Pokemon *mon, u8 *dest)
@@ -1937,24 +1930,24 @@ u8 GetMonAilment(struct Pokemon *mon)
 
 static void SetPartyMonsAllowedInMinigame(void)
 {
-    s16 *ptr;
+    s16 *allowedMons;
+    u8 i;
 
-    if (gPartyMenu.menuType == PARTY_MENU_TYPE_MINIGAME)
+    if (gPartyMenu.menuType != PARTY_MENU_TYPE_MINIGAME)
+        return;
+
+    // One bit per party slot
+    allowedMons = &gPartyMenu.data[0];
+    *allowedMons = 0;
+    if (gSpecialVar_0x8005 == 0)
     {
-        u8 i;
-
-        ptr = &gPartyMenu.data[0];
-        gPartyMenu.data[0] = 0;
-        if (gSpecialVar_0x8005 == 0)
-        {
-            for (i = 0; i < gPlayerPartyCount; i++)
-                *ptr += IsMonAllowedInPokemonJump(&gPlayerParty[i]) << i;
-        }
-        else
-        {
-            for (i = 0; i < gPlayerPartyCount; i++)
-                *ptr += IsMonAllowedInDodrioBerryPicking(&gPlayerParty[i]) << i;
-        }
+        for (i = 0; i < gPlayerPartyCount; i++)
+            *allowedMons += IsMonAllowedInPokemonJump(&gPlayerParty[i]) << i;
+    }
+    else
+    {
+        for (i = 0; i < gPlayerPartyCount; i++)
+            *allowedMons += IsMonAllowedInDodrioBerryPicking(&gPlayerParty[i]) << i;
     }
 }
 
@@ -2149,19 +2142,20 @@ static u16 *GetPartyMenuPalBufferPtr(u8 paletteId)
 
 static void BlitBitmapToPartyWindow(u8 windowId, const u8 *b, u8 c, u8 x, u8 y, u8 width, u8 height)
 {
-    u8 *pixels = AllocZeroed(height * width * 32);
+    u8 *pixels;
     u8 i, j;
 
-    if (pixels != NULL)
+    pixels = AllocZeroed(height * width * 32);
+    if (pixels == NULL)
+        return;
+
+    for (i = 0; i < height; i++)
     {
-        for (i = 0; i < height; i++)
-        {
-            for (j = 0; j < width; j++)
-                CpuCopy16(GetPartyMenuBgTile(b[x + j + ((y + i) * c)]), &pixels[(i * width + j) * 32], 32);
-        }
-        BlitBitmapToWindow(windowId, pixels, x * 8, y * 8, width * 8, height * 8);
-        Free(pixels);
+        for (j = 0; j < width; j++)
+            CpuCopy16(GetPartyMenuBgTile(b[x + j + ((y + i) * c)]), &pixels[(i * width + j) * 32], 32);
     }
+    BlitBitmapToWindow(windowId, pixels, x * 8, y * 8, width * 8, height * 8);
+    Free(pixels);
 }
 
 static void BlitBitmapToPartyWindow_LeftColumn(u8 windowId, u8 x, u8 y, u8 width, u8 height, bool8 hideHP)
@@ -2638,7 +2632,7 @@ static void SetPartyMonFieldSelectionActions(struct Pokemon *mons, u8 slotId)
 
 static u8 GetPartyMenuActionsType(struct Pokemon *mon)
 {
-    u32 actionType;
+    u8 actionType;
 
     switch (gPartyMenu.menuType)
     {
@@ -2654,19 +2648,21 @@ static u8 GetPartyMenuActionsType(struct Pokemon *mon)
     case PARTY_MENU_TYPE_CHOOSE_HALF:
         switch (GetPartySlotEntryStatus(gPartyMenu.slotId))
         {
-        default: // Not eligible
-            actionType = ACTIONS_SUMMARY_ONLY;
-            break;
         case 0: // Eligible
             actionType = ACTIONS_ENTER;
             break;
         case 1: // Already selected
             actionType = ACTIONS_NO_ENTRY;
             break;
+        default: // Not eligible
+            actionType = ACTIONS_SUMMARY_ONLY;
         }
         break;
     case PARTY_MENU_TYPE_DAYCARE:
-        actionType = (GetMonData(mon, MON_DATA_IS_EGG)) ? ACTIONS_SUMMARY_ONLY : ACTIONS_STORE;
+        if (GetMonData(mon, MON_DATA_IS_EGG))
+            actionType = ACTIONS_SUMMARY_ONLY;
+        else
+            actionType = ACTIONS_STORE;
         break;
     case PARTY_MENU_TYPE_UNION_ROOM_REGISTER:
         actionType = ACTIONS_REGISTER;
@@ -3092,7 +3088,7 @@ static void CursorCb_Give(u8 taskId)
 
 static void CB2_SelectBagItemToGive(void)
 {
-    if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE == FALSE)
+    if (CurrentBattlePyramidLocation() == PYRAMID_LOCATION_NONE)
         GoToBagMenu(ITEMMENULOCATION_PARTY, POCKETS_COUNT, CB2_GiveHoldItem);
     else
         GoToBattlePyramidBagMenu(PYRAMIDBAG_LOC_PARTY, CB2_GiveHoldItem);
@@ -3701,8 +3697,8 @@ static void Task_HandleSpinTradeYesNoInput(u8 taskId)
 
 static void CursorCb_FieldMove(u8 taskId)
 {
-    u8 fieldMove = sPartyMenuInternal->actions[Menu_GetCursorPos()] - MENU_FIELD_MOVES;
     const struct MapHeader *mapHeader;
+    u8 fieldMove = sPartyMenuInternal->actions[Menu_GetCursorPos()] - MENU_FIELD_MOVES;
 
     PlaySE(SE_SELECT);
     if (sFieldMoveCursorCallbacks[fieldMove].fieldMoveFunc == NULL)
@@ -3716,66 +3712,67 @@ static void CursorCb_FieldMove(u8 taskId)
             DisplayPartyMenuStdMessage(PARTY_MSG_CANT_USE_HERE);
         else
             DisplayPartyMenuStdMessage(sFieldMoveCursorCallbacks[fieldMove].msgId);
-
         gTasks[taskId].func = Task_CancelAfterAorBPress;
+        return;
     }
-    else
+
+    // All field moves up to WATERFALL are HMs
+    if (fieldMove <= FIELD_MOVE_WATERFALL)
     {
-        // All field moves before WATERFALL are HMs.
-        if (fieldMove <= FIELD_MOVE_WATERFALL && FlagGet(FLAG_BADGE01_GET + fieldMove) != TRUE)
+        if (FlagGet(FLAG_BADGE01_GET + fieldMove) != TRUE)
         {
             DisplayPartyMenuMessage(gText_CantUseUntilNewBadge, TRUE);
             gTasks[taskId].func = Task_ReturnToChooseMonAfterText;
+            return;
         }
-        else if (sFieldMoveCursorCallbacks[fieldMove].fieldMoveFunc() == TRUE)
+    }
+
+    if (sFieldMoveCursorCallbacks[fieldMove].fieldMoveFunc() == TRUE)
+    {
+        switch (fieldMove)
         {
-            switch (fieldMove)
-            {
-            case FIELD_MOVE_MILK_DRINK:
-            case FIELD_MOVE_SOFT_BOILED:
-                ChooseMonForSoftboiled(taskId);
-                break;
-            case FIELD_MOVE_TELEPORT:
-                mapHeader = Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->lastHealLocation.mapGroup, gSaveBlock1Ptr->lastHealLocation.mapNum);
-                GetMapNameGeneric(gStringVar1, mapHeader->regionMapSectionId);
-                StringExpandPlaceholders(gStringVar4, gText_ReturnToHealingSpot);
-                DisplayFieldMoveExitAreaMessage(taskId);
-                sPartyMenuInternal->data[0] = fieldMove;
-                break;
-            case FIELD_MOVE_DIG:
-                mapHeader = Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->escapeWarp.mapGroup, gSaveBlock1Ptr->escapeWarp.mapNum);
-                GetMapNameGeneric(gStringVar1, mapHeader->regionMapSectionId);
-                StringExpandPlaceholders(gStringVar4, gText_EscapeFromHere);
-                DisplayFieldMoveExitAreaMessage(taskId);
-                sPartyMenuInternal->data[0] = fieldMove;
-                break;
-            case FIELD_MOVE_FLY:
-                gPartyMenu.exitCallback = CB2_OpenFlyMap;
-                Task_ClosePartyMenu(taskId);
-                break;
-            default:
-                gPartyMenu.exitCallback = CB2_ReturnToField;
-                Task_ClosePartyMenu(taskId);
-                break;
-            }
+        case FIELD_MOVE_MILK_DRINK:
+        case FIELD_MOVE_SOFT_BOILED:
+            ChooseMonForSoftboiled(taskId);
+            break;
+        case FIELD_MOVE_TELEPORT:
+            mapHeader = Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->lastHealLocation.mapGroup, gSaveBlock1Ptr->lastHealLocation.mapNum);
+            GetMapNameGeneric(gStringVar1, mapHeader->regionMapSectionId);
+            StringExpandPlaceholders(gStringVar4, gText_ReturnToHealingSpot);
+            DisplayFieldMoveExitAreaMessage(taskId);
+            sPartyMenuInternal->data[0] = fieldMove;
+            break;
+        case FIELD_MOVE_DIG:
+            mapHeader = Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->escapeWarp.mapGroup, gSaveBlock1Ptr->escapeWarp.mapNum);
+            GetMapNameGeneric(gStringVar1, mapHeader->regionMapSectionId);
+            StringExpandPlaceholders(gStringVar4, gText_EscapeFromHere);
+            DisplayFieldMoveExitAreaMessage(taskId);
+            sPartyMenuInternal->data[0] = fieldMove;
+            break;
+        case FIELD_MOVE_FLY:
+            gPartyMenu.exitCallback = CB2_OpenFlyMap;
+            Task_ClosePartyMenu(taskId);
+            break;
+        default:
+            gPartyMenu.exitCallback = CB2_ReturnToField;
+            Task_ClosePartyMenu(taskId);
         }
-        // Cant use Field Move
-        else
+    }
+    else
+    {
+        // Can't use the field move
+        switch (fieldMove)
         {
-            switch (fieldMove)
-            {
-            case FIELD_MOVE_SURF:
-                DisplayCantUseSurfMessage();
-                break;
-            case FIELD_MOVE_FLASH:
-                DisplayCantUseFlashMessage();
-                break;
-            default:
-                DisplayPartyMenuStdMessage(sFieldMoveCursorCallbacks[fieldMove].msgId);
-                break;
-            }
-            gTasks[taskId].func = Task_CancelAfterAorBPress;
+        case FIELD_MOVE_SURF:
+            DisplayCantUseSurfMessage();
+            break;
+        case FIELD_MOVE_FLASH:
+            DisplayCantUseFlashMessage();
+            break;
+        default:
+            DisplayPartyMenuStdMessage(sFieldMoveCursorCallbacks[fieldMove].msgId);
         }
+        gTasks[taskId].func = Task_CancelAfterAorBPress;
     }
 }
 
@@ -3928,14 +3925,14 @@ static bool8 SetUpFieldMove_Dive(void)
 static void CreatePartyMonIconSprite(struct Pokemon *mon, struct PartyMenuBox *menuBox, u32 slot)
 {
     bool32 handleDeoxys = TRUE;
-    u16 species2;
 
-    // If in a multi battle, show partners Deoxys icon as Normal forme
     if (IsMultiBattle() == TRUE && gMain.inBattle)
-        handleDeoxys = (sMultiBattlePartnersPartyMask[slot] ^ handleDeoxys) ? TRUE : FALSE;
-
-    species2 = GetMonData(mon, MON_DATA_SPECIES_OR_EGG);
-    CreatePartyMonIconSpriteParameterized(species2, GetMonData(mon, MON_DATA_PERSONALITY), menuBox, 1, handleDeoxys);
+    {
+        // Show the partner's Deoxys in its Normal Forme
+        if (sMultiBattlePartnersPartyMask[slot] == TRUE)
+            handleDeoxys = FALSE;
+    }
+    CreatePartyMonIconSpriteParameterized(GetMonData(mon, MON_DATA_SPECIES_OR_EGG), GetMonData(mon, MON_DATA_PERSONALITY), menuBox, 1, handleDeoxys);
     UpdatePartyMonHPBar(menuBox->monSpriteId, mon);
 }
 
@@ -4004,13 +4001,13 @@ static void SpriteCB_BouncePartyMonIcon(struct Sprite *sprite)
 {
     u8 animCmd = UpdateMonIconFrame(sprite);
 
-    if (animCmd != 0)
-    {
-        if (animCmd & 1) // % 2 also matches
-            sprite->y2 = -3;
-        else
-            sprite->y2 = 1;
-    }
+    if (animCmd == 0)
+        return;
+
+    if (animCmd & 1)
+        sprite->y2 = -3;
+    else
+        sprite->y2 = 1;
 }
 
 static void SpriteCB_UpdatePartyMonIcon(struct Sprite *sprite)
@@ -4228,12 +4225,14 @@ static void LoadPartyMenuAilmentGfx(void)
 
 void CB2_ShowPartyMenuForItemUse(void)
 {
-    MainCallback callback = CB2_ReturnToBagMenu;
-    u8 partyLayout;
-    u8 menuType;
-    u8 i;
-    u8 msgId;
+    MainCallback callback;
     TaskFunc task;
+    u8 menuType;
+    u8 partyLayout;
+    u8 msgId;
+    u8 i;
+
+    callback = CB2_ReturnToBagMenu;
 
     if (gMain.inBattle)
     {
@@ -4248,6 +4247,7 @@ void CB2_ShowPartyMenuForItemUse(void)
 
     if (GetItemEffectType(gSpecialVar_ItemId) == ITEM_EFFECT_SACRED_ASH)
     {
+        // Start the cursor on the first fainted Pokémon
         gPartyMenu.slotId = 0;
         for (i = 0; i < PARTY_SIZE; i++)
         {
@@ -4262,11 +4262,14 @@ void CB2_ShowPartyMenuForItemUse(void)
     }
     else
     {
-        if (GetPocketByItemId(gSpecialVar_ItemId) == POCKET_TM_HM)
+        switch (GetPocketByItemId(gSpecialVar_ItemId))
+        {
+        case POCKET_TM_HM:
             msgId = PARTY_MSG_TEACH_WHICH_MON;
-        else
+            break;
+        default:
             msgId = PARTY_MSG_USE_ON_WHICH_MON;
-
+        }
         task = Task_HandleChooseMonInput;
     }
 
@@ -4275,7 +4278,7 @@ void CB2_ShowPartyMenuForItemUse(void)
 
 static void CB2_ReturnToBagMenu(void)
 {
-    if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE == FALSE)
+    if (CurrentBattlePyramidLocation() == PYRAMID_LOCATION_NONE)
         GoToBagMenu(ITEMMENULOCATION_LAST, POCKETS_COUNT, NULL);
     else
         GoToBattlePyramidBagMenu(PYRAMIDBAG_LOC_PREV, gPyramidBagMenuState.exitCallback);
@@ -4395,10 +4398,13 @@ static bool8 ExecuteTableBasedItemEffect_(u8 partyMonIndex, u16 item, u8 monMove
 
 void ItemUseCB_Medicine(u8 taskId, TaskFunc task)
 {
+    struct Pokemon *mon;
+    u16 item;
     u16 hp = 0;
-    struct Pokemon *mon = &gPlayerParty[gPartyMenu.slotId];
-    u16 item = gSpecialVar_ItemId;
-    bool8 canHeal, cannotUse;
+    bool8 cannotUse = FALSE, canHeal = FALSE;
+
+    mon = &gPlayerParty[gPartyMenu.slotId];
+    item = gSpecialVar_ItemId;
 
     if (NotUsingHPEVItemOnShedinja(mon, item) == FALSE)
     {
@@ -5563,6 +5569,8 @@ static void TryGiveMailToSelectedMon(u8 taskId)
     gTasks[taskId].func = Task_UpdateHeldItemSpriteAndClosePartyMenu;
 }
 
+// The argument says what the selection is for (0 for multi battles, 3 for the Union Room),
+// but it's never stored
 void InitChooseHalfPartyForBattle(u8 unused)
 {
     ClearSelectedPartyOrder();
@@ -5799,16 +5807,21 @@ static u8 GetPartyMenuActionsTypeInBattle(struct Pokemon *mon)
 
 static bool8 TrySwitchInPokemon(void)
 {
-    u8 slot = GetCursorSelectionMonId();
+    u8 i = 0;
+    u8 slot, battler;
     u8 newSlot;
-    u8 i;
 
-    // In a multi battle, slots 1, 4, and 5 are the partner's Pokémon
-    if (IsMultiBattle() == TRUE && (slot == 1 || slot == 4 || slot == 5))
+    slot = GetCursorSelectionMonId();
+
+    if (IsMultiBattle() == TRUE)
     {
-        StringCopy(gStringVar1, GetTrainerPartnerName());
-        StringExpandPlaceholders(gStringVar4, gText_CantSwitchWithAlly);
-        return FALSE;
+        // Slots 1, 4, and 5 are the partner's Pokémon
+        if (slot == 1 || slot == 4 || slot == 5)
+        {
+            StringCopy(gStringVar1, GetTrainerPartnerName());
+            StringExpandPlaceholders(gStringVar4, gText_CantSwitchWithAlly);
+            return FALSE;
+        }
     }
     if (GetMonData(&gPlayerParty[slot], MON_DATA_HP) == 0)
     {
@@ -5843,8 +5856,8 @@ static bool8 TrySwitchInPokemon(void)
     }
     if (gPartyMenu.action == PARTY_ACTION_CANT_SWITCH)
     {
-        u8 currBattler = gBattlerInMenuId;
-        GetMonNickname(&gPlayerParty[GetPartyIdFromBattlePartyId(gBattlerPartyIndexes[currBattler])], gStringVar1);
+        battler = gBattlerInMenuId;
+        GetMonNickname(&gPlayerParty[GetPartyIdFromBattlePartyId(gBattlerPartyIndexes[battler])], gStringVar1);
         StringExpandPlaceholders(gStringVar4, gText_PkmnCantSwitchOut);
         return FALSE;
     }
@@ -5868,19 +5881,19 @@ static void BufferBattlePartyOrder(u8 *partyBattleOrder, u8 flankId)
 
     if (IsMultiBattle() == TRUE)
     {
-        // Party ids are packed in 4 bits at a time
-        // i.e. the party id order below would be 0, 3, 5, 4, 2, 1, and the two parties would be 0,5,4 and 3,2,1
+        // Party ids are packed 2 to a byte, with the earlier slot in the high 4 bits.
+        // The player's own 3 Pokémon always come first.
         if (flankId != 0)
         {
-            partyBattleOrder[0] = 0 | (3 << 4);
-            partyBattleOrder[1] = 5 | (4 << 4);
-            partyBattleOrder[2] = 2 | (1 << 4);
+            partyBattleOrder[0] = (3 << 4);
+            partyBattleOrder[1] = (4 << 4) | 5;
+            partyBattleOrder[2] = (1 << 4) | 2;
         }
         else
         {
-            partyBattleOrder[0] = 3 | (0 << 4);
-            partyBattleOrder[1] = 2 | (1 << 4);
-            partyBattleOrder[2] = 5 | (4 << 4);
+            partyBattleOrder[0] = 3;
+            partyBattleOrder[1] = (1 << 4) | 2;
+            partyBattleOrder[2] = (4 << 4) | 5;
         }
         return;
     }
@@ -5912,7 +5925,7 @@ static void BufferBattlePartyOrder(u8 *partyBattleOrder, u8 flankId)
         }
     }
     for (i = 0; i < (int)ARRAY_COUNT(gBattlePartyCurrentOrder); i++)
-        partyBattleOrder[i] = (partyIds[0 + (i * 2)] << 4) | partyIds[1 + (i * 2)];
+        partyBattleOrder[i] = (partyIds[i * 2] << 4) | partyIds[i * 2 + 1];
 }
 
 void BufferBattlePartyCurrentOrderBySide(u8 battler, u8 flankId)
@@ -5943,15 +5956,15 @@ static void BufferBattlePartyOrderBySide(u8 *partyBattleOrder, u8 flankId, u8 ba
     {
         if (flankId != 0)
         {
-            partyBattleOrder[0] = 0 | (3 << 4);
-            partyBattleOrder[1] = 5 | (4 << 4);
-            partyBattleOrder[2] = 2 | (1 << 4);
+            partyBattleOrder[0] = (3 << 4);
+            partyBattleOrder[1] = (4 << 4) | 5;
+            partyBattleOrder[2] = (1 << 4) | 2;
         }
         else
         {
-            partyBattleOrder[0] = 3 | (0 << 4);
-            partyBattleOrder[1] = 2 | (1 << 4);
-            partyBattleOrder[2] = 5 | (4 << 4);
+            partyBattleOrder[0] = 3;
+            partyBattleOrder[1] = (1 << 4) | 2;
+            partyBattleOrder[2] = (4 << 4) | 5;
         }
         return;
     }
@@ -5983,69 +5996,68 @@ static void BufferBattlePartyOrderBySide(u8 *partyBattleOrder, u8 flankId, u8 ba
         }
     }
 
-    for (i = 0; i < 3; i++)
-        partyBattleOrder[i] = (partyIndexes[0 + (i * 2)] << 4) | partyIndexes[1 + (i * 2)];
+    for (i = 0; i < (int)ARRAY_COUNT(gBattlePartyCurrentOrder); i++)
+        partyBattleOrder[i] = (partyIndexes[i * 2] << 4) | partyIndexes[i * 2 + 1];
 }
 
 void SwitchPartyOrderLinkMulti(u8 battler, u8 slot, u8 slot2)
 {
+    int i, j = 0;
     u8 partyIds[PARTY_SIZE];
-    u8 tempSlot = 0;
-    int i, j;
+    u8 partyIdBuffer, tempSlot = 0;
     u8 *partyBattleOrder;
-    u8 partyIdBuffer;
 
-    if (IsMultiBattle())
+    if (IsMultiBattle() == FALSE)
+        return;
+
+    partyBattleOrder = gBattleStruct->battlerPartyOrders[battler];
+    for (i = 0, j = 0; i < PARTY_SIZE / 2; i++)
     {
-        partyBattleOrder = gBattleStruct->battlerPartyOrders[battler];
-        for (i = j = 0; i < PARTY_SIZE / 2; j++, i++)
+        partyIds[j++] = partyBattleOrder[i] >> 4;
+        partyIds[j++] = partyBattleOrder[i] & 0xF;
+    }
+
+    partyIdBuffer = partyIds[slot2];
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        if (partyIds[i] == slot)
         {
-            partyIds[j] = partyBattleOrder[i] >> 4;
-            j++;
-            partyIds[j] = partyBattleOrder[i] & 0xF;
-        }
-        partyIdBuffer = partyIds[slot2];
-        for (i = 0; i < PARTY_SIZE; i++)
-        {
-            if (partyIds[i] == slot)
-            {
-                tempSlot = partyIds[i];
-                partyIds[i] = partyIdBuffer;
-                break;
-            }
-        }
-        if (i != PARTY_SIZE)
-        {
-            partyIds[slot2] = tempSlot;
-            partyBattleOrder[0] = (partyIds[0] << 4) | partyIds[1];
-            partyBattleOrder[1] = (partyIds[2] << 4) | partyIds[3];
-            partyBattleOrder[2] = (partyIds[4] << 4) | partyIds[5];
+            tempSlot = partyIds[i];
+            partyIds[i] = partyIdBuffer;
+            break;
         }
     }
+    if (i == PARTY_SIZE)
+        return;
+
+    partyIds[slot2] = tempSlot;
+    partyBattleOrder[0] = (partyIds[0] << 4) | partyIds[1];
+    partyBattleOrder[1] = (partyIds[2] << 4) | partyIds[3];
+    partyBattleOrder[2] = (partyIds[4] << 4) | partyIds[5];
 }
 
 static u8 GetPartyIdFromBattleSlot(u8 slot)
 {
-    u8 modResult = slot & 1;
-    u8 retVal;
+    bool32 modResult = slot & 1;
+    u8 partyId;
 
     slot /= 2;
     if (modResult != 0)
-        retVal = gBattlePartyCurrentOrder[slot] & 0xF;
+        partyId = gBattlePartyCurrentOrder[slot] & 0xF;
     else
-        retVal = gBattlePartyCurrentOrder[slot] >> 4;
-    return retVal;
+        partyId = gBattlePartyCurrentOrder[slot] >> 4;
+    return partyId;
 }
 
-static void SetPartyIdAtBattleSlot(u8 slot, u8 setVal)
+static void SetPartyIdAtBattleSlot(u8 slot, u8 partyId)
 {
     bool32 modResult = slot & 1;
 
     slot /= 2;
     if (modResult != 0)
-        gBattlePartyCurrentOrder[slot] = (gBattlePartyCurrentOrder[slot] & 0xF0) | setVal;
+        gBattlePartyCurrentOrder[slot] = (gBattlePartyCurrentOrder[slot] & 0xF0) | partyId;
     else
-        gBattlePartyCurrentOrder[slot] = (gBattlePartyCurrentOrder[slot] & 0xF) | (setVal << 4);
+        gBattlePartyCurrentOrder[slot] = (gBattlePartyCurrentOrder[slot] & 0xF) | (partyId << 4);
 }
 
 void SwitchPartyMonSlots(u8 slot, u8 slot2)
@@ -6059,18 +6071,14 @@ u8 GetPartyIdFromBattlePartyId(u8 battlePartyId)
 {
     u8 i, j;
 
-    for (j = i = 0; i < (int)ARRAY_COUNT(gBattlePartyCurrentOrder); j++, i++)
+    for (i = 0, j = 0; i < (int)ARRAY_COUNT(gBattlePartyCurrentOrder); i++)
     {
-        if ((gBattlePartyCurrentOrder[i] >> 4) != battlePartyId)
-        {
-            j++;
-            if ((gBattlePartyCurrentOrder[i] & 0xF) == battlePartyId)
-                return j;
-        }
-        else
-        {
+        if ((gBattlePartyCurrentOrder[i] >> 4) == battlePartyId)
             return j;
-        }
+        j++;
+        if ((gBattlePartyCurrentOrder[i] & 0xF) == battlePartyId)
+            return j;
+        j++;
     }
     return 0;
 }
