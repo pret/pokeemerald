@@ -53,5 +53,11 @@ u16 MysteryGift_GetCardStat(u32 stat);
 void MysteryGift_DisableStats(void);
 bool32 MysteryGift_TryEnableStatsByFlagId(u16 flagId);
 void MysteryGift_TryIncrementStat(u32 stat, u32 trainerId);
+#ifdef DEBUG
+bool32 DebugTestUpdateCount(void);
+void MysteryGift_DebugSetCard(u32 type);
+void MysteryGift_DebugSetNews(u32 type);
+bool32 MysteryGift_DebugSetStamp(u32 type);
+#endif
 
 #endif //GUARD_MYSTERY_GIFT_H

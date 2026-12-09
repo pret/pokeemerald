@@ -1,5 +1,8 @@
 #include "global.h"
 #include "new_game.h"
+#ifdef DEBUG
+#include "debug_menu.h"
+#endif
 #include "random.h"
 #include "pokemon.h"
 #include "roamer.h"
@@ -45,6 +48,13 @@
 #include "mystery_gift.h"
 #include "union_room_chat.h"
 #include "constants/items.h"
+#ifdef DEBUG
+#include "clock.h"
+#include "constants/moves.h"
+#include "constants/species.h"
+#include "script_pokemon_util.h"
+#include "start_menu.h"
+#endif
 
 extern const u8 EventScript_ResetAllMapFlags[];
 
@@ -53,7 +63,7 @@ static void WarpToTruck(void);
 static void ResetMiniGamesRecords(void);
 
 EWRAM_DATA bool8 gDifferentSaveFile = FALSE;
-EWRAM_DATA bool8 gEnableContestDebugging = FALSE;
+EWRAM_DATA bool8 gDebugMainFlag = FALSE;
 
 static const struct ContestWinner sContestWinnerPicDummy =
 {
@@ -100,7 +110,7 @@ static void SetDefaultOptions(void)
 
 static void ClearPokedexFlags(void)
 {
-    gUnusedPokedexU8 = 0;
+    gPokedexDebugFlag = FALSE;
     memset(&gSaveBlock2Ptr->pokedex.owned, 0, sizeof(gSaveBlock2Ptr->pokedex.owned));
     memset(&gSaveBlock2Ptr->pokedex.seen, 0, sizeof(gSaveBlock2Ptr->pokedex.seen));
 }
@@ -124,6 +134,41 @@ static void ClearFrontierRecord(void)
     gSaveBlock2Ptr->frontier.opponentNames[1][0] = EOS;
 }
 
+#ifdef DEBUG
+static const s8 sDebugMap[][2] =
+{
+    {MAP_GROUP(MAP_INSIDE_OF_TRUCK), MAP_NUM(MAP_INSIDE_OF_TRUCK)},
+    {MAP_GROUP(MAP_OLDALE_TOWN_POKEMON_CENTER_2F), MAP_NUM(MAP_OLDALE_TOWN_POKEMON_CENTER_2F)},
+    {MAP_GROUP(MAP_LITTLEROOT_TOWN), MAP_NUM(MAP_LITTLEROOT_TOWN)},
+    {MAP_GROUP(MAP_LITTLEROOT_TOWN_BRENDANS_HOUSE_2F), MAP_NUM(MAP_LITTLEROOT_TOWN_BRENDANS_HOUSE_2F)},
+    {MAP_GROUP(MAP_BATTLE_FRONTIER_OUTSIDE_EAST), MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST)},
+};
+
+static const s8 sDebugMapXY[][2] =
+{
+    {-1, -1},
+    {-1, -1},
+    {-1, -1},
+    {-1, -1},
+    {16, 16},
+};
+
+void DebugSetNextMap(void)
+{
+    u8 no;
+    for (no = 0; no < ARRAY_COUNT(sDebugMap); no++)
+    {
+        if (sDebugMap[no][0] == gSaveBlock1Ptr->location.mapGroup
+                && sDebugMap[no][1] == gSaveBlock1Ptr->location.mapNum) break;
+    }
+    no++;
+    if (no >= ARRAY_COUNT(sDebugMap)) no = 0;
+
+    SetWarpDestination(sDebugMap[no][0], sDebugMap[no][1], WARP_ID_NONE, sDebugMapXY[no][0], sDebugMapXY[no][1]);
+
+}
+#endif
+
 static void WarpToTruck(void)
 {
     SetWarpDestination(MAP_GROUP(MAP_INSIDE_OF_TRUCK), MAP_NUM(MAP_INSIDE_OF_TRUCK), WARP_ID_NONE, -1, -1);
@@ -139,6 +184,9 @@ void Sav2_ClearSetDefault(void)
 void ResetMenuAndMonGlobals(void)
 {
     gDifferentSaveFile = FALSE;
+#ifdef DEBUG
+    gDebugMainFlag = FALSE;
+#endif
     ResetPokedexScrollPositions();
     ZeroPlayerPartyMons();
     ZeroEnemyPartyMons();
@@ -213,3 +261,59 @@ static void ResetMiniGamesRecords(void)
     ResetPokemonJumpRecords();
     CpuFill16(0, &gSaveBlock2Ptr->berryPick, sizeof(struct BerryPickingResults));
 }
+
+#ifdef DEBUG
+static void SetDefaultFirstMonMoves(void);
+
+static const u8 sForeignName[] = _("KRÖTE");
+
+void DebugInitGame(int type)
+{
+    gDebugMainFlag = TRUE;
+
+    NewGameInitData();
+
+    SetMoney(&gSaveBlock1Ptr->money, 999999);
+
+    FlagSet(FLAG_SYS_POKEMON_GET);
+    FlagSet(FLAG_SYS_POKEDEX_GET);
+    FlagSet(FLAG_SYS_POKENAV_GET);
+    FlagSet(FLAG_SYS_B_DASH);
+
+    gSaveBlock2Ptr->playerTrainerId[0] = Random() & 0xff;
+    gSaveBlock2Ptr->playerTrainerId[1] = Random() & 0xff;
+    gSaveBlock2Ptr->playerTrainerId[2] = Random() & 0xff;
+    gSaveBlock2Ptr->playerTrainerId[3] = Random() & 0xff;
+
+    ScriptGiveMon(SPECIES_TREECKO, 99, ITEM_NONE, 0, 0, 0);
+    if (type == DEBUG_START_FOREIGNER)
+        SetMonData(&gPlayerParty[0], MON_DATA_NICKNAME, sForeignName);
+    SetDefaultFirstMonMoves();
+
+    DebugSetDummyBoxData();
+
+    DebugGiveStartingItems();
+    SetDummyPokeblocks();
+
+    FlagSet(FLAG_UNLOCKED_TRENDY_SAYINGS);
+    UnlockRandomTrendySaying();
+
+    SetDexPokemonPokenavFlags();
+
+    InitTimeBasedEvents();
+}
+
+static void SetFirstMonMove(int pos, u16 move)
+{
+    SetMonData(gPlayerParty, MON_DATA_MOVE1 + pos, &move);
+    SetMonData(gPlayerParty, MON_DATA_PP1 + pos, &gBattleMoves[move].pp);
+}
+
+static void SetDefaultFirstMonMoves(void)
+{
+    SetFirstMonMove(0, MOVE_LEAF_BLADE);
+    SetFirstMonMove(1, MOVE_SURF);
+    SetFirstMonMove(2, MOVE_PSYCHIC);
+    SetFirstMonMove(3, MOVE_FALSE_SWIPE);
+}
+#endif

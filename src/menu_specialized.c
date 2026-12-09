@@ -219,6 +219,15 @@ u8 MailboxMenu_AddWindow(u8 windowIdx)
             template.width = GetMaxWidthInMenuTable(&gMailboxMailOptions[0], 4);
             sMailboxWindowIds[windowIdx] = AddWindow(&template);
         }
+#ifdef EU_CHANGES
+        else if (windowIdx == MAILBOXWIN_TITLE)
+        {
+            struct WindowTemplate template = sWindowTemplates_MailboxMenu[windowIdx];
+            s32 width = GetStringWidth(FONT_NORMAL, gText_Mailbox, 0);
+            template.width = (width + 9) / 8 + 2;
+            sMailboxWindowIds[windowIdx] = AddWindow(&template);
+        }
+#endif
         else // MAILBOXWIN_TITLE or MAILBOXWIN_LIST
         {
             sMailboxWindowIds[windowIdx] = AddWindow(&sWindowTemplates_MailboxMenu[windowIdx]);

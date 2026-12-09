@@ -431,8 +431,8 @@ static bool32 TryWriteTrainerHill_Internal(struct EReaderTrainerHillSet *hillSet
 {
     int i;
 
-    AGB_ASSERT_EX(hillSet->dummy == 0, "cereader_tool.c", 450);
-    AGB_ASSERT_EX(hillSet->id == 0, "cereader_tool.c", 452);
+    AGB_ASSERT_EX(hillSet->dummy == 0, "cereader_tool.c", 225);
+    AGB_ASSERT_EX(hillSet->id == 0, "cereader_tool.c", 226);
 
     memset(challenge, 0, SECTOR_SIZE);
     challenge->numTrainers = hillSet->numTrainers;
@@ -446,17 +446,26 @@ static bool32 TryWriteTrainerHill_Internal(struct EReaderTrainerHillSet *hillSet
             challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainerNum1 = hillSet->trainers[i].trainerNum;
             challenge->floors[i / HILL_TRAINERS_PER_FLOOR].map = hillSet->trainers[i].map;
             challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainers[0] = hillSet->trainers[i].trainer;
+#ifdef DEBUG
+            challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainers[0].facilityClass = hillSet->trainers[i].trainer.facilityClass % FACILITY_CLASSES_COUNT;
+#endif
         }
         else
         {
             challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainerNum2 = hillSet->trainers[i].trainerNum;
             challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainers[1] = hillSet->trainers[i].trainer;
+#ifdef DEBUG
+            challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainers[1].facilityClass = hillSet->trainers[i].trainer.facilityClass % FACILITY_CLASSES_COUNT;
+#endif
         }
     }
 
     if (i & 1)
     {
         challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainers[1] = sTrainerHillTrainerTemplates_JP[i / HILL_TRAINERS_PER_FLOOR];
+#ifdef DEBUG
+        challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainers[1].facilityClass = sTrainerHillTrainerTemplates_JP[i / HILL_TRAINERS_PER_FLOOR].facilityClass % FACILITY_CLASSES_COUNT;
+#endif
     }
 
     challenge->checksum = CalcByteArraySum((u8 *)challenge->floors, NUM_TRAINER_HILL_FLOORS * sizeof(struct TrainerHillFloor));

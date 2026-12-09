@@ -2270,6 +2270,12 @@ static void Task_CardOrNewsOverWireless(u8 taskId)
         data->incomingPlayerList = AllocZeroed(RFU_CHILD_MAX * sizeof(struct RfuIncomingPlayer));
         data->playerList = AllocZeroed(MAX_RFU_PLAYER_LIST_SIZE * sizeof(struct RfuPlayer));
         data->state = 1;
+#ifdef DEBUG
+        if (JOY_HELD(L_BUTTON))
+            data->showListMenu = TRUE;
+        else
+            data->showListMenu = FALSE;
+#endif
         break;
     case 1:
         MG_AddMessageTextPrinter(sText_SearchingForWirelessSystemWait);

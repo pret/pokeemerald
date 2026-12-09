@@ -8,6 +8,7 @@
 #include "contest_link.h"
 #include "contest_painting.h"
 #include "data.h"
+#include "debug_menu.h"
 #include "decompress.h"
 #include "dma3.h"
 #include "event_data.h"
@@ -136,7 +137,6 @@ static void LoadAllContestMonIcons(u8, u8);
 static void CreateResultsTextWindowSprites(void);
 static void TryCreateWirelessSprites(void);
 static void Task_StartShowContestResults(u8 taskId);
-static void CB2_StartShowContestResults(void);
 static void Task_ShowContestResults(u8);
 static void CB2_ShowContestResults(void);
 static void VBlankCB_ShowContestResults(void);
@@ -520,7 +520,7 @@ static void LoadAllContestMonNames(void)
     CopyBgTilemapBufferToVram(1);
 }
 
-static void CB2_StartShowContestResults(void)
+void CB2_StartShowContestResults(void)
 {
     gPaletteFade.bufferTransferDisabled = TRUE;
     SetVBlankCallback(NULL);
@@ -2475,8 +2475,19 @@ static void ExitContestPainting(void)
     SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
 }
 
+
 void ShowContestPainting(void)
 {
+#ifdef DEBUG
+    if (gDebugSkipContestJudging)
+    {
+        DebugSetHighScoreContest();
+        gCurContestWinnerIsForArtist = TRUE;
+        gCurContestWinnerSaveIdx = GetContestWinnerSaveIdx(CONTEST_SAVE_FOR_ARTIST, FALSE);
+        SaveContestWinner(CONTEST_RANK_MASTER);
+        gDebugSkipContestJudging = 0;
+    }
+#endif
     SetMainCallback2(CB2_ContestPainting);
     gMain.savedCallback = ExitContestPainting;
 }
@@ -2571,7 +2582,11 @@ bool8 GiveMonArtistRibbon(void)
 
 bool8 IsContestDebugActive(void)
 {
+#ifdef DEBUG
+    return gDebugSkipContestJudging;
+#else
     return FALSE; // gUnknown_0203856C in pokeruby
+#endif
 }
 
 void ShowContestEntryMonPic(void)

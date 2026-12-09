@@ -52,6 +52,16 @@ struct Decoration
     const u16 *tiles;
 };
 
+struct PlaceDecorationGraphicsDataBuffer
+{
+    const struct Decoration *decoration;
+    u16 tiles[0x40];
+    u8 image[0x800];
+    u16 palette[16];
+};
+
+extern struct PlaceDecorationGraphicsDataBuffer sPlaceDecorationGraphicsDataBuffer;
+
 extern const struct Decoration gDecorations[];
 extern u8 *gCurDecorationItems;
 extern u8 gCurDecorationIndex;
@@ -64,5 +74,6 @@ void ShowDecorationCategoriesWindow(u8 taskId);
 void CopyDecorationCategoryName(u8 *dest, u8 category);
 bool8 IsSelectedDecorInThePC(void);
 u8 AddDecorationIconObject(u8 decor, s16 x, s16 y, u8 priority, u16 tilesTag, u16 paletteTag);
+u8 gpu_pal_decompress_alloc_tag_and_upload(struct PlaceDecorationGraphicsDataBuffer *data, u8 decor);
 
 #endif //GUARD_DECORATION_H

@@ -20,4 +20,10 @@ u16 Random2(void);
 void SeedRng(u16 seed);
 void SeedRng2(u16 seed);
 
+extern bool8 gFixedRngFlag;
+
+#ifdef DEBUG
+extern u32 gRandomCallCount;
+#endif
+
 #endif // GUARD_RANDOM_H

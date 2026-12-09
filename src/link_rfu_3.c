@@ -6,6 +6,10 @@
 #include "random.h"
 #include "text.h"
 #include "event_data.h"
+#ifdef DEBUG
+#include "palette.h"
+#include "constants/rgb.h"
+#endif
 
 enum {
     WIRELESS_STATUS_ANIM_3_BARS,
@@ -17,6 +21,9 @@ enum {
 
 #define TAG_GFX_STATUS_INDICATOR 0xD431
 #define TAG_PAL_STATUS_INDICATOR 0xD432
+#ifdef DEBUG
+#define WIRELESS_STATUS_PLAYER_ID_COLOR 8
+#endif
 
 #define UNUSED_QUEUE_NUM_SLOTS 2
 #define UNUSED_QUEUE_SLOT_LENGTH 256
@@ -767,6 +774,10 @@ void CreateWirelessStatusIndicatorSprite(u8 x, u8 y)
     }
     else
     {
+#ifdef DEBUG
+        sprId = IndexOfSpritePaletteTag(sWirelessStatusIndicatorSpritePalette.tag);
+        FillPalette(RGB_BLACK, OBJ_PLTT_ID(sprId) + WIRELESS_STATUS_PLAYER_ID_COLOR + GetMultiplayerId(), sizeof(u16));
+#endif
         gWirelessStatusIndicatorSpriteId = CreateSprite(&sWirelessStatusIndicatorSpriteTemplate, x, y, 0);
         gSprites[gWirelessStatusIndicatorSpriteId].sValidator = STATUS_INDICATOR_ACTIVE;
         gSprites[gWirelessStatusIndicatorSpriteId].sTileStart = GetSpriteTileStartByTag(sWirelessStatusIndicatorSpriteSheet.tag);

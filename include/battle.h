@@ -396,7 +396,7 @@ struct BattleStruct
     u8 unused_4[2];
     u8 stringMoveType;
     u8 expGetterBattlerId;
-    u8 unused_5;
+    u8 debugTrainerPicId; // Only set by the debug battle menu
     u8 absentBattlerFlags;
     u8 palaceFlags; // First 4 bits are "is <= 50% HP and not asleep" for each battler, last 4 bits are selected moves to pass to AI
     u8 field_93; // related to choosing pokemon?
@@ -404,7 +404,8 @@ struct BattleStruct
     u8 wallyMovesState;
     u8 wallyWaitFrames;
     u8 wallyMoveFrames;
-    u8 lastTakenMove[MAX_BATTLERS_COUNT * 2 * 2]; // Last move that a battler was hit with. This field seems to erroneously take 16 bytes instead of 8.
+    u8 lastTakenMove[MAX_BATTLERS_COUNT * 2]; // Last move that a battler was hit with.
+    u16 debugMetronomeMove[MAX_BATTLERS_COUNT];
     u16 hpOnSwitchout[NUM_BATTLE_SIDES];
     u32 savedBattleTypeFlags;
     u8 abilityPreventingSwitchout;
@@ -422,7 +423,9 @@ struct BattleStruct
     u8 switchInItemsCounter;
     u8 arenaTurnCounter;
     u8 turnSideTracker;
-    u8 unused_6[3];
+    u8 debugAutoInputState;
+    u8 debugAutoInputTimer;
+    u8 debugAutoInputUnused;
     u8 givenExpMons; // Bits for enemy party's Pokémon that gave exp to player's party.
     u8 lastTakenMoveFrom[MAX_BATTLERS_COUNT * MAX_BATTLERS_COUNT * 2]; // a 3-D array [target][attacker][byte]
     u16 castformPalette[NUM_CASTFORM_FORMS][16];
@@ -436,7 +439,9 @@ struct BattleStruct
     u8 atkCancelerTracker;
     struct BattleTvMovePoints tvMovePoints;
     struct BattleTv tv;
-    u8 unused_7[0x28];
+    u8 unused_7[8];
+    u8 debugAiMoveSlot[MAX_BATTLERS_COUNT];
+    u8 unused_8[0x1C];
     u8 AI_monToSwitchIntoId[MAX_BATTLERS_COUNT];
     s8 arenaMindPoints[2];
     s8 arenaSkillPoints[2];

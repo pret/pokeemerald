@@ -6,6 +6,12 @@ void LaunchAnimationTaskForFrontSprite(struct Sprite *sprite, u8 frontAnimId);
 void StartMonSummaryAnimation(struct Sprite *sprite, u8 frontAnimId);
 void LaunchAnimationTaskForBackSprite(struct Sprite *sprite, u8 backAnimSet);
 void SetSpriteCB_MonAnimDummy(struct Sprite *sprite);
+#ifdef DEBUG
+extern const u8 gMonFrontAnimIdsTable[NUM_SPECIES - 1];
+extern const u8 gMonAnimationDelayTable[NUM_SPECIES - 1];
+void DebugDoMonFrontAnimation(struct Sprite *sprite, u16 species, u8 animId, u8 delay);
+void DebugDoMonBackAnimation(struct Sprite *sprite, u16 species, u8 animId);
+#endif
 
 // Pokémon back animation sets
 #define BACK_ANIM_NONE                         0

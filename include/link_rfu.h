@@ -162,6 +162,26 @@ struct RfuBackupQueue
 };
 
 // Stores data needed for the RFU on GF's end
+struct RfuDebug
+{
+    u8 unused0[4];
+    u16 vblankCount;
+    u16 recvCount;
+    u8 unused1[6];
+    vu8 unkFlag;
+    u8 childJoinCount;
+    u8 unused2[84];
+    u16 blockSendFailures;
+    u8 unused3[29];
+    u8 blockSendTime;
+    u8 unused4[12];
+    u16 sendCmdHistory[16][2];
+    u8 firstStrength[RFU_CHILD_MAX];
+    u16 firstChildId[RFU_CHILD_MAX];
+};
+
+extern struct RfuDebug gRfuDebug;
+
 struct RfuManager
 {
     /* 0x000 */ void (*callback)(void);
@@ -263,6 +283,7 @@ bool32 RfuMain1(void);
 bool32 RfuMain2(void);
 bool32 RfuHasErrored(void);
 bool32 IsRfuRecvQueueEmpty(void);
+u32 GetRfuSendQueueLength(void);
 u32 GetRfuRecvQueueLength(void);
 void RfuVSync(void);
 void RfuSetIgnoreError(bool32 enable);
@@ -328,5 +349,12 @@ void InitHostRfuGameData(struct RfuGameData *data, u8 activity, bool32 startedAc
 void CreateWirelessStatusIndicatorSprite(u8 x, u8 y);
 void DestroyWirelessStatusIndicatorSprite(void);
 void LoadWirelessStatusIndicatorSpriteGfx(void);
+#ifdef DEBUG
+u8 GetRfuFirstStrength(int id);
+u16 GetRfuFirstChildId(int n);
+void Task_DebugRfuQueueWatch(u8 taskId);
+u32 GetRfuCallback(void);
+u32 GetRfuStandbyFlags(void);
+#endif
 
 #endif //GUARD_LINK_RFU_H

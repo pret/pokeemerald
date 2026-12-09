@@ -1,4 +1,12 @@
 #include "global.h"
+#ifdef DEBUG
+#include "debug_menu_internal.h"
+#include "new_game.h"
+#include "load_save.h"
+#include "constants/region_map_sections.h"
+#include "constants/species.h"
+#include "constants/items.h"
+#endif
 #include "berry.h"
 #include "battle_tower.h"
 #include "easy_chat.h"
@@ -99,6 +107,21 @@ void SetMysteryEventScriptStatus(u32 status)
 {
     sMysteryEventScriptContext.mStatus = status;
 }
+
+#ifdef DEBUG
+static u32 ReadEventWord(const u8 *data)
+{
+    return data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24);
+}
+
+static void WriteEventWord(u8 *data, u32 value)
+{
+    data[0] = value & 0xff;
+    data[1] = (value >> 8) & 0xff;
+    data[2] = (value >> 16) & 0xff;
+    data[3] = (value >> 24) & 0xff;
+}
+#endif
 
 static int CalcRecordMixingGiftChecksum(void)
 {
@@ -398,3 +421,374 @@ bool8 MEScrCmd_crc(struct ScriptContext *ctx)
     }
     return TRUE;
 }
+
+#ifdef DEBUG
+extern const u8 gDebugEventEonTicket[];
+extern const u8 gDebugEventEonTicketEnd[];
+extern const u8 gDebugEventGiftMonScript[];
+extern const u8 gDebugEventGiftMonScriptEnd[];
+extern const u8 gDebugEventRibbon[];
+extern const u8 gDebugEventRibbonEnd[];
+extern const u8 gDebugEventBerryData[];
+extern const u8 gDebugEventBerry[];
+extern const u8 gDebugEventBerryEnd[];
+extern const u8 gDebugEventNationalDex[];
+extern const u8 gDebugEventNationalDexEnd[];
+extern const u8 gDebugEventRareWord[];
+extern const u8 gDebugEventRareWordEnd[];
+extern const u8 gDebugEventGiftMon[];
+extern const u8 gDebugEventGiftMonEnd[];
+extern const u8 gDebugEventMonData[];
+extern const u8 gDebugEventMailData[];
+extern const u8 gDebugEventResetRtc[];
+extern const u8 gDebugEventResetRtcEnd[];
+extern const u8 gDebugEventGymBerry[];
+extern const u8 gDebugEventGymBerryEnd[];
+extern const u8 gDebugEventDecoration[];
+extern const u8 gDebugEventDecorationEnd[];
+extern const u8 gDebugEventTrainer[];
+extern const u8 gDebugEventTrainerData[];
+extern const u8 gDebugEventTrainerEnd[];
+extern const u8 gDebugEventItem[];
+extern const u8 gDebugEventItemEnd[];
+extern const u8 gDebugEventItemCommand[];
+static int SetEventChecksum(u8 *data, const u8 *rom)
+{
+    u32 start, end;
+    u32 sum;
+    if (data[0] != 0x01)
+        return FALSE;
+    if (data[17] != 0x0f)
+        return FALSE;
+    if (ReadEventWord(&data[18]) != 0)
+        return FALSE;
+    start = ReadEventWord(&data[22]) - (u32)rom + (u32)data;
+    end = ReadEventWord(&data[26]) - (u32)rom + (u32)data;
+    sum = CalcByteArraySum((const u8 *)start, end - start);
+    WriteEventWord(&data[18], sum);
+    return TRUE;
+}
+
+static int SetEventCRC(u8 *data, const u8 *rom)
+{
+    u32 start, end;
+    u32 crc;
+    if (data[0] != 0x01)
+        return FALSE;
+    if (data[17] != 0x10)
+        return FALSE;
+    if (ReadEventWord(&data[18]) != 0)
+        return FALSE;
+    start = ReadEventWord(&data[22]) - (u32)rom + (u32)data;
+    end = ReadEventWord(&data[26]) - (u32)rom + (u32)data;
+    crc = CalcCRC16((const u8 *)start, end - start);
+    WriteEventWord(&data[18], crc);
+    return TRUE;
+}
+
+static u32 MakeEonTicketEvent(u8 *dst)
+{
+    u32 size;
+    size = gDebugEventEonTicketEnd - gDebugEventEonTicket;
+    memcpy(dst, gDebugEventEonTicket, size);
+    SetEventCRC(dst, gDebugEventEonTicket);
+    return size;
+}
+
+static u32 MakeRibbonEvent(u8 *dst)
+{
+    u32 size;
+    size = gDebugEventRibbonEnd - gDebugEventRibbon;
+    memcpy(dst, gDebugEventRibbon, size);
+    SetEventCRC(dst, gDebugEventRibbon);
+    return size;
+}
+
+static u32 MakeRareWordEvent(u8 *dst)
+{
+    u32 size;
+    size = gDebugEventRareWordEnd - gDebugEventRareWord;
+    memcpy(dst, gDebugEventRareWord, size);
+    SetEventCRC(dst, gDebugEventRareWord);
+    return size;
+}
+
+static u32 MakeNationalDexEvent(u8 *dst)
+{
+    u32 size;
+    size = gDebugEventNationalDexEnd - gDebugEventNationalDex;
+    memcpy(dst, gDebugEventNationalDex, size);
+    SetEventCRC(dst, gDebugEventNationalDex);
+    return size;
+}
+
+static u32 MakeResetRtcEvent(u8 *dst)
+{
+    u32 size;
+    size = gDebugEventResetRtcEnd - gDebugEventResetRtc;
+    memcpy(dst, gDebugEventResetRtc, size);
+    return size;
+}
+
+static u32 MakeGymBerryEvent(u8 *dst)
+{
+    u32 size;
+    size = gDebugEventGymBerryEnd - gDebugEventGymBerry;
+    memcpy(dst, gDebugEventGymBerry, size);
+    SetEventChecksum(dst, gDebugEventGymBerry);
+    return size;
+}
+
+static u32 MakeDecorationEvent(u8 *dst)
+{
+    u32 size;
+    // The donor subtracts the end address from itself and sends an empty decoration.
+    size = gDebugEventDecorationEnd - gDebugEventDecoration;
+    memcpy(dst, gDebugEventDecoration, size);
+    SetEventCRC(dst, gDebugEventDecoration);
+    return size;
+}
+
+static u32 MakeItemEvent(u8 *dst, u16 itemId)
+{
+    u32 size;
+    u8 *item;
+    size = gDebugEventItemEnd - gDebugEventItem;
+    memcpy(dst, gDebugEventItem, size);
+    item = gDebugEventItemCommand - gDebugEventItem + dst;
+    item += 3;
+    item[0] = itemId & 0xff;
+    item[1] = (itemId >> 8) & 0xff;
+    SetEventCRC(dst, gDebugEventItem);
+    return size;
+}
+
+static u32 MakePotionEvent(u8 *dst)
+{
+    return MakeItemEvent(dst, ITEM_POTION);
+}
+
+static u32 MakePokeBallEvent(u8 *dst)
+{
+    return MakeItemEvent(dst, ITEM_POKE_BALL);
+}
+
+static u32 MakeCheriBerryEvent(u8 *dst)
+{
+    return MakeItemEvent(dst, ITEM_CHERI_BERRY);
+}
+
+static u32 MakeTM01Event(u8 *dst)
+{
+    return MakeItemEvent(dst, ITEM_TM01);
+}
+
+static const u8 sSampleBerryName[] = _("EXTERN");
+static u32 MakeEnigmaBerryEvent(u8 *dst)
+{
+    int i;
+    u32 size;
+    u8 *seed;
+    u8 *src;
+    src = (u8 *)&gSaveBlock1Ptr->enigmaBerry;
+    seed = gDebugEventBerryData - gDebugEventBerry + dst;
+    size = (u32)gDebugEventBerryEnd - (u32)gDebugEventBerry;
+    SetDebugEnigmaBerry(sSampleBerryName, 0, 0);
+    for (i = 0; i < 0x1000; i++)
+        dst[i] = 0;
+    for (i = 0; i < size; i++)
+        dst[i] = gDebugEventBerry[i];
+    // The e-Reader reserves 0x530 bytes. Emerald only stores the smaller berry structure.
+    for (i = 0; i < sizeof(gSaveBlock1Ptr->enigmaBerry); i++)
+        seed[i] = src[i];
+
+    ClearEnigmaBerries();
+    SetEventChecksum(dst, gDebugEventBerry);
+    return size;
+}
+
+static const u8 sSampleOT[] = _("ENGLISH");
+static const u8 sSampleNickname[] = _("TOURNAMENT");
+static const u32 sSampleTrainerId = 9999;
+static const u8 sSampleTrainerName[] = _("CARD-E");
+static const u8 UNUSED sSampleMonName[] = _("POKEKKO");
+static void MakeSampleMon(struct Pokemon *mon, u16 species, u8 level, u16 itemId)
+{
+    u32 buf;
+    ZeroMonData(mon);
+    CreateMon(mon, species, level, USE_RANDOM_IVS, FALSE, 0, OT_ID_PRESET, sSampleTrainerId);
+    SetMonData(mon, MON_DATA_OT_NAME, sSampleOT);
+    SetMonData(mon, MON_DATA_NICKNAME, sSampleNickname);
+    buf = itemId;
+    SetMonData(mon, MON_DATA_HELD_ITEM, (u8 *)&buf);
+}
+
+static void MakeSampleMail(struct Pokemon *mon, struct Mail *mail)
+{
+    u8 buf[PLAYER_NAME_LENGTH + 1];
+    u16 itemId;
+    u32 id;
+    int i;
+    ClearMail(mail);
+    itemId = GetMonData(mon, MON_DATA_HELD_ITEM);
+    if (ItemIsMail(itemId) == 0)
+        return;
+    for (i = 0; i < MAIL_WORDS_COUNT; i++)
+        mail->words[i] = i + 1;
+    GetMonData(mon, MON_DATA_OT_NAME, buf);
+    StringCopyN(mail->playerName, buf, PLAYER_NAME_LENGTH + 1);
+    id = GetMonData(mon, MON_DATA_OT_ID);
+    SetTrainerId(id, mail->trainerId);
+    mail->species = SpeciesToMailSpecies(GetMonData(mon, MON_DATA_SPECIES), GetMonData(mon, MON_DATA_PERSONALITY));
+    mail->itemId = itemId;
+}
+
+static u32 MakeEggEvent(u8 *dst)
+{
+    const u8 *start = gDebugEventGiftMon;
+    const u8 *end = gDebugEventGiftMonEnd;
+    u32 size;
+    u8 *monData;
+    u8 *mailData;
+    struct Pokemon *mon = gEnemyParty;
+    struct Mail mail = {0};
+    u8 buf[POKEMON_NAME_LENGTH + 1];
+    size = (u32)end - (u32)start;
+    memcpy(dst, start, size);
+    MakeSampleMon(mon, SPECIES_PIKACHU, 5, 0);
+    buf[0] = 1;
+    SetMonData(mon, MON_DATA_IS_EGG, buf);
+    buf[0] = 3;
+    SetMonData(mon, MON_DATA_FRIENDSHIP, buf);
+    buf[0] = METLOC_FATEFUL_ENCOUNTER;
+    SetMonData(mon, MON_DATA_MET_LOCATION, buf);
+    StringCopyN(buf, gText_EggNickname, POKEMON_NAME_LENGTH + 1);
+    SetMonData(mon, MON_DATA_NICKNAME, buf);
+    monData = gDebugEventMonData - start + dst;
+    memcpy((void *)monData, (void *)mon, sizeof(struct Pokemon));
+    mailData = gDebugEventMailData - start + dst;
+    memcpy((void *)mailData, (void *)&mail, sizeof(struct Mail));
+    // The egg uses the same CRC-checked template as the regular gift.
+    SetEventCRC(dst, start);
+    return size;
+}
+
+static u32 MakeGiftMonEvent(u8 *dst)
+{
+    const u8 *start = gDebugEventGiftMon;
+    const u8 *end = gDebugEventGiftMonEnd;
+    u32 size;
+    u8 *monData;
+    u8 *mailData;
+    struct Pokemon *mon = gEnemyParty;
+    struct Mail mail;
+    size = (u32)end - (u32)start;
+    memcpy(dst, start, size);
+    MakeSampleMon(mon, SPECIES_UNOWN, 21, ITEM_DREAM_MAIL);
+    MakeSampleMail(mon, &mail);
+    monData = gDebugEventMonData - start + dst;
+    memcpy((void *)monData, (void *)mon, sizeof(struct Pokemon));
+    mailData = gDebugEventMailData - start + dst;
+    memcpy((void *)mailData, (void *)&mail, sizeof(struct Mail));
+    SetEventCRC(dst, start);
+    return size;
+}
+
+static void MakeSampleTrainerParty(void)
+{
+    struct Pokemon *p;
+    p = gPlayerParty;
+    MakeSampleMon(p + 0, SPECIES_CHARMELEON, 50, ITEM_QUICK_CLAW);
+    MakeSampleMon(p + 1, SPECIES_WARTORTLE, 50, ITEM_FOCUS_BAND);
+    MakeSampleMon(p + 2, SPECIES_IVYSAUR, 50, ITEM_LUM_BERRY);
+}
+
+static u32 MakeTrainerEvent(u8 *dst)
+{
+    u32 size, trainerAddr;
+    const u8 *start = gDebugEventTrainer;
+    const u8 *end = gDebugEventTrainerEnd;
+    struct BattleTowerEReaderTrainer trainer = {0};
+    size = (u32)end - (u32)start;
+    memcpy(dst, start, size);
+    SavePlayerParty();
+    MakeSampleTrainerParty();
+    DebugMakeEReaderTrainer(&trainer, sSampleTrainerName, sSampleTrainerId);
+    LoadPlayerParty();
+    trainerAddr = (u32)gDebugEventTrainerData - (u32)start + (u32)dst;
+    memcpy((void *)trainerAddr, (void *)&trainer, sizeof(trainer));
+    return size;
+}
+
+static const u8 sText_Ticket[] = _("Eon Ticket");
+static const u8 sText_Mon[] = _("Pokémon");
+static const u8 sText_Ribbon[] = _("Ribbon");
+static const u8 sText_Dex[] = _("National Dex");
+static const u8 sText_Word[] = _("Rare word");
+static const u8 sText_Egg[] = _("Egg");
+static const u8 sText_Berry[] = _("Enigma Berry");
+static const u8 sText_Trainer[] = _("Trainer");
+static const u8 sText_Rtc[] = _("RTC reset");
+static const u8 sText_GymBerry[] = _("Gym Berry");
+static const u8 sText_Decoration[] = _("Decoration");
+static const u8 sText_Potion[] = _("Potion");
+static const u8 sText_Ball[] = _("Poké Ball");
+static const u8 sText_CheriBerry[] = _("Cheri Berry");
+static const u8 sText_TM01[] = _("TM01");
+const struct DebugEventSample gDebugEventSamples[] = {
+    {
+        sText_Ticket,
+        MakeEonTicketEvent,
+    },
+    {
+        sText_Mon,
+        MakeGiftMonEvent,
+    },
+    {
+        sText_Ribbon,
+        MakeRibbonEvent,
+    },
+    {
+        sText_Dex,
+        MakeNationalDexEvent,
+    },
+    {
+        sText_Word,
+        MakeRareWordEvent,
+    },
+    {
+        sText_Egg,
+        MakeEggEvent,
+    },
+    {
+        sText_Berry,
+        MakeEnigmaBerryEvent,
+    },
+    {
+        sText_Trainer,
+        MakeTrainerEvent,
+    },
+    {
+        sText_Rtc,
+        MakeResetRtcEvent,
+    },
+    {
+        sText_GymBerry,
+        MakeGymBerryEvent,
+    },
+    {sText_Decoration, MakeDecorationEvent},
+    {sText_Potion, MakePotionEvent},
+    {sText_Ball, MakePokeBallEvent},
+    {sText_CheriBerry, MakeCheriBerryEvent},
+    {sText_TM01, MakeTM01Event},
+};
+
+const u8 gDebugEventSampleCount = ARRAY_COUNT(gDebugEventSamples);
+
+// Original ROM sample ranges, including the alternate script-based Pokemon gift.
+const u8 *const gDebugEventSampleRanges[][2] = {
+    {gDebugEventEonTicket, gDebugEventEonTicketEnd}, {gDebugEventGiftMonScript, gDebugEventGiftMonScriptEnd},
+    {gDebugEventRibbon, gDebugEventRibbonEnd},       {gDebugEventNationalDex, gDebugEventNationalDexEnd},
+    {gDebugEventRareWord, gDebugEventRareWordEnd},
+};
+#endif

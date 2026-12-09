@@ -16,7 +16,7 @@
 // get the sprite index of that player.
 #define UR_PLAYER_SPRITE_ID(leaderId, memberId) (MAX_RFU_PLAYERS * leaderId + memberId)
 
-static EWRAM_DATA struct UnionRoomObject *sUnionObjWork = NULL;
+static EWRAM_DATA struct UnionRoomObject *UnionObjWork = NULL;
 static EWRAM_DATA u32 sUnionObjRefreshTimer = 0;
 
 static u8 CreateTask_AnimateUnionRoomPlayers(void);
@@ -191,7 +191,10 @@ static bool32 SetUnionRoomPlayerEnterExitMovement(u32 leaderId, const u8 *moveme
     if (ObjectEventIsMovementOverridden(object))
         return FALSE;
     if (ObjectEventSetHeldMovement(object, *movement))
+    {
+        AGB_ASSERT_EX(0, "../../source/rfu_union_tool.c", 386);
         return FALSE;
+    }
     return TRUE;
 }
 
@@ -218,7 +221,8 @@ u8 InitUnionRoomPlayerObjects(struct UnionRoomObject *players)
     s32 i;
 
     sUnionObjRefreshTimer = 0;
-    sUnionObjWork = players;
+    UnionObjWork = players;
+    AGB_ASSERT_EX(UnionObjWork != NULL, "../../source/rfu_union_tool.c", 441);
     for (i = 0; i < MAX_UNION_ROOM_LEADERS; i++)
     {
         players[i].state = 0;
@@ -290,7 +294,8 @@ static bool32 AnimateUnionRoomPlayerSpawn(s8 *state, u32 leaderId, struct UnionR
 
 static bool32 SpawnGroupLeader(u32 leaderId, u32 gender, u32 id)
 {
-    struct UnionRoomObject *object = &sUnionObjWork[leaderId];
+    struct UnionRoomObject *object = &UnionObjWork[leaderId];
+    AGB_ASSERT_EX(UnionObjWork != NULL, "../../source/rfu_union_tool.c", 560);
     object->schedAnim = UNION_ROOM_SPAWN_IN;
     object->gfxId = GetUnionRoomPlayerGraphicsId(gender, id);
 
@@ -302,7 +307,8 @@ static bool32 SpawnGroupLeader(u32 leaderId, u32 gender, u32 id)
 
 static bool32 DespawnGroupLeader(u32 leaderId)
 {
-    struct UnionRoomObject *object = &sUnionObjWork[leaderId];
+    struct UnionRoomObject *object = &UnionObjWork[leaderId];
+    AGB_ASSERT_EX(UnionObjWork != NULL, "../../source/rfu_union_tool.c", 576);
     object->schedAnim = UNION_ROOM_SPAWN_OUT;
 
     if (object->state == 1)
@@ -356,14 +362,18 @@ static void AnimateUnionRoomPlayer(u32 leaderId, struct UnionRoomObject *object)
 static void Task_AnimateUnionRoomPlayers(u8 taskId)
 {
     s32 i;
+    AGB_ASSERT_EX(UnionObjWork != NULL, "../../source/rfu_union_tool.c", 642);
     for (i = 0; i < MAX_UNION_ROOM_LEADERS; i++)
-        AnimateUnionRoomPlayer(i, &sUnionObjWork[i]);
+        AnimateUnionRoomPlayer(i, &UnionObjWork[i]);
 }
 
 static u8 CreateTask_AnimateUnionRoomPlayers(void)
 {
     if (FuncIsActiveTask(Task_AnimateUnionRoomPlayers) == TRUE)
+    {
+        AGB_ASSERT_EX(0, "../../source/rfu_union_tool.c", 654);
         return NUM_TASKS;
+    }
     else
         return CreateTask(Task_AnimateUnionRoomPlayers, 5);
 }
@@ -386,7 +396,7 @@ void DestroyUnionRoomPlayerObjects(void)
             HideUnionRoomPlayer(i);
         }
     }
-    sUnionObjWork = NULL;
+    UnionObjWork = NULL;
     DestroyTask_AnimateUnionRoomPlayers();
 }
 
@@ -513,6 +523,9 @@ static void SpawnGroupLeaderAndMembers(u32 leaderId, struct RfuGameData *gameDat
     case ACTIVITY_NPCTALK | IN_UNION_ROOM:
         DespawnGroupLeader(leaderId);
         AssembleGroup(leaderId, gameData);
+        break;
+    default:
+        AGB_ASSERT_EX(0, "../../source/rfu_union_tool.c", 979);
         break;
     }
 }

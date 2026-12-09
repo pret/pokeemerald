@@ -15,6 +15,7 @@
 #include "menu.h"
 #include "malloc.h"
 #include "bg.h"
+#include "debug_menu.h"
 #include "gpu_regs.h"
 #include "coins.h"
 #include "strings.h"
@@ -27,6 +28,9 @@
 #include "constants/rgb.h"
 #include "constants/slot_machine.h"
 #include "constants/songs.h"
+#ifdef DEBUG
+#include "debug_message.h"
+#endif
 
 #define SLOTMACHINE_GFX_TILES 233
 #define MAX_BET 3
@@ -186,6 +190,7 @@ enum {
     SLOTTASK_WAIT_MSG_NO_MORE_COINS,
     SLOTTASK_END,
     SLOTTASK_FREE,
+    SLOTTASK_DEBUG_MENU,
 };
 enum
 {
@@ -411,6 +416,19 @@ struct SlotMachine
     /*0x5e*/ u16 winOut;
     /*0x60*/ u16 backupMapMusic;
     /*0x64*/ MainCallback prevMainCb;
+#ifdef DEBUG
+    s32 debugSpins;
+    s32 debugPayout;
+    s32 debugCherryHits;
+    s32 debugReplayHits;
+    s32 debugLotadHits;
+    s32 debugAzurillHits;
+    s32 debugPowerHits;
+    s32 debugRegularHits;
+    s32 debugBigHits;
+    s32 debugReelTimeHits;
+    s32 debugBigMatches;
+#endif
 };
 
 struct DigitalDisplaySprite
@@ -679,6 +697,22 @@ static EWRAM_DATA struct SpriteFrameImage *sImageTable_DigitalDisplay_DPad = NUL
 static EWRAM_DATA struct SpriteSheet *sReelBackgroundSpriteSheet = NULL;
 static EWRAM_DATA struct SpriteSheet *sSlotMachineSpritesheetsPtr = NULL;
 static EWRAM_DATA struct SlotMachine *sSlotMachine = NULL;
+#ifdef DEBUG
+static u8 sSlotDebugWindowId;
+static u8 sSlotDebugEnabled;
+static u8 sSlotDebugForceLottery;
+static u8 sSlotDebugForcedBias;
+static u8 sSlotDebugAuto;
+static s32 sSlotDebugAutoKeyWait;
+static void InitSlotDebugData(void);
+static void SlotDebugAddCount(s32 *count, s32 add);
+static void OpenSlotDebugMenu(void);
+static u8 IsSlotDebugMenuClosed(void);
+static u8 AddSlotDebugWindow(u8 left, u8 top, u8 width, u8 height);
+static void RemoveSlotDebugWindow(void);
+static bool8 SlotTask_WaitDebugMenu(struct Task *);
+static void CheckSlotDebugErrors(void);
+#endif
 
 // IWRAM bss
 static struct SpriteFrameImage *sImageTables_DigitalDisplay[NUM_DIG_DISPLAY_SPRITES];
@@ -844,6 +878,9 @@ static bool8 (*const sSlotTasks[])(struct Task *task) =
     [SLOTTASK_WAIT_MSG_NO_MORE_COINS] = SlotTask_WaitMsg_NoMoreCoins,
     [SLOTTASK_END]                    = SlotTask_EndGame,
     [SLOTTASK_FREE]                   = SlotTask_FreeDataStructures,
+#ifdef DEBUG
+    [SLOTTASK_DEBUG_MENU]             = SlotTask_WaitDebugMenu,
+#endif
 };
 
 static bool8 (*const sPayoutTasks[])(struct Task *task) =
@@ -1025,12 +1062,28 @@ static void Task_FadeToSlotMachine(u8 taskId)
 void PlaySlotMachine(u8 machineId, MainCallback exitCallback)
 {
     u8 taskId;
+#ifdef DEBUG
+    sSlotDebugEnabled = TRUE;
+#endif
 
     sSlotMachine = AllocZeroed(sizeof(*sSlotMachine));
     PlaySlotMachine_Internal(machineId, exitCallback);
     taskId = CreateTask(Task_FadeToSlotMachine, 0);
     gTasks[taskId].tState = 0;
 }
+
+#ifdef DEBUG
+void DebugPlaySlotMachine(u8 machineId, MainCallback exitCallback)
+{
+    u8 taskId;
+    sSlotDebugEnabled = TRUE;
+
+    sSlotMachine = AllocZeroed(sizeof(*sSlotMachine));
+    PlaySlotMachine_Internal(machineId, exitCallback);
+    taskId = CreateTask(Task_FadeToSlotMachine, 0);
+    gTasks[taskId].tState = 0;
+}
+#endif
 
 #undef tState
 
@@ -1039,6 +1092,9 @@ static void CB2_SlotMachineSetup(void)
     switch (gMain.state)
     {
         case 0:
+#ifdef DEBUG
+            sSlotDebugWindowId = WINDOW_NONE;
+#endif
             SlotMachineSetup_InitBgsWindows();
             InitSlotMachine();
             gMain.state++;
@@ -1219,6 +1275,9 @@ static void InitSlotMachine(void)
         sSlotMachine->reelPixelOffsets[i] = REEL_HEIGHT - sSlotMachine->reelPositions[i] * REEL_SYMBOL_HEIGHT;
         sSlotMachine->reelPixelOffsets[i] %= REEL_HEIGHT;
     }
+#ifdef DEBUG
+    InitSlotDebugData();
+#endif
     AlertTVThatPlayerPlayedSlotMachine(GetCoins());
 }
 
@@ -1337,8 +1396,16 @@ static bool8 SlotTask_AskInsertBet(struct Task *task)
 {
     CreateDigitalDisplayScene(DIG_DISPLAY_INSERT_BET);
     sSlotMachine->state = SLOTTASK_BET_INPUT;
+#ifdef DEBUG
+    if (sSlotDebugEnabled == FALSE || sSlotDebugAuto == FALSE)
+    {
+        if (sSlotMachine->coins >= MAX_COINS)
+            sSlotMachine->state = SLOTTASK_MSG_MAX_COINS;
+    }
+#else
     if (sSlotMachine->coins >= MAX_COINS)
         sSlotMachine->state = SLOTTASK_MSG_MAX_COINS;
+#endif
     return TRUE;
 }
 
@@ -1347,8 +1414,38 @@ static bool8 SlotTask_HandleBetInput(struct Task *task)
 {
     s16 i;
 
+#ifdef DEBUG
+    if (sSlotDebugEnabled && sSlotDebugAuto)
+    {
+        if (sSlotMachine->coins <= MAX_BET || JOY_HELD(B_BUTTON))
+        {
+            sSlotDebugAuto = FALSE;
+        }
+        else
+        {
+            LightenBetTiles(0);
+            LightenBetTiles(1);
+            LightenBetTiles(2);
+            sSlotMachine->coins -= MAX_BET;
+            sSlotMachine->bet = MAX_BET;
+            sSlotMachine->state = SLOTTASK_START_SPIN;
+            return FALSE;
+        }
+    }
+
+    if (sSlotDebugEnabled && JOY_NEW(START_BUTTON))
+    {
+        OpenSlotDebugMenu();
+        sSlotMachine->state = SLOTTASK_DEBUG_MENU;
+        return FALSE;
+    }
+#endif
+
     if (JOY_NEW(SELECT_BUTTON))
     {
+#ifdef DEBUG
+        RemoveSlotDebugWindow();
+#endif
         OpenInfoBox(DIG_DISPLAY_INSERT_BET);
         sSlotMachine->state = SLOTTASK_WAIT_INFO_BOX;
     }
@@ -1447,6 +1544,12 @@ static bool8 SlotTask_StartSpin(struct Task *task)
     sSlotMachine->reelSpeed = REEL_NORMAL_SPEED;
     if (sSlotMachine->reelTimeSpinsLeft)
         sSlotMachine->reelSpeed = ReelTimeSpeed();
+#ifdef DEBUG
+    if (sSlotDebugEnabled)
+    {
+        SlotDebugAddCount(&sSlotMachine->debugSpins, 1);
+    }
+#endif
     return FALSE;
 }
 
@@ -1467,6 +1570,12 @@ static bool8 SlotTask_ResetBiasFailure(struct Task *task)
 {
     if (++task->tTimer >= 30)
     {
+#ifdef DEBUG
+        if (sSlotDebugEnabled && sSlotDebugAuto)
+        {
+            sSlotDebugAutoKeyWait = (Random() & 31) + 1;
+        }
+#endif
         ResetBiasFailure();
         sSlotMachine->state = SLOTTASK_WAIT_REEL_STOP;
     }
@@ -1476,6 +1585,19 @@ static bool8 SlotTask_ResetBiasFailure(struct Task *task)
 // SLOTTASK_WAIT_REEL_STOP
 static bool8 SlotTask_WaitReelStop(struct Task *task)
 {
+#ifdef DEBUG
+    if (sSlotDebugEnabled && sSlotDebugAuto)
+    {
+        if (--sSlotDebugAutoKeyWait)
+            return FALSE;
+        PlaySE(SE_CONTEST_PLACE);
+        StopSlotReel(sSlotMachine->currentReel);
+        PressStopReelButton(sSlotMachine->currentReel);
+        sSlotDebugAutoKeyWait = (Random() & 31) + 1;
+        sSlotMachine->state = SLOTTASK_WAIT_ALL_REELS_STOP;
+        return FALSE;
+    }
+#endif
     if (JOY_NEW(A_BUTTON))
     {
         PlaySE(SE_CONTEST_PLACE);
@@ -1512,9 +1634,18 @@ static bool8 SlotTask_CheckMatches(struct Task *task)
         sSlotMachine->reelTimeSpinsLeft--;
         sSlotMachine->reelTimeSpinsUsed++;
     }
+#ifdef DEBUG
+    else
+    {
+        CheckSlotDebugErrors();
+    }
+#endif
 
     if (sSlotMachine->matches)
     {
+#ifdef DEBUG
+        SlotDebugAddCount(&sSlotMachine->debugPayout, sSlotMachine->payout);
+#endif
         sSlotMachine->state = SLOTTASK_WAIT_PAYOUT;
         AwardPayout();
         FlashSlotMachineLights();
@@ -1734,7 +1865,12 @@ static bool8 SlotTask_WaitMsg_NoMoreCoins(struct Task *task)
 // SLOTTASK_END
 static bool8 SlotTask_EndGame(struct Task *task)
 {
+#ifdef DEBUG
+    if (sSlotDebugEnabled)
+        SetCoins(sSlotMachine->coins);
+#else
     SetCoins(sSlotMachine->coins);
+#endif
     TryPutFindThatGamerOnAir(GetCoins());
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
     sSlotMachine->state++; // SLOTTASK_FREE
@@ -1779,6 +1915,15 @@ static bool8 SlotTask_FreeDataStructures(struct Task *task)
     return FALSE;
 }
 
+#ifdef DEBUG
+static bool8 SlotTask_WaitDebugMenu(struct Task *task)
+{
+    if (IsSlotDebugMenuClosed())
+        sSlotMachine->state = SLOTTASK_BET_INPUT;
+    return FALSE;
+}
+#endif
+
 # undef tTimer
 # undef tTimer2
 
@@ -1798,26 +1943,76 @@ static void DrawMachineBias(void)
 {
     u8 whichBias;
 
-    if (sSlotMachine->reelTimeSpinsLeft == 0)
+    if (sSlotMachine->reelTimeSpinsLeft)
+        return;
+
+#ifdef DEBUG
+    if (sSlotDebugEnabled && sSlotDebugForceLottery)
     {
-        if (!(sSlotMachine->machineBias & (BIAS_STRAIGHT_7 | BIAS_MIXED_7)))
+        sSlotMachine->machineBias = sSlotDebugForcedBias;
+        sSlotDebugForceLottery = FALSE;
+        sSlotDebugForcedBias = 0;
+
+        if (sSlotMachine->machineBias & BIAS_STRAIGHT_7)
+            SlotDebugAddCount(&sSlotMachine->debugBigHits, 1);
+        if (sSlotMachine->machineBias & BIAS_MIXED_7)
+            SlotDebugAddCount(&sSlotMachine->debugRegularHits, 1);
+        if (sSlotMachine->machineBias & BIAS_REELTIME)
+            SlotDebugAddCount(&sSlotMachine->debugReelTimeHits, 1);
+        if (sSlotMachine->machineBias & BIAS_POWER)
+            SlotDebugAddCount(&sSlotMachine->debugPowerHits, 1);
+        if (sSlotMachine->machineBias & BIAS_AZURILL)
+            SlotDebugAddCount(&sSlotMachine->debugAzurillHits, 1);
+        if (sSlotMachine->machineBias & BIAS_LOTAD)
+            SlotDebugAddCount(&sSlotMachine->debugLotadHits, 1);
+        if (sSlotMachine->machineBias & BIAS_REPLAY)
+            SlotDebugAddCount(&sSlotMachine->debugReplayHits, 1);
+        if (sSlotMachine->machineBias & BIAS_CHERRY)
+            SlotDebugAddCount(&sSlotMachine->debugCherryHits, 1);
+
+        return;
+    }
+#endif
+
+    if (sSlotMachine->machineBias & (BIAS_STRAIGHT_7 | BIAS_MIXED_7))
+        return;
+
+    if (ShouldTrySpecialBias())
+    {
+        whichBias = TrySelectBias_Special();
+        if (whichBias != ARRAY_COUNT(sBiasesSpecial)) // A bias was selected
         {
-            if (ShouldTrySpecialBias())
-            {
-                whichBias = TrySelectBias_Special();
-                if (whichBias != ARRAY_COUNT(sBiasesSpecial)) // A bias was selected
-                {
-                    sSlotMachine->machineBias |= sBiasesSpecial[whichBias];
-
-                    // ReelTime was not selected; don't add other biases
-                    if (whichBias != 1) return;
-                }
-            }
-
-            whichBias = TrySelectBias_Regular();
-            if (whichBias != ARRAY_COUNT(sBiasesRegular)) // A bias was selected
-                sSlotMachine->machineBias |= sBiasesRegular[whichBias];
+            sSlotMachine->machineBias |= sBiasesSpecial[whichBias];
+#ifdef DEBUG
+            if (sSlotMachine->machineBias & BIAS_STRAIGHT_7)
+                SlotDebugAddCount(&sSlotMachine->debugBigHits, 1);
+            if (sSlotMachine->machineBias & BIAS_MIXED_7)
+                SlotDebugAddCount(&sSlotMachine->debugRegularHits, 1);
+            if (sSlotMachine->machineBias & BIAS_REELTIME)
+                SlotDebugAddCount(&sSlotMachine->debugReelTimeHits, 1);
+#endif
+            // ReelTime was not selected; don't add other biases
+            if (whichBias != 1)
+                return;
         }
+    }
+
+    whichBias = TrySelectBias_Regular();
+    if (whichBias != ARRAY_COUNT(sBiasesRegular)) // A bias was selected
+    {
+        sSlotMachine->machineBias |= sBiasesRegular[whichBias];
+#ifdef DEBUG
+        if (sSlotMachine->machineBias & BIAS_POWER)
+            SlotDebugAddCount(&sSlotMachine->debugPowerHits, 1);
+        if (sSlotMachine->machineBias & BIAS_AZURILL)
+            SlotDebugAddCount(&sSlotMachine->debugAzurillHits, 1);
+        if (sSlotMachine->machineBias & BIAS_LOTAD)
+            SlotDebugAddCount(&sSlotMachine->debugLotadHits, 1);
+        if (sSlotMachine->machineBias & BIAS_REPLAY)
+            SlotDebugAddCount(&sSlotMachine->debugReplayHits, 1);
+        if (sSlotMachine->machineBias & BIAS_CHERRY)
+            SlotDebugAddCount(&sSlotMachine->debugCherryHits, 1);
+#endif
     }
 }
 
@@ -7953,3 +8148,386 @@ static const struct SpritePalette sSlotMachineSpritePalettes[] =
 static const u32 sReelTimeGfx[] = INCGFX_U32("graphics/slot_machine/reel_time_gfx.4bpp", ".lz"); // reel_time_machine and reel_time_pikachu
 static const u16 sReelTimeWindow_Tilemap[] = INCBIN_U16("graphics/slot_machine/reel_time_window.bin");
 static const u16 sEmptyTilemap[] =  {0};
+
+#ifdef DEBUG
+static void Task_SlotDebugMenu(u8 taskId);
+
+static void SlotDebugAction_Cherry(void)
+{ sSlotDebugForcedBias |= BIAS_CHERRY; }
+static void SlotDebugAction_Replay(void)
+{ sSlotDebugForcedBias |= BIAS_REPLAY; }
+static void SlotDebugAction_Lotad(void)
+{ sSlotDebugForcedBias |= BIAS_LOTAD; }
+static void SlotDebugAction_Azurill(void)
+{ sSlotDebugForcedBias |= BIAS_AZURILL; }
+static void SlotDebugAction_Power(void)
+{ sSlotDebugForcedBias |= BIAS_POWER; }
+static void SlotDebugAction_Regular(void)
+{ sSlotDebugForcedBias |= BIAS_MIXED_7; }
+static void SlotDebugAction_Big(void)
+{ sSlotDebugForcedBias |= BIAS_STRAIGHT_7; }
+static void SlotDebugAction_ReelTime(void)
+{ sSlotDebugForcedBias |= BIAS_REELTIME; }
+
+static const struct MenuAction sSlotDebugLotteryActions[] =
+{
+    {gDebugText_SlotCherry,        {.void_void = SlotDebugAction_Cherry}},
+    {gDebugText_SlotReplay,        {.void_void = SlotDebugAction_Replay}},
+    {gDebugText_SlotLotad,         {.void_void = SlotDebugAction_Lotad}},
+    {gDebugText_SlotAzurill,       {.void_void = SlotDebugAction_Azurill}},
+    {gDebugText_SlotLightningBolt, {.void_void = SlotDebugAction_Power}},
+    {gDebugText_SlotRegular,       {.void_void = SlotDebugAction_Regular}},
+    {gDebugText_SlotBig,           {.void_void = SlotDebugAction_Big}},
+    {gDebugText_SlotReelTime,      {.void_void = SlotDebugAction_ReelTime}},
+};
+
+static void PrintSlotDebugMachineId(void)
+{
+    u8 str[2];
+
+    ConvertIntToDecimalStringN(str, sSlotMachine->machineId + 1, STR_CONV_MODE_LEADING_ZEROS, 1);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 5 * 8, 1, 0, NULL);
+}
+
+static void PrintSlotDebugMenu(void)
+{
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotOption, 0, 1, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotReeledNumber, 0, 1 + 16, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotPayback, 0, 1 + 16 * 2, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotSpentCoins, 0, 1 + 16 * 3, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotFront7Flag, 0, 1 + 16 * 4, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotChangeOption, 0, 1 + 16 * 5, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotAutoStart, 0, 1 + 16 * 6, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotSelectLottery, 0, 1 + 16 * 7, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotACoins, 0, 1 + 16 * 8, 0, NULL);
+
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotNumberOfLotteries, 14 * 8, 1, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotCherry, 14 * 8, 1 + 16, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotReplay, 14 * 8, 1 + 16 * 2, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotLotad, 14 * 8, 1 + 16 * 3, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotAzurill, 14 * 8, 1 + 16 * 4, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotLightningBolt, 14 * 8, 1 + 16 * 5, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotRegular, 14 * 8, 1 + 16 * 6, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotBig, 14 * 8, 1 + 16 * 7, 0, NULL);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotReelTime, 14 * 8, 1 + 16 * 8, 0, NULL);
+
+    if (sSlotMachine->luckyGame == FALSE)
+    {
+        AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotRed7, 9 * 8, 1 + 16 * 4, 0, NULL);
+    }
+    else
+    {
+        AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotBlue7, 9 * 8, 1 + 16 * 4, 0, NULL);
+    }
+}
+
+static void PrintSlotDebugCounts(void)
+{
+    u8 str[8];
+
+    ConvertIntToDecimalStringN(str, sSlotMachine->debugSpins, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 9 * 8, 1 + 16 * 1, 0, NULL);
+    ConvertIntToDecimalStringN(str, sSlotMachine->debugPayout, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 9 * 8, 1 + 16 * 2, 0, NULL);
+    ConvertIntToDecimalStringN(str, sSlotMachine->netCoinLoss, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 9 * 8, 1 + 16 * 3, 0, NULL);
+
+    ConvertIntToDecimalStringN(str, sSlotMachine->debugCherryHits, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 19 * 8, 1 + 16 * 1, 0, NULL);
+    ConvertIntToDecimalStringN(str, sSlotMachine->debugReplayHits, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 19 * 8, 1 + 16 * 2, 0, NULL);
+    ConvertIntToDecimalStringN(str, sSlotMachine->debugLotadHits, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 19 * 8, 1 + 16 * 3, 0, NULL);
+    ConvertIntToDecimalStringN(str, sSlotMachine->debugAzurillHits, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 19 * 8, 1 + 16 * 4, 0, NULL);
+    ConvertIntToDecimalStringN(str, sSlotMachine->debugPowerHits, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 19 * 8, 1 + 16 * 5, 0, NULL);
+    ConvertIntToDecimalStringN(str, sSlotMachine->debugRegularHits, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 19 * 8, 1 + 16 * 6, 0, NULL);
+    ConvertIntToDecimalStringN(str, sSlotMachine->debugBigHits, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 19 * 8, 1 + 16 * 7, 0, NULL);
+    ConvertIntToDecimalStringN(str, sSlotMachine->debugReelTimeHits, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, str, 19 * 8, 1 + 16 * 8, 0, NULL);
+
+    PrintSlotDebugMachineId();
+}
+
+static void SlotDebugAddCount(s32 *count, s32 add)
+{
+    *count += add;
+    if ((*count) > 9999)
+        *count = 9999;
+}
+
+static void InitSlotDebugData(void)
+{
+    sSlotDebugForceLottery = FALSE;
+    sSlotDebugForcedBias = 0;
+    sSlotDebugAuto = FALSE;
+
+    sSlotMachine->debugSpins = 0;
+    sSlotMachine->debugPayout = 0;
+    sSlotMachine->debugCherryHits = 0;
+    sSlotMachine->debugReplayHits = 0;
+    sSlotMachine->debugLotadHits = 0;
+    sSlotMachine->debugAzurillHits = 0;
+    sSlotMachine->debugPowerHits = 0;
+    sSlotMachine->debugRegularHits = 0;
+    sSlotMachine->debugBigHits = 0;
+    sSlotMachine->debugReelTimeHits = 0;
+
+    sSlotMachine->debugBigMatches = 0;
+}
+
+static void OpenSlotDebugMenu(void)
+{
+    u8 taskId;
+
+    taskId = CreateTask(Task_SlotDebugMenu, 0);
+}
+
+static u8 IsSlotDebugMenuClosed(void)
+{
+    if (FindTaskIdByFunc(Task_SlotDebugMenu) == TASK_NONE)
+        return TRUE;
+
+    return FALSE;
+}
+
+static void Task_SlotDebugMenu(u8 taskId)
+{
+    s8 input;
+    struct Task *task;
+    void (*func)(void);
+    u8 windowId;
+    windowId = WINDOW_NONE;
+
+    task = &gTasks[taskId];
+
+    switch (task->data[0])
+    {
+    case 0:
+        RemoveSlotDebugWindow();
+        windowId = AddSlotDebugWindow(1, 1, 23, 18);
+        FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+        DrawStdWindowFrame(windowId, FALSE);
+        PrintSlotDebugMenu();
+        CopyWindowToVram(windowId, COPYWIN_FULL);
+        task->data[0] = 4;
+        break;
+    case 1:
+        if (JOY_NEW(B_BUTTON))
+        {
+            RemoveSlotDebugWindow();
+            DestroyTask(taskId);
+            return;
+        }
+
+        if (JOY_NEW(DPAD_LEFT))
+        {
+            sSlotMachine->machineId--;
+            if ((s8)sSlotMachine->machineId < 0)
+                sSlotMachine->machineId = NUM_SLOT_MACHINE_IDS - 1;
+            PrintSlotDebugMachineId();
+            CopyWindowToVram(sSlotDebugWindowId, COPYWIN_MAP);
+            break;
+        }
+
+        if (JOY_NEW(DPAD_RIGHT))
+        {
+            sSlotMachine->machineId++;
+            if (sSlotMachine->machineId > NUM_SLOT_MACHINE_IDS - 1)
+                sSlotMachine->machineId = 0;
+            PrintSlotDebugMachineId();
+            CopyWindowToVram(sSlotDebugWindowId, COPYWIN_MAP);
+            break;
+        }
+
+        if (JOY_NEW(A_BUTTON))
+        {
+            task->data[0] = 3;
+            RemoveSlotDebugWindow();
+            windowId = AddSlotDebugWindow(1, 1, 8, 4);
+            DrawStdWindowFrame(windowId, FALSE);
+            AddTextPrinterParameterized(windowId, FONT_NORMAL, gDebugText_SlotUpDown100, 0, 1, 0, NULL);
+            AddTextPrinterParameterized(windowId, FONT_NORMAL, gDebugText_SlotLeftRight1000, 0, 1 + 16 * 1, 0, NULL);
+            break;
+        }
+
+        if (JOY_NEW(SELECT_BUTTON))
+        {
+            sSlotDebugForceLottery = FALSE;
+            sSlotDebugForcedBias = 0;
+            RemoveSlotDebugWindow();
+            windowId = AddSlotDebugWindow(1, 1, 9, 18);
+            DrawStdWindowFrame(windowId, FALSE);
+            FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+            AddTextPrinterParameterized(windowId, FONT_NORMAL, gDebugText_SlotLotteryConfirmed, 0, 1, 0, NULL);
+            PrintMenuActionTextsAtPos(windowId, FONT_NORMAL, 8, 1 + 16, 16, ARRAY_COUNT(sSlotDebugLotteryActions), sSlotDebugLotteryActions);
+            CopyWindowToVram(windowId, COPYWIN_FULL);
+            InitMenuNormal(windowId, FONT_NORMAL, 0, 1 + 16, 16, ARRAY_COUNT(sSlotDebugLotteryActions), 0);
+            task->data[0]++;
+        }
+
+        if (JOY_NEW(START_BUTTON))
+        {
+            sSlotDebugAuto = TRUE;
+            RemoveSlotDebugWindow();
+            DestroyTask(taskId);
+        }
+        break;
+    case 2:
+        input = Menu_ProcessInput();
+        if (input == MENU_NOTHING_CHOSEN)
+            break;
+
+        if (input == MENU_B_PRESSED)
+        {
+            RemoveSlotDebugWindow();
+            DestroyTask(taskId);
+            break;
+        }
+
+        sSlotDebugForceLottery = TRUE;
+        func = sSlotDebugLotteryActions[input].func.void_void;
+        func();
+        RemoveSlotDebugWindow();
+        DestroyTask(taskId);
+        break;
+    case 3:
+        if (JOY_REPEAT(DPAD_DOWN))
+        {
+            sSlotMachine->coins += 100;
+            if (sSlotMachine->coins > MAX_COINS)
+                sSlotMachine->coins = MAX_COINS;
+            break;
+        }
+
+        if (JOY_REPEAT(DPAD_UP))
+        {
+            sSlotMachine->coins -= 100;
+            if (sSlotMachine->coins <= 0)
+                sSlotMachine->coins = MAX_COINS;
+            break;
+        }
+
+        if (JOY_REPEAT(DPAD_LEFT))
+        {
+            sSlotMachine->coins -= 1000;
+            if (sSlotMachine->coins <= 0)
+                sSlotMachine->coins = MAX_COINS;
+            break;
+        }
+
+        if (JOY_REPEAT(DPAD_RIGHT))
+        {
+            sSlotMachine->coins += 1000;
+            if (sSlotMachine->coins > MAX_COINS)
+                sSlotMachine->coins = MAX_COINS;
+            break;
+        }
+
+        if (JOY_NEW(B_BUTTON))
+        {
+            RemoveSlotDebugWindow();
+            DestroyTask(taskId);
+        }
+        break;
+    case 4:
+        PrintSlotDebugCounts();
+        task->data[0] = 1;
+        break;
+    }
+}
+
+static void CheckSlotDebugErrors(void)
+{
+    u8 left1, left2, left3, middle1, middle2, middle3, right1, right2, right3;
+
+    if (sSlotMachine->matches & ((1 << MATCH_RED_7) | (1 << MATCH_BLUE_7)))
+    {
+        sSlotMachine->debugBigMatches++;
+        if (sSlotMachine->debugBigMatches > 9999)
+            sSlotMachine->debugBigMatches = 9999;
+
+        if (sSlotMachine->debugBigMatches != sSlotMachine->debugBigHits)
+        {
+            AddSlotDebugWindow(4, 14, 20, 6);
+            AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotCountError, 0, 1, 0, NULL);
+            CopyWindowToVram(sSlotDebugWindowId, COPYWIN_FULL);
+            sSlotDebugAuto = FALSE;
+        }
+
+        if ((sSlotMachine->machineBias & BIAS_STRAIGHT_7) == 0)
+        {
+            AddSlotDebugWindow(4, 14, 20, 6);
+            AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotFlagOffError, 0, 1 + 16, 0, NULL);
+            CopyWindowToVram(sSlotDebugWindowId, COPYWIN_FULL);
+            sSlotDebugAuto = FALSE;
+        }
+    }
+    else if (sSlotMachine->matches && (sSlotMachine->machineBias & BIAS_STRAIGHT_7)
+          && (sSlotMachine->matches & ((1 << MATCH_TOPBOT_CHERRY) | (1 << MATCH_CHERRY))) == 0)
+    {
+        AddSlotDebugWindow(4, 14, 20, 6);
+        AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotBonusError, 0, 1, 0, NULL);
+        CopyWindowToVram(sSlotDebugWindowId, COPYWIN_FULL);
+        sSlotDebugAuto = FALSE;
+    }
+
+    if (sSlotMachine->matches == 0 && sSlotMachine->bet == MAX_BET
+     && (sSlotMachine->machineBias & BIAS_STRAIGHT_7) == 0)
+    {
+        left1 = GetSymbolAtRest(LEFT_REEL, 1);
+        left2 = GetSymbolAtRest(LEFT_REEL, 2);
+        left3 = GetSymbolAtRest(LEFT_REEL, 3);
+        middle1 = GetSymbolAtRest(MIDDLE_REEL, 1);
+        middle2 = GetSymbolAtRest(MIDDLE_REEL, 2);
+        middle3 = GetSymbolAtRest(MIDDLE_REEL, 3);
+        right1 = GetSymbolAtRest(RIGHT_REEL, 1);
+        right2 = GetSymbolAtRest(RIGHT_REEL, 2);
+        right3 = GetSymbolAtRest(RIGHT_REEL, 3);
+
+        if ((left1 == SYMBOL_7_RED && middle1 == SYMBOL_7_BLUE && right1 == SYMBOL_7_RED)
+         || (left2 == SYMBOL_7_RED && middle2 == SYMBOL_7_BLUE && right2 == SYMBOL_7_RED)
+         || (left3 == SYMBOL_7_RED && middle3 == SYMBOL_7_BLUE && right3 == SYMBOL_7_RED)
+         || (left1 == SYMBOL_7_RED && middle2 == SYMBOL_7_BLUE && right3 == SYMBOL_7_RED)
+         || (left3 == SYMBOL_7_RED && middle2 == SYMBOL_7_BLUE && right1 == SYMBOL_7_RED)
+         || (left1 == SYMBOL_7_BLUE && middle1 == SYMBOL_7_RED && right1 == SYMBOL_7_BLUE)
+         || (left2 == SYMBOL_7_BLUE && middle2 == SYMBOL_7_RED && right2 == SYMBOL_7_BLUE)
+         || (left3 == SYMBOL_7_BLUE && middle3 == SYMBOL_7_RED && right3 == SYMBOL_7_BLUE)
+         || (left1 == SYMBOL_7_BLUE && middle2 == SYMBOL_7_RED && right3 == SYMBOL_7_BLUE)
+         || (left3 == SYMBOL_7_BLUE && middle2 == SYMBOL_7_RED && right1 == SYMBOL_7_BLUE))
+        {
+            AddSlotDebugWindow(4, 14, 20, 6);
+            AddTextPrinterParameterized(sSlotDebugWindowId, FONT_NORMAL, gDebugText_SlotReelingError, 0, 1 + 16 * 2, 0, NULL);
+            CopyWindowToVram(sSlotDebugWindowId, COPYWIN_FULL);
+            sSlotDebugAuto = FALSE;
+        }
+    }
+}
+
+static u8 AddSlotDebugWindow(u8 left, u8 top, u8 width, u8 height)
+{
+    struct WindowTemplate template;
+    if (sSlotDebugWindowId != WINDOW_NONE)
+        return sSlotDebugWindowId;
+    template = CreateWindowTemplate(0, left, top, width, height, 15, 1);
+    sSlotDebugWindowId = AddWindow(&template);
+    PutWindowTilemap(sSlotDebugWindowId);
+
+    return sSlotDebugWindowId;
+}
+
+static void RemoveSlotDebugWindow(void)
+{
+    if (sSlotDebugWindowId == WINDOW_NONE)
+        return;
+
+    ClearWindowTilemap(sSlotDebugWindowId);
+    ClearStdWindowAndFrame(sSlotDebugWindowId, TRUE);
+    RemoveWindow(sSlotDebugWindowId);
+
+    sSlotDebugWindowId = WINDOW_NONE;
+}
+#endif

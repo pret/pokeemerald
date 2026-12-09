@@ -2,6 +2,10 @@
 #include "sprite.h"
 #include "main.h"
 #include "palette.h"
+#ifdef DEBUG
+#include "debug_menu.h"
+#include "debug_message.h"
+#endif
 
 #define MAX_SPRITE_COPY_REQUESTS 64
 
@@ -802,6 +806,12 @@ void RequestSpriteFrameImageCopy(u16 index, u16 tileNum, const struct SpriteFram
         sSpriteCopyRequests[sSpriteCopyRequestCount].size = images[index].size;
         sSpriteCopyRequestCount++;
     }
+#ifdef DEBUG
+    else
+    {
+        DebugResourceOverflow(gDebugText_SpriteCopyOverflow);
+    }
+#endif
 }
 
 void RequestSpriteCopy(const u8 *src, u8 *dest, u16 size)
@@ -813,6 +823,12 @@ void RequestSpriteCopy(const u8 *src, u8 *dest, u16 size)
         sSpriteCopyRequests[sSpriteCopyRequestCount].size = size;
         sSpriteCopyRequestCount++;
     }
+#ifdef DEBUG
+    else
+    {
+        DebugResourceOverflow(gDebugText_SpriteCopyOverflow);
+    }
+#endif
 }
 
 void CopyFromSprites(u8 *dest)

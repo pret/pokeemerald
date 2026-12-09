@@ -2,6 +2,7 @@
 #include "frontier_util.h"
 #include "event_data.h"
 #include "battle_setup.h"
+#include "debug_menu.h"
 #include "overworld.h"
 #include "random.h"
 #include "battle_tower.h"
@@ -37,6 +38,13 @@
 #include "constants/items.h"
 #include "constants/event_objects.h"
 #include "party_menu.h"
+
+// The localized source copies the whole trainer name buffer, terminator included.
+#ifdef EU_CHANGES
+#define FRONTIER_BRAIN_NAME_LENGTH (TRAINER_NAME_LENGTH + 1)
+#else
+#define FRONTIER_BRAIN_NAME_LENGTH PLAYER_NAME_LENGTH
+#endif
 
 struct FrontierBrainMon
 {
@@ -2474,7 +2482,7 @@ void CopyFrontierBrainTrainerName(u8 *dst)
     else
         facility = VarGet(VAR_FRONTIER_FACILITY);
 
-    for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+    for (i = 0; i < FRONTIER_BRAIN_NAME_LENGTH; i++)
         dst[i] = gTrainers[sFrontierBrainTrainerIds[facility]].trainerName[i];
 
     dst[i] = EOS;
@@ -2512,6 +2520,10 @@ void CreateFrontierBrainPokemon(void)
     ZeroEnemyPartyMons();
     monPartyId = 0;
     monLevel = SetFacilityPtrsGetLevel();
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_FRONTIER_LV1)
+        monLevel = 1;
+#endif
     for (i = 0; i < FRONTIER_PARTY_SIZE; selectedMonBits >>= 1, i++)
     {
         if (!(selectedMonBits & 1))

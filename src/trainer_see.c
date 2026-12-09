@@ -247,6 +247,9 @@ bool8 CheckForTrainersWantingBattle(void)
 
 static u8 CheckTrainer(u8 objectEventId)
 {
+#ifdef DEBUG
+    static u16 sDebugBattleMode;
+#endif
     const u8 *scriptPtr;
     u8 numTrainers = 1;
     u8 approachDistance;
@@ -276,6 +279,9 @@ static u8 CheckTrainer(u8 objectEventId)
 
     if (approachDistance != 0)
     {
+#ifdef DEBUG
+        sDebugBattleMode = scriptPtr[1];
+#endif
         if (scriptPtr[1] == TRAINER_BATTLE_DOUBLE
             || scriptPtr[1] == TRAINER_BATTLE_REMATCH_DOUBLE
             || scriptPtr[1] == TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE)

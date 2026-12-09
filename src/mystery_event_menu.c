@@ -1,4 +1,8 @@
 #include "global.h"
+#ifdef DEBUG
+#include "title_screen.h"
+#include "debug_message.h"
+#endif
 #include "mystery_event_menu.h"
 #include "link.h"
 #include "main.h"
@@ -111,6 +115,7 @@ void CB2_InitMysteryEventMenu(void)
         SetMainCallback2(CB2_MysteryEventMenu);
     }
 }
+
 
 static bool8 GetEventLoadMessage(u8 *dest, u32 status)
 {
@@ -319,3 +324,171 @@ static void PrintMysteryMenuText(u8 windowId, const u8 *text, u8 x, u8 y, s32 sp
     FillWindowPixelBuffer(windowId, PIXEL_FILL(textColor[0]));
     AddTextPrinterParameterized4(windowId, FONT_NORMAL, x, y, letterSpacing, lineSpacing, textColor, speed, text);
 }
+
+#ifdef DEBUG
+static void CB2_DebugEventSender(void);
+
+static void Task_SelectEventSample(u8 taskId)
+{
+    if (gTasks[taskId].data[0] == 0)
+    {
+        DrawStdFrameWithCustomTileAndPalette(WIN_LOADING, TRUE, 1, 13);
+        PrintMysteryMenuText(WIN_LOADING, gDebugEventSamples[gTasks[taskId].data[1]].name, 1, 2, TEXT_SKIP_DRAW);
+        PutWindowTilemap(WIN_LOADING);
+        CopyWindowToVram(WIN_LOADING, COPYWIN_FULL);
+        gTasks[taskId].data[0]++;
+    }
+    if (gMain.newKeys & DPAD_LEFT)
+    {
+        if (gTasks[taskId].data[1] == 0)
+        {
+            gTasks[taskId].data[1] = gDebugEventSampleCount - 1;
+        }
+        else
+        {
+            gTasks[taskId].data[1]--;
+        }
+        gTasks[taskId].data[0] = 0;
+    }
+    if (gMain.newKeys & DPAD_RIGHT)
+    {
+        if (gTasks[taskId].data[1] == gDebugEventSampleCount - 1)
+        {
+            gTasks[taskId].data[1] = 0;
+        }
+        else
+        {
+            gTasks[taskId].data[1]++;
+        }
+        gTasks[taskId].data[0] = 0;
+    }
+    if (gMain.newKeys & A_BUTTON)
+    {
+        // The cable protocol sends the full block regardless of the chosen script's length.
+        memset(gDecompressionBuffer, 0, DEBUG_EVENT_BLOCK_SIZE);
+        gDebugEventSamples[gTasks[taskId].data[1]].make(gDecompressionBuffer);
+
+        gMain.state++;
+        DestroyTask(taskId);
+    }
+}
+
+void CB2_InitDebugEventSender(void)
+{
+    ResetSpriteData();
+    FreeAllSpritePalettes();
+    ResetTasks();
+    SetVBlankCallback(VBlankCB);
+    ResetBgsAndClearDma3BusyFlags(0);
+    InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
+    if (InitWindows(sWindowTemplates))
+    {
+        s32 i;
+
+        DeactivateAllTextPrinters();
+        for (i = 0; i < (int)ARRAY_COUNT(sWindowTemplates) - 1; i++)
+            FillWindowPixelBuffer(i, PIXEL_FILL(0));
+
+        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+        LoadUserWindowBorderGfx(0, 1, BG_PLTT_ID(13));
+        Menu_LoadStdPalAt(BG_PLTT_ID(14));
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG0_ON);
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        CreateTask(Task_DestroySelf, 0);
+        StopMapMusic();
+        RunTasks();
+        AnimateSprites();
+        BuildOamBuffer();
+        RunTextPrinters();
+        UpdatePaletteFade();
+        SetBackdropFromColor(RGB_BLACK);
+        SetMainCallback2(CB2_DebugEventSender);
+    }
+}
+
+static void CB2_DebugEventSender(void)
+{
+    switch (gMain.state)
+    {
+    case 0:
+        DrawStdFrameWithCustomTileAndPalette(WIN_MSG, TRUE, 1, 13);
+        PutWindowTilemap(WIN_MSG);
+        CopyWindowToVram(WIN_MSG, COPYWIN_FULL);
+        ShowBg(0);
+        BeginNormalPaletteFade(0xffffffff, 0, 16, 0, 0);
+        gMain.state++;
+        break;
+    case 1:
+        if (gPaletteFade.active == 0)
+        {
+            PrintMysteryMenuText(WIN_MSG, gDebugText_MysteryEventSender, 1, 2, 1);
+            gMain.state++;
+        }
+        break;
+    case 2:
+        if (IsTextPrinterActive(WIN_MSG) == 0)
+        {
+            gMain.state++;
+            gLinkType = LINKTYPE_MYSTERY_EVENT;
+            OpenLink();
+        }
+        break;
+    case 3:
+        if (gReceivedRemoteLinkPlayers)
+        {
+            gMain.state++;
+            PrintMysteryMenuText(WIN_MSG, gDebugText_MysteryEventSelect, 1, 2, 1);
+        }
+        break;
+    case 4:
+        if (IsTextPrinterActive(WIN_MSG) == 0)
+        {
+            CreateTask(Task_SelectEventSample, 10);
+            gMain.state++;
+        }
+        break;
+    case 5:
+        break;
+    case 6:
+        PrintMysteryMenuText(WIN_MSG, gDebugText_MysteryEventSending, 1, 2, TEXT_SKIP_DRAW);
+        SendBlock(0, (u8 *)gDecompressionBuffer, DEBUG_EVENT_BLOCK_SIZE);
+
+        gMain.state++;
+        break;
+    case 7:
+        if (IsLinkTaskFinished())
+        {
+            gMain.state++;
+        }
+        break;
+    case 8:
+        SetCloseLinkCallback();
+        gMain.state++;
+        break;
+    case 9:
+        if (gReceivedRemoteLinkPlayers == 0)
+        {
+            PrintMysteryMenuText(WIN_MSG, gDebugText_MysteryEventSent, 1, 2, 1);
+            gMain.state++;
+        }
+        break;
+    case 10:
+        if (gMain.newKeys & A_BUTTON)
+        {
+            BeginNormalPaletteFade(0xffffffff, 0, 0, 16, 0);
+            gMain.state++;
+        }
+        break;
+    case 11:
+        if (gPaletteFade.active == 0)
+        {
+            SetMainCallback2(CB2_InitTitleScreen);
+        }
+    }
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    RunTextPrinters();
+    UpdatePaletteFade();
+}
+#endif

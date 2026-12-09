@@ -49,6 +49,15 @@ u32 MysteryGiftClient_Run(u16 *endVal)
     return result;
 }
 
+#ifdef DEBUG
+void DebugMysteryGiftClient_Create(bool32 isWonderNews)
+{
+    MysteryGiftClient_Create(isWonderNews);
+    sClient->debug = TRUE;
+    MysteryGiftLink_SetDebugClient(&sClient->link);
+}
+#endif
+
 void MysteryGiftClient_AdvanceState(void)
 {
     sClient->funcState++;
@@ -66,7 +75,7 @@ void MysteryGiftClient_SetParam(u32 val)
 
 static void MysteryGiftClient_Init(struct MysteryGiftClient *client, u32 sendPlayerId, u32 recvPlayerId)
 {
-    client->unused = 0;
+    client->debug = FALSE;
     client->funcId = FUNC_INIT;
     client->funcState = 0;
     client->sendBuffer = AllocZeroed(MG_LINK_BUFFER_SIZE);

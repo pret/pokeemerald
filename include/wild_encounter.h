@@ -36,5 +36,11 @@ void FishingWildEncounter(u8 rod);
 u16 GetLocalWildMon(bool8 *isWaterMon);
 u16 GetLocalWaterMon(void);
 bool8 UpdateRepelCounter(void);
+u16 FeebasRandom(void);
+void FeebasSeedRng(u16 seed);
+#ifdef DEBUG
+u16 DebugGetFeebasSectionStart(u8 section);
+u16 DebugTestEncounterRate(u16 count);
+#endif
 
 #endif // GUARD_WILD_ENCOUNTER_H

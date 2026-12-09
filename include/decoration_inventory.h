@@ -20,4 +20,8 @@ void CondenseDecorationsInCategory(u8 category);
 u8 GetNumOwnedDecorationsInCategory(u8 category);
 u8 GetNumOwnedDecorations(void);
 
+#ifdef DEBUG
+void DebugAddAllDecorations(void);
+#endif
+
 #endif // GUARD_DECORATION_INVENTORY_H

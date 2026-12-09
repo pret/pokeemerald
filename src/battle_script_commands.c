@@ -4,6 +4,7 @@
 #include "battle_anim.h"
 #include "battle_ai_script_commands.h"
 #include "battle_scripts.h"
+#include "debug_menu.h"
 #include "item.h"
 #include "util.h"
 #include "pokemon.h"
@@ -2913,7 +2914,33 @@ static void Cmd_seteffectwithchance(void)
         percentChance = gBattleMoves[gCurrentMove].secondaryEffectChance * 2;
     else
         percentChance = gBattleMoves[gCurrentMove].secondaryEffectChance;
-
+#ifdef DEBUG
+    if ((gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_DEBUG)
+     && !(gBattleCommunication[MOVE_EFFECT_BYTE] & MOVE_EFFECT_CERTAIN)
+     && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT))
+    {
+        SetMoveEffect(FALSE, 0);
+    }
+    else if (gBattleCommunication[MOVE_EFFECT_BYTE] & MOVE_EFFECT_CERTAIN
+             && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT))
+    {
+        gBattleCommunication[MOVE_EFFECT_BYTE] &= ~MOVE_EFFECT_CERTAIN;
+        SetMoveEffect(FALSE, MOVE_EFFECT_CERTAIN);
+    }
+    else if (Random() % 100 < percentChance
+             && gBattleCommunication[MOVE_EFFECT_BYTE]
+             && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT))
+    {
+        if (percentChance >= 100)
+            SetMoveEffect(FALSE, MOVE_EFFECT_CERTAIN);
+        else
+            SetMoveEffect(FALSE, 0);
+    }
+    else
+    {
+        gBattlescriptCurrInstr++;
+    }
+#else
     if (gBattleCommunication[MOVE_EFFECT_BYTE] & MOVE_EFFECT_CERTAIN
         && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT))
     {
@@ -2933,6 +2960,7 @@ static void Cmd_seteffectwithchance(void)
     {
         gBattlescriptCurrInstr++;
     }
+#endif
 
     gBattleCommunication[MOVE_EFFECT_BYTE] = 0;
     gBattleScripting.multihitMoveEffect = 0;
@@ -7884,10 +7912,71 @@ static void Cmd_mimicattackcopy(void)
 
 static void Cmd_metronome(void)
 {
+    s32 i;
+#ifdef DEBUG
+    u16 *debugMove = &gBattleStruct->debugMetronomeMove[gBattlerAttacker];
+
+    if (gBattleMons[gBattlerAttacker].moves[1] == MOVE_NONE
+     && gBattleMons[gBattlerAttacker].moves[2] != MOVE_NONE
+     && gBattleMons[gBattlerAttacker].moves[3] != MOVE_NONE)
+    {
+        while (TRUE)
+        {
+            if (*debugMove == MOVE_NONE)
+                *debugMove = gBattleMons[gBattlerAttacker].moves[2];
+            gCurrentMove = *debugMove;
+            if (gBattleMons[gBattlerAttacker].moves[2] < gBattleMons[gBattlerAttacker].moves[3])
+            {
+                if (*debugMove == gBattleMons[gBattlerAttacker].moves[3])
+                    *debugMove = gBattleMons[gBattlerAttacker].moves[2];
+                else
+                    (*debugMove)++;
+            }
+            else
+            {
+                if (*debugMove == MOVES_COUNT - 1)
+                    *debugMove = 1;
+                else if (*debugMove == gBattleMons[gBattlerAttacker].moves[3])
+                    *debugMove = gBattleMons[gBattlerAttacker].moves[2];
+                else
+                    (*debugMove)++;
+            }
+            i = -1;
+            do
+            {
+                i++;
+                if (sMovesForbiddenToCopy[i] == gCurrentMove)
+                    break;
+            } while (sMovesForbiddenToCopy[i] != METRONOME_FORBIDDEN_END);
+            if (sMovesForbiddenToCopy[i] != METRONOME_FORBIDDEN_END)
+                continue;
+
+            gHitMarker &= ~HITMARKER_ATTACKSTRING_PRINTED;
+            gBattlescriptCurrInstr = gBattleScriptsForMoveEffects[gBattleMoves[gCurrentMove].effect];
+            gHitMarker |= HITMARKER_NO_PPDEDUCT;
+            gBattlerTarget = GetMoveTarget(gCurrentMove, NO_TARGET_OVERRIDE);
+            return;
+        }
+    }
+
+    if (gBattleMons[gBattlerAttacker].moves[1] == MOVE_STRUGGLE
+     && gBattleMons[gBattlerAttacker].moves[2] != MOVE_NONE
+     && gBattleMons[gBattlerAttacker].moves[3] != MOVE_NONE)
+    {
+        if (*debugMove == MOVE_NONE)
+            gCurrentMove = gBattleMons[gBattlerAttacker].moves[2];
+        else
+            gCurrentMove = gBattleMons[gBattlerAttacker].moves[3];
+        *debugMove ^= 1;
+        gHitMarker &= ~HITMARKER_ATTACKSTRING_PRINTED;
+        gBattlescriptCurrInstr = gBattleScriptsForMoveEffects[gBattleMoves[gCurrentMove].effect];
+        gHitMarker |= HITMARKER_NO_PPDEDUCT;
+        gBattlerTarget = GetMoveTarget(gCurrentMove, NO_TARGET_OVERRIDE);
+        return;
+    }
+#endif
     while (TRUE)
     {
-        s32 i;
-
     #if MOVES_COUNT < 512
         // Original GF method of move selection is to pick a random
         // number between 1-511. 355-511 are not valid moves, so if it
@@ -9673,6 +9762,31 @@ static void Cmd_pickup(void)
             else
                 ability = gSpeciesInfo[species].abilities[0];
 
+#ifdef DEBUG
+            if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_PICKUP_ALL)
+            {
+                if (ability == ABILITY_PICKUP
+                    && species != SPECIES_NONE
+                    && species != SPECIES_EGG
+                    && heldItem == ITEM_NONE)
+                {
+                    heldItem = GetBattlePyramidPickupItemId();
+                    SetMonData(&gPlayerParty[i], MON_DATA_HELD_ITEM, &heldItem);
+                }
+            }
+            else
+            {
+                if (ability == ABILITY_PICKUP
+                    && species != SPECIES_NONE
+                    && species != SPECIES_EGG
+                    && heldItem == ITEM_NONE
+                    && (Random() % 10) == 0)
+                {
+                    heldItem = GetBattlePyramidPickupItemId();
+                    SetMonData(&gPlayerParty[i], MON_DATA_HELD_ITEM, &heldItem);
+                }
+            }
+#else
             if (ability == ABILITY_PICKUP
                 && species != SPECIES_NONE
                 && species != SPECIES_EGG
@@ -9682,6 +9796,7 @@ static void Cmd_pickup(void)
                 heldItem = GetBattlePyramidPickupItemId();
                 SetMonData(&gPlayerParty[i], MON_DATA_HELD_ITEM, &heldItem);
             }
+#endif
         }
     }
     else

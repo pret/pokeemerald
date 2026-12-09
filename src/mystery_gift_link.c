@@ -25,6 +25,24 @@ struct SendRecvHeader
 
 static u32 MGL_Receive(struct MysteryGiftLink *);
 static u32 MGL_Send(struct MysteryGiftLink *);
+#ifdef DEBUG
+struct DebugMysteryGiftComm
+{
+    bool8 sendFlag;
+    bool8 recvFlag;
+    u16 sendSize;
+    u16 recvSize;
+    const u8 *sendBuf;
+    u8 *recvBuf;
+};
+
+static EWRAM_DATA struct DebugMysteryGiftComm sDebugMysteryGiftComm = {0};
+
+static u32 DebugServerRecvFunc(struct MysteryGiftLink *link);
+static u32 DebugServerSendFunc(struct MysteryGiftLink *link);
+static u32 DebugClientRecvFunc(struct MysteryGiftLink *link);
+static u32 DebugClientSendFunc(struct MysteryGiftLink *link);
+#endif
 
 u32 MysteryGiftLink_Recv(struct MysteryGiftLink *link)
 {
@@ -52,6 +70,26 @@ void MysteryGiftLink_Init(struct MysteryGiftLink *link, u32 sendPlayerId, u32 re
     link->sendFunc = MGL_Send;
     link->recvFunc = MGL_Receive;
 }
+
+#ifdef DEBUG
+void MysteryGiftLink_SetDebugServer(struct MysteryGiftLink *link)
+{
+    sDebugMysteryGiftComm.sendFlag = FALSE;
+    sDebugMysteryGiftComm.recvFlag = FALSE;
+    sDebugMysteryGiftComm.sendBuf = NULL;
+    sDebugMysteryGiftComm.recvBuf = NULL;
+    sDebugMysteryGiftComm.sendSize = 0;
+    sDebugMysteryGiftComm.recvSize = 0;
+    link->sendFunc = DebugServerSendFunc;
+    link->recvFunc = DebugServerRecvFunc;
+}
+
+void MysteryGiftLink_SetDebugClient(struct MysteryGiftLink *link)
+{
+    link->sendFunc = DebugClientSendFunc;
+    link->recvFunc = DebugClientRecvFunc;
+}
+#endif
 
 void MysteryGiftLink_InitSend(struct MysteryGiftLink *link, u32 ident, const void *src, u32 size)
 {
@@ -220,3 +258,74 @@ static bool32 MGL_Send(struct MysteryGiftLink *link)
 
     return FALSE;
 }
+
+#ifdef DEBUG
+static u32 DebugServerRecvFunc(struct MysteryGiftLink *link)
+{
+    switch (link->state)
+    {
+    case 0:
+        sDebugMysteryGiftComm.recvFlag = TRUE;
+        sDebugMysteryGiftComm.recvBuf = link->recvBuffer;
+        link->state++;
+        break;
+    case 1:
+        if (!sDebugMysteryGiftComm.recvFlag)
+        {
+            link->state = 0;
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+static u32 DebugServerSendFunc(struct MysteryGiftLink *link)
+{
+    switch (link->state)
+    {
+    case 0:
+        sDebugMysteryGiftComm.sendFlag = TRUE;
+        sDebugMysteryGiftComm.sendBuf = link->sendBuffer;
+        sDebugMysteryGiftComm.sendSize = link->sendSize;
+        link->state++;
+        break;
+    case 1:
+        if (!sDebugMysteryGiftComm.sendFlag)
+        {
+            link->state = 0;
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+static u32 DebugClientRecvFunc(struct MysteryGiftLink *link)
+{
+    if (!sDebugMysteryGiftComm.sendFlag)
+    {
+        return FALSE;
+    }
+    else
+    {
+        sDebugMysteryGiftComm.sendFlag = FALSE;
+        memcpy(link->recvBuffer, sDebugMysteryGiftComm.sendBuf, sDebugMysteryGiftComm.sendSize);
+        return TRUE;
+    }
+}
+
+static u32 DebugClientSendFunc(struct MysteryGiftLink *link)
+{
+    if (!sDebugMysteryGiftComm.recvFlag)
+    {
+        return FALSE;
+    }
+    else
+    {
+        sDebugMysteryGiftComm.recvFlag = FALSE;
+        memcpy(sDebugMysteryGiftComm.recvBuf, link->sendBuffer, link->sendSize);
+        return TRUE;
+    }
+}
+#endif

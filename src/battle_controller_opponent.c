@@ -11,6 +11,7 @@
 #include "battle_tv.h"
 #include "bg.h"
 #include "data.h"
+#include "debug_menu.h"
 #include "frontier_util.h"
 #include "item.h"
 #include "link.h"
@@ -1242,7 +1243,15 @@ static void OpponentHandleDrawTrainerPic(void)
     u32 trainerPicId;
     s16 xPos;
 
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_TRAINER)
+    {
+        trainerPicId = gBattleStruct->debugTrainerPicId;
+    }
+    else if (gBattleTypeFlags & BATTLE_TYPE_SECRET_BASE)
+#else
     if (gBattleTypeFlags & BATTLE_TYPE_SECRET_BASE)
+#endif
     {
         trainerPicId = GetSecretBaseTrainerPicIndex();
     }
@@ -1466,6 +1475,10 @@ static void OpponentHandleMoveAnimation(void)
         {
             gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState = 0;
             gBattlerControllerFuncs[gActiveBattler] = OpponentDoMoveAnimation;
+#ifdef DEBUG
+            if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS)
+                BattleTv_SetDataBasedOnMove(move, gWeatherMoveAnim, gAnimDisableStructPtr);
+#endif
         }
     }
 }
@@ -1529,6 +1542,10 @@ static void OpponentHandlePrintString(void)
     BufferStringBattle(*stringId);
     BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MSG);
     gBattlerControllerFuncs[gActiveBattler] = CompleteOnInactiveTextPrinter;
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS)
+        BattleTv_SetDataBasedOnString(*stringId);
+#endif
     BattleArena_DeductSkillPoints(gActiveBattler, *stringId);
 }
 
@@ -1558,7 +1575,53 @@ static void OpponentHandleChooseMove(void)
     else
     {
         u8 chosenMoveId;
+        u16 move;
+#ifdef DEBUG
+        u16 target;
+#endif
         struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
+
+#ifdef DEBUG
+        if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_DEBUG)
+        {
+            move = MOVE_NONE;
+
+            while (move == MOVE_NONE)
+            {
+                move = moveInfo->moves[*(gBattleStruct->debugAiMoveSlot + gActiveBattler)];
+                chosenMoveId = *(gBattleStruct->debugAiMoveSlot + gActiveBattler);
+                if (move != MOVE_NONE)
+                    ++*(gBattleStruct->debugAiMoveSlot + gActiveBattler);
+                else
+                    *(gBattleStruct->debugAiMoveSlot + gActiveBattler) = 0;
+                if (*(gBattleStruct->debugAiMoveSlot + gActiveBattler) >= MAX_MON_MOVES)
+                    *(gBattleStruct->debugAiMoveSlot + gActiveBattler) = 0;
+            }
+            if (gBattleMoves[move].target & (MOVE_TARGET_USER_OR_SELECTED | MOVE_TARGET_USER))
+            {
+                target = gActiveBattler;
+            }
+            else if ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE) && (gDebugBattleFlags & DEBUG_BATTLE_FLAG_PARTY_ATTACK))
+            {
+                if (gBattleMoves[move].target)
+                    target = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
+                else
+                    target = GetBattlerAtPosition(GetBattlerPosition(gActiveBattler) ^ BIT_FLANK);
+            }
+            else if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
+            {
+                target = Random() & BIT_FLANK;
+            }
+            else
+            {
+                target = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
+            }
+
+            BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_EXEC_SCRIPT, chosenMoveId | (target << 8));
+            OpponentBufferExecCompleted();
+            return;
+        }
+#endif
 
         if (gBattleTypeFlags & (BATTLE_TYPE_TRAINER | BATTLE_TYPE_FIRST_BATTLE | BATTLE_TYPE_SAFARI | BATTLE_TYPE_ROAMER))
         {
@@ -1593,7 +1656,6 @@ static void OpponentHandleChooseMove(void)
         }
         else
         {
-            u16 move;
             do
             {
                 chosenMoveId = MOD(Random(), MAX_MON_MOVES);
@@ -1998,6 +2060,10 @@ static void OpponentHandleBattleAnimation(void)
             OpponentBufferExecCompleted();
         else
             gBattlerControllerFuncs[gActiveBattler] = CompleteOnFinishedBattleAnimation;
+#ifdef DEBUG
+        if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS)
+            BattleTv_SetDataBasedOnAnimation(animationId);
+#endif
     }
 }
 

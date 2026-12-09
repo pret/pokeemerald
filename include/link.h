@@ -252,6 +252,7 @@ extern u32 gLinkStatus;
 
 
 bool8 IsWirelessAdapterConnected(void);
+void LinkTestScreen(void);
 void Task_DestroySelf(u8 taskId);
 void OpenLink(void);
 void CloseLink(void);
@@ -292,6 +293,8 @@ void SetCloseLinkCallback(void);
 bool8 HandleLinkConnection(void);
 void SetLinkDebugValues(u32 seed, u32 flags);
 void SetBerryBlenderLinkCallback(void);
+void InitLinkTestBG(u8 paletteNum, u8 bgNum, u8 screenBaseBlock, u8 charBaseBlock, u16 baseChar);
+void LinkTest_PrintHex(u32 num, u8 x, u8 y, u8 length);
 void SetSuppressLinkErrorMessage(bool8 flag);
 void ConvertLinkPlayerName(struct LinkPlayer *player);
 void ClearSavedLinkPlayers(void);
@@ -344,5 +347,10 @@ bool8 DoesLinkPlayerCountMatchSaved(void);
 void SetCloseLinkCallbackAndType(u16 type);
 bool32 IsSendingKeysToLink(void);
 u32 GetLinkRecvQueueLength(void);
+#ifdef DEBUG
+void SioCheckFlagClear(void);
+void SioCheckFlagOn(u8 id);
+u8 GetSioCheckFlag(void);
+#endif
 
 #endif // GUARD_LINK_H

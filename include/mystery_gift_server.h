@@ -4,11 +4,10 @@
 #include "mystery_gift_link.h"
 
 // Return values for Server_* functions.
-// Other than SVR_RET_END, effectively useless (not checked for).
 enum {
     SVR_RET_INIT,
     SVR_RET_ACTIVE,
-    SVR_RET_UNUSED,
+    SVR_RET_ERROR,
     SVR_RET_END
 };
 
@@ -76,7 +75,7 @@ struct MysteryGiftServerCmd
 
 struct MysteryGiftServer
 {
-    u32 unused;
+    bool32 debug;
     u32 param;
     u32 funcId;
     u32 cmdidx;
@@ -96,5 +95,41 @@ struct MysteryGiftServer
 void MysterGiftServer_CreateForCard(void);
 void MysterGiftServer_CreateForNews(void);
 u32 MysterGiftServer_Run(u16 *endVal);
+
+#ifdef DEBUG
+enum MysteryGiftDebugServerType {
+    MG_DEBUG_SERVER_FRIEND_CARD,
+    MG_DEBUG_SERVER_FRIEND_NEWS,
+    MG_DEBUG_SERVER_STAMP1,
+    MG_DEBUG_SERVER_STAMP2,
+    MG_DEBUG_SERVER_STAMP3,
+    MG_DEBUG_SERVER_STAMP4,
+    MG_DEBUG_SERVER_STAMP5,
+    MG_DEBUG_SERVER_STAMP6,
+    MG_DEBUG_SERVER_STAMP7,
+    MG_DEBUG_SERVER_STAMP8,
+    MG_DEBUG_SERVER_STAMP9,
+    MG_DEBUG_SERVER_STAMP10,
+    MG_DEBUG_SERVER_COUNTER,
+    MG_DEBUG_SERVER_TRAINER_CARD,
+    MG_DEBUG_SERVER_STAMP_NEWS,
+    MG_DEBUG_SERVER_TRAINER_NEWS,
+    MG_DEBUG_SERVER_COUNT_NEWS,
+    MG_DEBUG_SERVER_AURORA,
+    MG_DEBUG_SERVER_MYSTIC,
+    MG_DEBUG_SERVER_ALTERING,
+    MG_DEBUG_SERVER_RECORD,
+    MG_DEBUG_SERVER_BAD_DATA,
+    MG_DEBUG_SERVER_OLD_SEA_MAP,
+    MG_DEBUG_SERVER_COUNT,
+};
+
+void DebugMysteryGiftServer_Create(enum MysteryGiftDebugServerType type);
+void DebugLocalMysteryGiftServer_Create(enum MysteryGiftDebugServerType type);
+const struct MysteryGiftServerCmd *MysteryGift_DebugGetServerScript(enum MysteryGiftDebugServerType type);
+const u8 *MysteryGift_DebugGetServerName(enum MysteryGiftDebugServerType type);
+bool32 MysteryGift_DebugIsCardServer(enum MysteryGiftDebugServerType type);
+bool32 MysteryGift_DebugIsServerEnabled(enum MysteryGiftDebugServerType type);
+#endif
 
 #endif //GUARD_MYSTERY_GIFT_SERVER_H

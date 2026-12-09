@@ -774,7 +774,20 @@ static void Task_Hof_HandleExit(u8 taskId)
         TRY_FREE_AND_SET_NULL(sHofGfxPtr);
         TRY_FREE_AND_SET_NULL(sHofMonPtr);
 
+#ifdef DEBUG
+        if (gSpecialVar_0x8000 == 0x1234 && gSpecialVar_0x8001 == 0x5678)
+        {
+            SetMainCallback2(CB2_ReturnToFieldFadeFromBlack);
+            gSpecialVar_0x8000 = 0;
+            gSpecialVar_0x8001 = 0;
+        }
+        else
+        {
+            StartCredits();
+        }
+#else
         StartCredits();
+#endif
     }
 }
 

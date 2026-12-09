@@ -8,18 +8,24 @@ KEEP_TEMPS  ?= 0
 
 # `File name`.gba ('_modern' will be appended to the modern builds)
 FILE_NAME := pokeemerald
+BASE_FILE_NAME := $(FILE_NAME)
 BUILD_DIR := build
 
 # Builds the ROM using a modern compiler
 MODERN      ?= 0
 # Compares the ROM to a checksum of the original - only makes sense using when non-modern
 COMPARE     ?= 0
+# Builds with the debug menu enabled
+DEBUG       ?= 0
 
-ifeq (modern,$(MAKECMDGOALS))
+ifneq (,$(filter modern,$(MAKECMDGOALS)))
   MODERN := 1
 endif
-ifeq (compare,$(MAKECMDGOALS))
+ifneq (,$(filter compare,$(MAKECMDGOALS)))
   COMPARE := 1
+endif
+ifneq (,$(filter debug,$(MAKECMDGOALS)))
+  DEBUG := 1
 endif
 
 # Default make rule
@@ -57,20 +63,27 @@ endif
 # we can't unconditionally use arm-none-eabi-cpp
 # as installations which install binutils-arm-none-eabi
 # don't come with it
-ifneq ($(MODERN),1)
+ifeq ($(MODERN),0)
+  CPP := $(CC) -E
   ifeq ($(shell uname -s),Darwin)
-    CPP := $(PREFIX)cpp
-  else
-    CPP := $(CC) -E
+    ifneq ($(shell command -v $(PREFIX)cpp),)
+      CPP := $(PREFIX)cpp
+    endif
   endif
 else
   CPP := $(PREFIX)cpp
 endif
 
+ifeq ($(DEBUG),1)
+  FILE_NAME := $(FILE_NAME)_debug
+  OBJ_DIR_NAME := $(BUILD_DIR)/emerald_debug
+  MODERN_OBJ_DIR_NAME := $(BUILD_DIR)/modern_debug
+else
+  OBJ_DIR_NAME := $(BUILD_DIR)/emerald
+  MODERN_OBJ_DIR_NAME := $(BUILD_DIR)/modern
+endif
 ROM_NAME := $(FILE_NAME).gba
-OBJ_DIR_NAME := $(BUILD_DIR)/emerald
 MODERN_ROM_NAME := $(FILE_NAME)_modern.gba
-MODERN_OBJ_DIR_NAME := $(BUILD_DIR)/modern
 ASSETS_DIR_NAME := $(BUILD_DIR)/assets
 
 ELF_NAME := $(ROM_NAME:.gba=.elf)
@@ -113,6 +126,9 @@ INCLUDE_SCANINC_ARGS := $(INCLUDE_DIRS:%=-I %)
 
 O_LEVEL ?= 2
 CPPFLAGS := $(INCLUDE_CPP_ARGS) -Wno-trigraphs -DMODERN=$(MODERN)
+ifeq ($(DEBUG),1)
+  CPPFLAGS += -DDEBUG=1
+endif
 ifeq ($(MODERN),0)
   CPPFLAGS += -I tools/agbcc/include -I tools/agbcc -nostdinc -undef -std=gnu89
   CC1 := tools/agbcc/bin/agbcc$(EXE)
@@ -160,7 +176,7 @@ MAKEFLAGS += --no-print-directory
 .DELETE_ON_ERROR:
 
 RULES_NO_SCAN += libagbsyscall clean clean-assets tidy tidymodern tidynonmodern generated clean-generated
-.PHONY: all rom modern compare
+.PHONY: all rom modern compare debug
 .PHONY: $(RULES_NO_SCAN)
 
 infoshell = $(foreach line, $(shell $1 | sed "s/ /__SPACE__/g"), $(info $(subst __SPACE__, ,$(line))))
@@ -219,6 +235,7 @@ $(shell mkdir -p $(SUBDIRS))
 # Pretend rules that are actually flags defer to `make all`
 modern: all
 compare: all
+debug: all
 
 # Other rules
 rom: $(ROM)
@@ -243,12 +260,12 @@ clean-assets:
 tidy: tidynonmodern tidymodern
 
 tidynonmodern:
-	rm -f $(ROM_NAME) $(ELF_NAME) $(MAP_NAME)
-	rm -rf $(OBJ_DIR_NAME)
+	rm -f $(BASE_FILE_NAME).gba $(BASE_FILE_NAME).elf $(BASE_FILE_NAME).map $(BASE_FILE_NAME)_debug.gba $(BASE_FILE_NAME)_debug.elf $(BASE_FILE_NAME)_debug.map
+	rm -rf $(BUILD_DIR)/emerald $(BUILD_DIR)/emerald_debug
 
 tidymodern:
-	rm -f $(MODERN_ROM_NAME) $(MODERN_ELF_NAME) $(MODERN_MAP_NAME)
-	rm -rf $(MODERN_OBJ_DIR_NAME)
+	rm -f $(BASE_FILE_NAME)_modern.gba $(BASE_FILE_NAME)_modern.elf $(BASE_FILE_NAME)_modern.map $(BASE_FILE_NAME)_debug_modern.gba $(BASE_FILE_NAME)_debug_modern.elf $(BASE_FILE_NAME)_debug_modern.map
+	rm -rf $(BUILD_DIR)/modern $(BUILD_DIR)/modern_debug
 
 # Other rules
 include graphics_file_rules.mk
@@ -339,7 +356,7 @@ ifneq ($(NODEP),1)
 endif
 
 $(DATA_ASM_BUILDDIR)/%.o: $(DATA_ASM_SUBDIR)/%.s
-	$(PREPROC) $< charmap.txt | $(CPP) $(INCLUDE_SCANINC_ARGS) -DMODERN=$(MODERN) - | $(PREPROC) -ie $< charmap.txt | $(AS) $(ASFLAGS) -o $@
+	$(PREPROC) $< charmap.txt | $(CPP) $(INCLUDE_SCANINC_ARGS) -DMODERN=$(MODERN) $(if $(filter 1,$(DEBUG)),-DDEBUG=1) - | $(PREPROC) -ie $< charmap.txt | $(AS) $(ASFLAGS) -o $@
 
 $(DATA_ASM_BUILDDIR)/%.d: $(DATA_ASM_SUBDIR)/%.s
 	$(SCANINC) -M $@ -g $(ASSETS_DIR_NAME) $(INCLUDE_SCANINC_ARGS) -I "" $<

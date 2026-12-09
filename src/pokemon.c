@@ -10,6 +10,7 @@
 #include "battle_setup.h"
 #include "battle_tower.h"
 #include "data.h"
+#include "debug_menu.h"
 #include "event_data.h"
 #include "evolution_scene.h"
 #include "field_specials.h"
@@ -70,7 +71,7 @@ static void Task_PlayMapChosenOrBattleBGM(u8 taskId);
 static bool8 ShouldGetStatBadgeBoost(u16 flagId, u8 battler);
 static u16 GiveMoveToBoxMon(struct BoxPokemon *boxMon, u16 move);
 static bool8 ShouldSkipFriendshipChange(void);
-static u8 CopyMonToPC(struct Pokemon *mon);
+u8 CopyMonToPC(struct Pokemon *mon);
 
 EWRAM_DATA static u8 sLearningMoveTableID = 0;
 EWRAM_DATA u8 gPlayerPartyCount = 0;
@@ -1402,7 +1403,7 @@ const s8 gNatureStatTable[NUM_NATURES][NUM_NATURE_STATS] =
 
 // SPECIES_NONE are ignored in the following two tables, so decrement before accessing these arrays to get the right result
 
-static const u8 sMonFrontAnimIdsTable[NUM_SPECIES - 1] =
+const u8 gMonFrontAnimIdsTable[NUM_SPECIES - 1] =
 {
     [SPECIES_BULBASAUR - 1]   = ANIM_V_JUMPS_H_JUMPS,
     [SPECIES_IVYSAUR - 1]     = ANIM_V_STRETCH,
@@ -1792,7 +1793,7 @@ static const u8 sMonFrontAnimIdsTable[NUM_SPECIES - 1] =
     [SPECIES_CHIMECHO - 1]    = ANIM_H_SLIDE_WOBBLE,
 };
 
-static const u8 sMonAnimationDelayTable[NUM_SPECIES - 1] =
+const u8 gMonAnimationDelayTable[NUM_SPECIES - 1] =
 {
     [SPECIES_BLASTOISE - 1]  = 50,
     [SPECIES_WEEDLE - 1]     = 10,
@@ -2194,12 +2195,41 @@ void ZeroEnemyPartyMons(void)
 
 void CreateMon(struct Pokemon *mon, u16 species, u8 level, u8 fixedIV, u8 hasFixedPersonality, u32 fixedPersonality, u8 otIdType, u32 fixedOtId)
 {
-    u32 mail;
+    u32 value;
     ZeroMonData(mon);
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_FORCE_SHINY)
+    {
+        if (otIdType == OT_ID_RANDOM_NO_SHINY)
+        {
+            otIdType = OT_ID_PLAYER_ID;
+            value = gSaveBlock2Ptr->playerTrainerId[0]
+                  | (gSaveBlock2Ptr->playerTrainerId[1] << 8)
+                  | (gSaveBlock2Ptr->playerTrainerId[2] << 16)
+                  | (gSaveBlock2Ptr->playerTrainerId[3] << 24);
+        }
+        else if (otIdType == OT_ID_PRESET)
+        {
+            value = fixedOtId;
+        }
+        else
+        {
+            value = gSaveBlock2Ptr->playerTrainerId[0]
+                  | (gSaveBlock2Ptr->playerTrainerId[1] << 8)
+                  | (gSaveBlock2Ptr->playerTrainerId[2] << 16)
+                  | (gSaveBlock2Ptr->playerTrainerId[3] << 24);
+        }
+        do
+        {
+            fixedPersonality = Random32();
+        } while (GET_SHINY_VALUE(value, fixedPersonality) >= SHINY_ODDS);
+        hasFixedPersonality = TRUE;
+    }
+#endif
     CreateBoxMon(&mon->box, species, level, fixedIV, hasFixedPersonality, fixedPersonality, otIdType, fixedOtId);
     SetMonData(mon, MON_DATA_LEVEL, &level);
-    mail = MAIL_NONE;
-    SetMonData(mon, MON_DATA_MAIL, &mail);
+    value = MAIL_NONE;
+    SetMonData(mon, MON_DATA_MAIL, &value);
     CalculateMonStats(mon);
 }
 
@@ -2690,6 +2720,10 @@ bool8 ShouldIgnoreDeoxysForm(u8 caseId, u8 battler)
                 return FALSE;
         }
         break;
+#ifdef EU_CHANGES
+    case 6: // Unused
+        break;
+#endif
     }
 
     return TRUE;
@@ -2701,6 +2735,10 @@ static u16 GetDeoxysStat(struct Pokemon *mon, s32 statId)
     u16 statValue = 0;
     u8 nature;
 
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_DEO_NO_CALC)
+        return 0;
+#endif
     if (gBattleTypeFlags & BATTLE_TYPE_LINK_IN_BATTLE || GetMonData(mon, MON_DATA_SPECIES, NULL) != SPECIES_DEOXYS)
         return 0;
 
@@ -4444,7 +4482,7 @@ u8 GiveMonToPlayer(struct Pokemon *mon)
     return MON_GIVEN_TO_PARTY;
 }
 
-static u8 CopyMonToPC(struct Pokemon *mon)
+u8 CopyMonToPC(struct Pokemon *mon)
 {
     s32 boxNo, boxPos;
 
@@ -6838,41 +6876,63 @@ void DoMonFrontSpriteAnimation(struct Sprite *sprite, u16 species, bool8 noCry, 
             if (HasTwoFramesAnimation(species))
                 StartSpriteAnim(sprite, 1);
         }
-        if (sMonAnimationDelayTable[species - 1] != 0)
+        if (gMonAnimationDelayTable[species - 1] != 0)
         {
             // Animation has delay, start delay task
             u8 taskId = CreateTask(Task_AnimateAfterDelay, 0);
             STORE_PTR_IN_TASK(sprite, taskId, 0);
-            gTasks[taskId].sAnimId = sMonFrontAnimIdsTable[species - 1];
-            gTasks[taskId].sAnimDelay = sMonAnimationDelayTable[species - 1];
+            gTasks[taskId].sAnimId = gMonFrontAnimIdsTable[species - 1];
+            gTasks[taskId].sAnimDelay = gMonAnimationDelayTable[species - 1];
         }
         else
         {
             // No delay, start animation
-            LaunchAnimationTaskForFrontSprite(sprite, sMonFrontAnimIdsTable[species - 1]);
+            LaunchAnimationTaskForFrontSprite(sprite, gMonFrontAnimIdsTable[species - 1]);
         }
         sprite->callback = SpriteCallbackDummy_2;
     }
 }
 
+#ifdef DEBUG
+void DebugDoMonFrontAnimation(struct Sprite *sprite, u16 species, u8 animId, u8 delay)
+{
+    u8 taskId;
+
+    PlayCry_Normal(species, 25);
+    if (HasTwoFramesAnimation(species))
+        StartSpriteAnim(sprite, 1);
+    if (delay)
+    {
+        taskId = CreateTask(Task_AnimateAfterDelay, 0);
+        STORE_PTR_IN_TASK(sprite, taskId, 0);
+        gTasks[taskId].sAnimId = animId;
+        gTasks[taskId].sAnimDelay = delay;
+    }
+    else
+    {
+        LaunchAnimationTaskForFrontSprite(sprite, animId);
+    }
+}
+#endif
+
 void PokemonSummaryDoMonAnimation(struct Sprite *sprite, u16 species, bool8 oneFrame)
 {
     if (!oneFrame && HasTwoFramesAnimation(species))
         StartSpriteAnim(sprite, 1);
-    if (sMonAnimationDelayTable[species - 1] != 0)
+    if (gMonAnimationDelayTable[species - 1] != 0)
     {
         // Animation has delay, start delay task
         u8 taskId = CreateTask(Task_PokemonSummaryAnimateAfterDelay, 0);
         STORE_PTR_IN_TASK(sprite, taskId, 0);
-        gTasks[taskId].sAnimId = sMonFrontAnimIdsTable[species - 1];
-        gTasks[taskId].sAnimDelay = sMonAnimationDelayTable[species - 1];
+        gTasks[taskId].sAnimId = gMonFrontAnimIdsTable[species - 1];
+        gTasks[taskId].sAnimDelay = gMonAnimationDelayTable[species - 1];
         SummaryScreen_SetAnimDelayTaskId(taskId);
         SetSpriteCB_MonAnimDummy(sprite);
     }
     else
     {
         // No delay, start animation
-        StartMonSummaryAnimation(sprite, sMonFrontAnimIdsTable[species - 1]);
+        StartMonSummaryAnimation(sprite, gMonFrontAnimIdsTable[species - 1]);
     }
 }
 

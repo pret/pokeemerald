@@ -1254,6 +1254,22 @@ void CreatePokemartMenu(const u16 *itemsForSale)
     SetShopMenuCallback(ScriptContext_Enable);
 }
 
+#ifdef DEBUG
+static const u16 sDebugShopItems[] =
+{
+    ITEM_ULTRA_BALL, ITEM_GREAT_BALL, ITEM_POKE_BALL, ITEM_POTION, ITEM_TM01,
+    ITEM_ANTIDOTE, ITEM_PARALYZE_HEAL, ITEM_REVIVE, ITEM_ETHER, ITEM_AWAKENING,
+    ITEM_PROTEIN, ITEM_NONE
+};
+
+void DebugShopDataSet(void)
+{
+    CreateShopMenu(MART_TYPE_NORMAL);
+    SetShopItemsForSale(sDebugShopItems);
+    SetShopMenuCallback(NULL);
+}
+#endif
+
 void CreateDecorationShop1Menu(const u16 *itemsForSale)
 {
     CreateShopMenu(MART_TYPE_DECOR);

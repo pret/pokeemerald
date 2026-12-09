@@ -1325,7 +1325,12 @@ static const u8 sText_ApostropheS[] = _("'s");
 
 // For displaying names of invalid moves.
 // This is large enough that the text for TYPE_ELECTRIC will exceed TEXT_BUFF_ARRAY_COUNT.
-static const u8 sATypeMove_Table[NUMBER_OF_MON_TYPES][17] =
+#ifdef EU_CHANGES
+#define TYPE_MOVE_NAME_LENGTH 22
+#else
+#define TYPE_MOVE_NAME_LENGTH 17
+#endif
+static const u8 sATypeMove_Table[NUMBER_OF_MON_TYPES][TYPE_MOVE_NAME_LENGTH] =
 {
     [TYPE_NORMAL]   = _("a NORMAL move"),
     [TYPE_FIGHTING] = _("a FIGHTING move"),
@@ -1713,6 +1718,18 @@ static const struct BattleWindowText sTextOnWindowsInfo_Normal[] =
         .fgColor = 1,
         .shadowColor = 6,
     },
+#ifdef DEBUG
+    [B_WIN_DEBUG_YESNO] = {
+        .fillValue = PIXEL_FILL(0xE),
+        .fontId = FONT_NORMAL,
+        .x = 0,
+        .y = 0,
+        .speed = 0,
+        .fgColor = 13,
+        .bgColor = 14,
+        .shadowColor = 15,
+    },
+#endif
 };
 
 static const struct BattleWindowText sTextOnWindowsInfo_Arena[] =

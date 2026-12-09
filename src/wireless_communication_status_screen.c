@@ -52,6 +52,10 @@ struct WirelessCommunicationStatusScreen
     u8 taskId;
     u8 rfuTaskId;
     u8 filler[10];
+#ifdef DEBUG
+    u8 debugMode;
+    u8 debugPos;
+#endif
 };
 
 static struct WirelessCommunicationStatusScreen *sStatusScreen;
@@ -221,6 +225,9 @@ static void CB2_InitWirelessCommunicationScreen(void)
     ChangeBgY(0, 0, BG_COORD_SET);
     ChangeBgX(1, 0, BG_COORD_SET);
     ChangeBgY(1, 0, BG_COORD_SET);
+#ifdef DEBUG
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON);
+#endif
     LoadPalette(sPalettes, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
     Menu_LoadStdPalAt(BG_PLTT_ID(15));
     DynamicPlaceholderTextUtil_Reset();
@@ -284,6 +291,61 @@ static void PrintHeaderTexts(void)
     CopyWindowToVram(WIN_GROUP_NAMES, COPYWIN_GFX);
 }
 
+#ifdef DEBUG
+static u16 GetDebugTrainerId(const u8 *id)
+{
+    return id[1] << 8 | id[0];
+}
+
+static u16 GetDebugReplyIds(const u8 *id)
+{
+    return (u32)id[3] << 24 | id[2] << 16 | id[1] << 8 | id[0];
+}
+
+static void PrintDebugWirelessMembers(u8 rfuTaskId)
+{
+    struct WirelessLink_Group *group;
+    int i, id, reply, r;
+    u8 numStr[9], colorMode;
+    u32 partnerInfo;
+
+    group = (void *)gTasks[rfuTaskId].data;
+    FillWindowPixelBuffer(WIN_GROUP_NAMES, PIXEL_FILL(0));
+    for (i = 0; i < MAX_RFU_PLAYER_LIST_SIZE; i++)
+    {
+        r = i + sStatusScreen->debugPos;
+        if (r == MAX_RFU_PLAYER_LIST_SIZE)
+            break;
+
+        if (group->playerList->players[r].groupScheduledAnim != UNION_ROOM_SPAWN_NONE)
+        {
+            if (group->playerList->players[r].groupScheduledAnim == UNION_ROOM_SPAWN_IN)
+                colorMode = COLORMODE_WHITE_LGRAY;
+            else
+                colorMode = COLORMODE_RED;
+
+            WCSS_AddTextPrinterParameterized(WIN_GROUP_NAMES, FONT_NORMAL, group->playerList->players[r].rfu.name, 0, 10 * i, colorMode);
+
+            id = GetDebugTrainerId(group->playerList->players[r].rfu.data.compatibility.playerTrainerId);
+            ConvertIntToHexStringN(numStr, id, STR_CONV_MODE_LEADING_ZEROS, 4);
+            WCSS_AddTextPrinterParameterized(WIN_GROUP_NAMES, FONT_NORMAL, numStr, 6 * 8 - 4, 10 * i, colorMode);
+
+            ConvertIntToHexStringN(numStr, group->playerList->players[r].rfu.data.activity, STR_CONV_MODE_LEADING_ZEROS, 2);
+            WCSS_AddTextPrinterParameterized(WIN_GROUP_NAMES, FONT_NORMAL, numStr, 6 * 8 - 4 + 5 * 8, 10 * i, colorMode);
+
+            partnerInfo = GetDebugReplyIds(group->playerList->players[r].rfu.data.partnerInfo);
+            reply = (partnerInfo & 0xF)
+                  | ((partnerInfo & 0xF00) >> 4)
+                  | ((partnerInfo & 0xF0000) >> 8)
+                  | ((partnerInfo & 0xF000000) >> 12);
+            ConvertIntToHexStringN(numStr, reply, STR_CONV_MODE_LEADING_ZEROS, 4);
+            WCSS_AddTextPrinterParameterized(WIN_GROUP_NAMES, FONT_NORMAL, numStr, 6 * 8 - 4 + 5 * 8 + 3 * 8, 10 * i, colorMode);
+        }
+    }
+    CopyWindowToVram(WIN_GROUP_NAMES, COPYWIN_GFX);
+}
+#endif
+
 #define tState data[0]
 
 static void Task_WirelessCommunicationScreen(u8 taskId)
@@ -318,9 +380,33 @@ static void Task_WirelessCommunicationScreen(u8 taskId)
                 else
                     WCSS_AddTextPrinterParameterized(WIN_GROUP_COUNTS, FONT_NORMAL, gStringVar4, 12, 98, COLORMODE_RED);
             }
+#ifdef DEBUG
+            if (sStatusScreen->debugMode == 1)
+                PrintDebugWirelessMembers(sStatusScreen->rfuTaskId);
+#endif
             PutWindowTilemap(WIN_GROUP_COUNTS);
             CopyWindowToVram(WIN_GROUP_COUNTS, COPYWIN_FULL);
         }
+#ifdef DEBUG
+        if (JOY_NEW(R_BUTTON))
+        {
+            if (sStatusScreen->debugMode == 0)
+                PrintDebugWirelessMembers(sStatusScreen->rfuTaskId);
+            else
+                PrintHeaderTexts();
+            sStatusScreen->debugMode ^= 1;
+        }
+        if (JOY_NEW(DPAD_UP))
+        {
+            if (sStatusScreen->debugPos != 0)
+                sStatusScreen->debugPos--;
+        }
+        if (JOY_NEW(DPAD_DOWN))
+        {
+            if (sStatusScreen->debugPos != 5)
+                sStatusScreen->debugPos++;
+        }
+#endif
         if (JOY_NEW(A_BUTTON) || JOY_NEW(B_BUTTON))
         {
             PlaySE(SE_SELECT);

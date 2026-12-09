@@ -2,6 +2,7 @@
 #include "overworld.h"
 #include "berry_blender.h"
 #include "bg.h"
+#include "debug_menu.h"
 #include "window.h"
 #include "task.h"
 #include "sprite.h"
@@ -2205,7 +2206,7 @@ static void HandlePlayerInput(void)
         sBerryBlender->slowdownTimer = 0;
     }
 
-    if (gEnableContestDebugging && JOY_NEW(L_BUTTON))
+    if (gDebugMainFlag && JOY_NEW(L_BUTTON))
         sBerryBlender->perfectOpponents ^= 1;
 }
 

@@ -43,15 +43,11 @@ void RtcRestoreInterrupts(void)
     REG_IME = sSavedIme;
 }
 
-u32 ConvertBcdToBinary(u8 bcd)
+s32 ConvertBcdToBinary(u8 bcd)
 {
-    if (bcd > 0x9F)
+    if (bcd >= 0xA0 || (bcd & 0xF) >= 10)
         return 0xFF;
-
-    if ((bcd & 0xF) <= 9)
-        return (10 * ((bcd >> 4) & 0xF)) + (bcd & 0xF);
-    else
-        return 0xFF;
+    return ((bcd >> 4) & 0xF) * 10 + (bcd & 0xF);
 }
 
 bool8 IsLeapYear(u32 year)
@@ -215,7 +211,7 @@ void RtcReset(void)
     RtcRestoreInterrupts();
 }
 
-static void UNUSED FormatDecimalTime(u8 *dest, s32 hour, s32 minute, s32 second)
+void FormatDecimalTime(u8 *dest, s32 hour, s32 minute, s32 second)
 {
     dest = ConvertIntToDecimalStringN(dest, hour, STR_CONV_MODE_LEADING_ZEROS, 2);
     *dest++ = CHAR_COLON;
@@ -235,7 +231,7 @@ static void UNUSED FormatHexTime(u8 *dest, s32 hour, s32 minute, s32 second)
     *dest = EOS;
 }
 
-static void UNUSED FormatHexRtcTime(u8 *dest)
+void FormatHexRtcTime(u8 *dest)
 {
     FormatHexTime(dest, sRtc.hour, sRtc.minute, sRtc.second);
 }
@@ -259,6 +255,24 @@ static void UNUSED FormatHexDate(u8 *dest, s32 year, s32 month, s32 day)
     dest = ConvertIntToHexStringN(dest, day, STR_CONV_MODE_LEADING_ZEROS, 2);
     *dest = EOS;
 }
+
+#ifdef DEBUG
+void FormatHexRtcDate(u8 *dest)
+{
+    FormatHexDate(dest, sRtc.year, sRtc.month, sRtc.day);
+}
+
+void FormatDebugRtcDays(u8 *dest)
+{
+    u16 days = RtcGetDayCount(&sRtc);
+    ConvertIntToDecimalStringN(dest, days, STR_CONV_MODE_RIGHT_ALIGN, 4);
+}
+
+void FormatHexRtcStatus(u8 *dest)
+{
+    ConvertIntToHexStringN(dest, sRtc.status, STR_CONV_MODE_LEADING_ZEROS, 2);
+}
+#endif
 
 void RtcCalcTimeDifference(struct SiiRtcInfo *rtc, struct Time *result, struct Time *t)
 {
@@ -344,3 +358,198 @@ u32 RtcGetLocalDayCount(void)
 {
     return RtcGetDayCount(&sRtc);
 }
+
+#ifdef DEBUG
+void RtcDebugReadInfo(void)
+{
+    RtcGetRawInfo(&sRtc);
+}
+
+static void RtcSetDateTime(struct SiiRtcInfo *rtc)
+{
+    RtcDisableInterrupts();
+    SiiRtcSetDateTime(rtc);
+    RtcRestoreInterrupts();
+}
+
+static s32 ConvertBinaryToBcd(u8 value)
+{
+    s32 bcd = 0;
+    if (value >= 100)
+        return 0xFF;
+    bcd = Div(value, 10) << 4;
+    bcd |= Mod(value, 10);
+    return bcd;
+}
+
+static void IncrementBcd(u8 *value)
+{
+    *value = ConvertBinaryToBcd(ConvertBcdToBinary(*value) + 1);
+}
+
+static void DecrementBcd(u8 *value)
+{
+    s32 binary;
+    binary = ConvertBcdToBinary(*value) - 1;
+    if (binary < 0)
+        binary = 0;
+    *value = ConvertBinaryToBcd(binary);
+}
+
+static void IncRtcYear(struct SiiRtcInfo *rtc)
+{
+    IncrementBcd(&rtc->year);
+}
+
+static void IncRtcMonth(struct SiiRtcInfo *rtc)
+{
+    IncrementBcd(&rtc->month);
+    if (ConvertBcdToBinary(rtc->month) <= MONTH_COUNT)
+        return;
+    IncrementBcd(&rtc->year);
+    rtc->month = MONTH_JAN;
+}
+
+static void IncRtcDay(struct SiiRtcInfo *rtc)
+{
+    IncrementBcd(&rtc->day);
+    if (ConvertBcdToBinary(rtc->day) <= sNumDaysInMonths[ConvertBcdToBinary(rtc->month) - 1])
+        return;
+    if (IsLeapYear(ConvertBcdToBinary(rtc->year))
+     && ConvertBcdToBinary(rtc->month) == MONTH_FEB && ConvertBcdToBinary(rtc->day) == 29)
+        return;
+    rtc->day = 1;
+    IncRtcMonth(rtc);
+}
+
+static void IncRtcHour(struct SiiRtcInfo *rtc)
+{
+    IncrementBcd(&rtc->hour);
+    if (ConvertBcdToBinary(rtc->hour) < HOURS_PER_DAY)
+        return;
+    rtc->hour = 0;
+    IncRtcDay(rtc);
+}
+
+static void IncRtcMinute(struct SiiRtcInfo *rtc)
+{
+    IncrementBcd(&rtc->minute);
+    if (ConvertBcdToBinary(rtc->minute) < MINUTES_PER_HOUR)
+        return;
+    rtc->minute = 0;
+    IncRtcHour(rtc);
+}
+
+static void IncRtcSecond(struct SiiRtcInfo *rtc)
+{
+    IncrementBcd(&rtc->second);
+    if (ConvertBcdToBinary(rtc->second) < SECONDS_PER_MINUTE)
+        return;
+    rtc->second = 0;
+    IncRtcMinute(rtc);
+}
+
+static void DecRtcSecond(struct SiiRtcInfo *rtc)
+{
+    DecrementBcd(&rtc->second);
+}
+
+static void DecRtcMinute(struct SiiRtcInfo *rtc)
+{
+    DecrementBcd(&rtc->minute);
+}
+
+static void DecRtcHour(struct SiiRtcInfo *rtc)
+{
+    DecrementBcd(&rtc->hour);
+}
+
+static void DecRtcDay(struct SiiRtcInfo *rtc)
+{
+    DecrementBcd(&rtc->day);
+    if (ConvertBcdToBinary(rtc->day) == 0)
+        rtc->day = 1;
+}
+
+static void DecRtcMonth(struct SiiRtcInfo *rtc)
+{
+    DecrementBcd(&rtc->month);
+    if (ConvertBcdToBinary(rtc->month) == 0)
+        rtc->month = MONTH_JAN;
+}
+
+static void DecRtcYear(struct SiiRtcInfo *rtc)
+{
+    DecrementBcd(&rtc->year);
+}
+
+static s32 ReadRtcYear(struct SiiRtcInfo *rtc)
+{
+    return ConvertBcdToBinary(rtc->year);
+}
+
+static s32 ReadRtcMonth(struct SiiRtcInfo *rtc)
+{
+    return ConvertBcdToBinary(rtc->month);
+}
+
+static s32 ReadRtcDay(struct SiiRtcInfo *rtc)
+{
+    return ConvertBcdToBinary(rtc->day);
+}
+
+static s32 ReadRtcHour(struct SiiRtcInfo *rtc)
+{
+    return ConvertBcdToBinary(rtc->hour);
+}
+
+static s32 ReadRtcMinute(struct SiiRtcInfo *rtc)
+{
+    return ConvertBcdToBinary(rtc->minute);
+}
+
+static s32 ReadRtcSecond(struct SiiRtcInfo *rtc)
+{
+    return ConvertBcdToBinary(rtc->second);
+}
+
+struct DebugRtcAccess
+{
+    s32 (*read)(struct SiiRtcInfo *);
+    void (*inc)(struct SiiRtcInfo *);
+    void (*dec)(struct SiiRtcInfo *);
+};
+
+static const struct DebugRtcAccess sDebugRtcAccess[] =
+{
+    [DEBUG_RTC_YEAR]   = {ReadRtcYear,   IncRtcYear,   DecRtcYear},
+    [DEBUG_RTC_MONTH]  = {ReadRtcMonth,  IncRtcMonth,  DecRtcMonth},
+    [DEBUG_RTC_DAY]    = {ReadRtcDay,    IncRtcDay,    DecRtcDay},
+    [DEBUG_RTC_HOUR]   = {ReadRtcHour,   IncRtcHour,   DecRtcHour},
+    [DEBUG_RTC_MINUTE] = {ReadRtcMinute, IncRtcMinute, DecRtcMinute},
+    [DEBUG_RTC_SECOND] = {ReadRtcSecond, IncRtcSecond, DecRtcSecond},
+};
+
+s32 DebugRtcControl(enum DebugRtcCommand command, enum DebugRtcField field)
+{
+    if (field >= ARRAY_COUNT(sDebugRtcAccess))
+        return 0;
+
+    RtcGetRawInfo(&sRtc);
+
+    switch (command)
+    {
+    case DEBUG_RTC_READ:
+        return sDebugRtcAccess[field].read(&sRtc);
+    case DEBUG_RTC_INC:
+        sDebugRtcAccess[field].inc(&sRtc);
+        RtcSetDateTime(&sRtc);
+        break;
+    case DEBUG_RTC_DEC:
+        sDebugRtcAccess[field].dec(&sRtc);
+        RtcSetDateTime(&sRtc);
+        break;
+    }
+    return 0;
+}
+#endif

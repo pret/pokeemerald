@@ -157,3 +157,13 @@ u8 GetNumOwnedDecorations(void)
 
     return count;
 }
+
+#ifdef DEBUG
+void DebugAddAllDecorations(void)
+{
+    u8 i;
+
+    for (i = 0; i <= NUM_DECORATIONS; i++)
+        DecorationAdd(i);
+}
+#endif
