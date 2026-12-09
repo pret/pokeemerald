@@ -5,6 +5,7 @@
 #include "battle_main.h"
 #include "item.h"
 #include "pokeball.h"
+#include "region_map.h"
 
 // The purpose of this struct is for outside applications to be
 // able to access parts of the ROM or its save file, like a public API.
@@ -141,18 +142,18 @@ static const struct GFRomHeader sGFRomHeader = {
         .pokemonName = POKEMON_NAME_LENGTH,
         .pokemonNameDisplay = POKEMON_NAME_LENGTH,
         .moveName = MOVE_NAME_LENGTH,
-        .itemName = 12,
+        .itemName = 12, // ITEM_NAME_LENGTH is the padded buffer size
         .berryName = BERRY_NAME_LENGTH,
         .abilityName = ABILITY_NAME_LENGTH,
         .typeName = TYPE_NAME_LENGTH,
-        .mapNameWidth = 16,
-        .mapNameMax = 18,
-        .trainerClassName = 12,
-        .decorationName = 15,
-        .pokedexCategory = 11,
+        .mapNameWidth = MAP_NAME_LENGTH,
+        .mapNameMax = MAP_NAME_MAX_LENGTH,
+        .trainerClassName = TRAINER_CLASS_NAME_LENGTH,
+        .decorationName = DECORATION_NAME_LENGTH,
+        .pokedexCategory = POKEDEX_CATEGORY_NAME_LENGTH,
         .eos = 1,
         .frontierTrainerName = PLAYER_NAME_LENGTH + 1,
-        .easyChatWord = 12,
+        .easyChatWord = EASY_CHAT_WORD_LENGTH,
     },
     .saveBlock2Size = sizeof(struct SaveBlock2),
     .saveBlock1Size = sizeof(struct SaveBlock1),
