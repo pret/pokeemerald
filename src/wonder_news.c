@@ -73,8 +73,12 @@ u16 WonderNews_GetRewardInfo(void)
     struct WonderNewsMetadata *data = GetSavedWonderNewsMetadata();
     u16 rewardType;
 
-    // Checks if Mystery Event is enabled, not Mystery Gift?
+    // BUG: Wonder News is part of Mystery Gift, so this should check that flag instead
+#ifdef BUGFIX
+    if (!IsMysteryGiftEnabled() || !ValidateSavedWonderNews())
+#else
     if (!IsMysteryEventEnabled() || !ValidateSavedWonderNews())
+#endif
         return NEWS_REWARD_NONE;
 
     rewardType = GetRewardType(data);

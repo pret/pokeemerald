@@ -6,13 +6,11 @@
 
 struct MysteryGiftLinkGameData
 {
-    // It's possible these first 5 fields had some other meaningful purpose,
-    // but they are only ever set when creating this data and read to validate it.
-    u32 validationVar;
-    u16 validationFlag1;
-    u32 validationFlag2;
-    u16 validationGiftType1;
-    u32 validationGiftType2;
+    u32 version;
+    u16 areaMask;
+    u32 languageMask;
+    u16 generationMask;
+    u32 gameVersionMask;
     u16 flagId;
     u16 questionnaireWords[NUM_QUESTIONNAIRE_WORDS];
     struct WonderCardMetadata cardMetadata;
