@@ -1425,21 +1425,17 @@ s32 GetStringWidth(u8 fontId, const u8 *str, s16 letterSpacing)
                     spacing = GetFontAttribute(*str, FONTATTR_LETTER_SPACING);
                 break;
             case EXT_CTRL_CODE_CLEAR:
-                lineWidth += *(++str);
+                lineWidth += *++str;
                 break;
             case EXT_CTRL_CODE_SKIP_TO:
-                lineWidth = *(++str);
+                lineWidth = *++str;
                 break;
             case EXT_CTRL_CODE_CLEAR_TO:
-            {
-                s32 x;
-
-                if ((x = *(++str)) > lineWidth)
-                    lineWidth = x;
+                if (*++str > lineWidth)
+                    lineWidth = *str;
                 break;
-            }
             case EXT_CTRL_CODE_MIN_LETTER_SPACING:
-                minGlyphWidth = *(++str);
+                minGlyphWidth = *++str;
                 break;
             case EXT_CTRL_CODE_JPN:
                 isJapanese = TRUE;
@@ -1455,9 +1451,9 @@ s32 GetStringWidth(u8 fontId, const u8 *str, s16 letterSpacing)
             s32 glyphWidth;
 
             if (*str == CHAR_EXTRA_SYMBOL)
-                glyphWidth = func(*(++str) + 0x100, isJapanese);
+                glyphWidth = func(*++str + 0x100, isJapanese);
             else
-                glyphWidth = GetKeypadIconWidth(*(++str));
+                glyphWidth = GetKeypadIconWidth(*++str);
             if (minGlyphWidth > 0)
             {
                 lineWidth += minGlyphWidth > glyphWidth ? minGlyphWidth : glyphWidth;
