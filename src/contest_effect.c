@@ -837,7 +837,7 @@ static void ContestEffect_NextAppealLater(void)
 // Makes the next turn's order more easily scrambled.
 static void ContestEffect_MakeScramblingTurnOrderEasier(void)
 {
-    // dummied out?
+    // Never implemented, and no move uses this effect
 }
 
 // Scrambles the order of appeals on the next turn.
