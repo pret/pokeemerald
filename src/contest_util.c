@@ -591,7 +591,7 @@ static void VBlankCB_ShowContestResults(void)
 
 static void Task_ShowContestResults(u8 taskId)
 {
-    u16 var;
+    u16 hallState;
 
     if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
     {
@@ -613,12 +613,12 @@ static void Task_ShowContestResults(u8 taskId)
             SaveContestWinner(CONTEST_SAVE_FOR_ARTIST);
             gCurContestWinnerIsForArtist = TRUE;
             gCurContestWinnerSaveIdx = GetContestWinnerSaveIdx(CONTEST_SAVE_FOR_ARTIST, FALSE);
-            var = VarGet(VAR_CONTEST_HALL_STATE);
+            hallState = VarGet(VAR_CONTEST_HALL_STATE);
             VarSet(VAR_CONTEST_HALL_STATE, 0);
             SetContinueGameWarpStatusToDynamicWarp();
             TrySavingData(SAVE_LINK);
             ClearContinueGameWarpStatus2();
-            VarSet(VAR_CONTEST_HALL_STATE, var);
+            VarSet(VAR_CONTEST_HALL_STATE, hallState);
             gTasks[taskId].tState++;
             break;
         case 1:
@@ -1107,7 +1107,7 @@ static void Task_FlashStarsAndHearts(u8 taskId)
 static void LoadContestMonIcon(u16 species, u8 monIndex, u8 srcOffset, u8 useDmaNow, u32 personality)
 {
     const u8 *iconPtr;
-    u16 var0, var1, frameNum;
+    u16 tile, frameNum;
 
     if (monIndex == gContestPlayerMonIndex)
         frameNum = 1;
@@ -1119,9 +1119,9 @@ static void LoadContestMonIcon(u16 species, u8 monIndex, u8 srcOffset, u8 useDma
     if (useDmaNow)
     {
         RequestDma3Copy(iconPtr, (void *)BG_CHAR_ADDR(1) + monIndex * 0x200, 0x180, 1);
-        var0 = ((monIndex + 10) << 12);
-        var1 = (monIndex * 0x10 + 0x200);
-        WriteSequenceToBgTilemapBuffer(1, var1 | var0, 3, monIndex * 3 + 4, 4, 3, 17, 1);
+        tile = (monIndex + 10) << 12; // Palette
+        tile = (monIndex * 0x10 + 0x200) | tile;
+        WriteSequenceToBgTilemapBuffer(1, tile, 3, monIndex * 3 + 4, 4, 3, 17, 1);
     }
     else
     {
@@ -1466,11 +1466,18 @@ static void LoadContestResultsTitleBarTilemaps(void)
     CopyToBgTilemapBufferRect_ChangePalette(2, sContestResults->tilemapBuffers[2], 0, 0, 32, 4, palette);
 }
 
+// Points each star or heart on the results board stands for
+#define POINTS_PER_STAR  63
+#define POINTS_PER_HEART 80
+
 // Represented on results board as stars
 static u8 GetNumPreliminaryPoints(u8 monIndex, bool8 capPoints)
 {
-    u32 condition = gContestMonRound1Points[monIndex] << 16;
-    u32 numStars = condition / 0x3F;
+    u32 condition, numStars;
+
+    // Rounded up, in 16.16 fixed point
+    condition = gContestMonRound1Points[monIndex] << 16;
+    numStars = condition / POINTS_PER_STAR;
 
     if (numStars & 0xFFFF)
         numStars += 0x10000;
@@ -1488,22 +1495,16 @@ static u8 GetNumPreliminaryPoints(u8 monIndex, bool8 capPoints)
 // Represented on results board as hearts
 static s8 GetNumRound2Points(u8 monIndex, bool8 capPoints)
 {
-    u32 r4, numHearts;
-    s16 results;
+    u32 appeal, numHearts;
     s8 points;
 
-    results = gContestMonRound2Points[monIndex];
-    if (results < 0)
-        r4 = -results << 16;
-    else
-        r4 = results << 16;
-
-    numHearts = r4 / 80;
+    appeal = abs(gContestMonRound2Points[monIndex]) << 16;
+    numHearts = appeal / POINTS_PER_HEART;
     if (numHearts & 0xFFFF)
         numHearts += 0x10000;
 
     numHearts >>= 16;
-    if (numHearts == 0 && r4 != 0)
+    if (numHearts == 0 && appeal != 0)
         numHearts = 1;
 
     if (capPoints && numHearts > 10)
@@ -1730,13 +1731,13 @@ static void CalculateContestantsResultData(void)
         if (gContestMonRound2Points[i] < 0)
             (*sContestResults->monResults)[i].lostPoints = TRUE;
 
-        barLength = ((*sContestResults->monResults)[i].relativePreliminaryPoints * 0x5800) / 100;
-        if ((barLength & 0xFF) > 0x7F)
+        barLength = (MAX_BAR_LENGTH << 8) * (*sContestResults->monResults)[i].relativePreliminaryPoints / 100;
+        if ((barLength & 0xFF) >= 0x80) // Round
             barLength += 0x100;
         (*sContestResults->monResults)[i].barLengthPreliminary = barLength >> 8;
 
-        barLength = ((*sContestResults->monResults)[i].relativeRound2Points * 0x5800) / 100;
-        if ((barLength & 0xFF) > 0x7F)
+        barLength = (MAX_BAR_LENGTH << 8) * (*sContestResults->monResults)[i].relativeRound2Points / 100;
+        if ((barLength & 0xFF) >= 0x80) // Round
             barLength += 0x100;
         (*sContestResults->monResults)[i].barLengthRound2 = barLength >> 8;
 

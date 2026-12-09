@@ -240,6 +240,9 @@ enum {
 
 #define MOVE_WINDOWS_START WIN_MOVE0
 
+// How many pixels the curtain moves each frame as it rises or falls
+#define CURTAIN_SPEED 7
+
 #define TAG_CONTEST_SYMBOLS_PAL 0xABE0
 #define TAG_JUDGE_SYMBOLS_GFX   0xABE0
 #define TAG_FACES_GFX           0xABE1
@@ -1089,7 +1092,7 @@ static void InitContestResources(void)
     eContest = (struct Contest){};
     for (i = 0; i < CONTESTANT_COUNT; i++)
     {
-        eContest.unk[i] = 0xFF;
+        eContest.unused[i] = 0xFF;
     }
     for (i = 0; i < CONTESTANT_COUNT; i++)
     {
@@ -1398,10 +1401,9 @@ static void Task_RaiseCurtainAtStart(u8 taskId)
         gTasks[taskId].data[0]++;
         break;
     case 1:
-        *(s16 *)&gBattle_BG1_Y += 7;
-        if ((s16)gBattle_BG1_Y <= DISPLAY_HEIGHT)
-            break;
-        gTasks[taskId].data[0]++;
+        gBattle_BG1_Y += CURTAIN_SPEED;
+        if ((s16)gBattle_BG1_Y > DISPLAY_HEIGHT)
+            gTasks[taskId].data[0]++;
         break;
     case 2:
         UpdateContestantBoxOrder();
@@ -1727,9 +1729,9 @@ static void Task_AppealSetup(u8 taskId)
 static void Task_DoAppeals(u8 taskId)
 {
     u8 spriteId;
-    s32 i;
+    s32 i, j;
     u8 contestant = eContest.currentContestant;
-    s8 r3;
+    s8 result; // Reused by several states
 
     switch (gTasks[taskId].tState)
     {
@@ -1976,25 +1978,24 @@ static void Task_DoAppeals(u8 taskId)
     case APPEALSTATE_UPDATE_OPPONENT:
         {
             // Update each other contestant as a result of this move appeal
-            s32 j = 0;
-
-            r3 = FALSE; // Can't get this to use local variable. Should be "needsUpdate"
+            j = 0;
+            result = FALSE;
             for (i = gTasks[taskId].data[1]; i < CONTESTANT_COUNT; i++)
             {
-                r3 = FALSE;
+                result = FALSE;
                 for (j = 0; j < CONTESTANT_COUNT; j++)
                 {
                     if (j != contestant && gContestantTurnOrder[j] == i
                         && eContestantStatus[j].effectStringId != CONTEST_STRING_NONE)
                     {
-                        r3 = TRUE;
+                        result = TRUE;
                         break;
                     }
                 }
-                if (r3)
+                if (result)
                     break;
             }
-            if (r3)
+            if (result)
             {
                 // Update contestant
                 gTasks[taskId].data[1] = gContestantTurnOrder[j];
@@ -2094,7 +2095,7 @@ static void Task_DoAppeals(u8 taskId)
         return;
     case APPEALSTATE_PRINT_COMBO_MSG:
     {
-        s8 completedCombo = eContestantStatus[contestant].completedCombo;
+        result = eContestantStatus[contestant].completedCombo;
         if (eContestantStatus[contestant].completedCombo)
         {
             // Finished combo
@@ -2103,9 +2104,9 @@ static void Task_DoAppeals(u8 taskId)
             // different effectivenesses. completedCombo however is only ever 0 or 1,
             // so in here only "Went over well" will ever be used
             ContestClearGeneralTextWindow();
-            if (completedCombo == 1)
+            if (result == 1)
                 Contest_StartTextPrinter(gText_AppealComboWentOverWell, TRUE);
-            else if (completedCombo == 2)
+            else if (result == 2)
                 Contest_StartTextPrinter(gText_AppealComboWentOverVeryWell, TRUE);
             else
                 Contest_StartTextPrinter(gText_AppealComboWentOverExcellently, TRUE);
@@ -2202,10 +2203,10 @@ static void Task_DoAppeals(u8 taskId)
         }
         else
         {
-            r3 = eContestExcitement.moveExcitement; // Can't get this to use local variable. Should be "moveExcitement"
+            result = eContestExcitement.moveExcitement;
             if (eContestantStatus[contestant].overrideCategoryExcitementMod)
             {
-                r3 = 1;
+                result = 1;
                 StringCopy(gStringVar3, gMoveNames[eContestantStatus[contestant].currMove]);
             }
             else
@@ -2213,30 +2214,30 @@ static void Task_DoAppeals(u8 taskId)
                 StringCopy(gStringVar3, sContestConditions[gContestMoves[eContestantStatus[contestant].currMove].contestCategory]);
             }
 
-            if (r3 > 0 && eContestantStatus[contestant].repeatedMove)
-                r3 = 0;
+            if (result > 0 && eContestantStatus[contestant].repeatedMove)
+                result = 0;
 
             ContestClearGeneralTextWindow();
             StringCopy(gStringVar1, gContestMons[contestant].nickname);
-            eContest.applauseLevel += r3;
+            eContest.applauseLevel += result;
             if (eContest.applauseLevel < 0)
                 eContest.applauseLevel = 0;
-            if (r3 == 0)
+            if (result == 0)
             {
                 gTasks[taskId].tState = APPEALSTATE_SLIDE_APPLAUSE_OUT;
             }
             else
             {
-                if (r3 < 0)
+                if (result < 0)
                     StringExpandPlaceholders(gStringVar4, gText_MonsXDidntGoOverWell);
-                else if (r3 > 0 && eContest.applauseLevel <= 4)
+                else if (result > 0 && eContest.applauseLevel <= 4)
                     StringExpandPlaceholders(gStringVar4, gText_MonsXWentOverGreat);
                 else
                     StringExpandPlaceholders(gStringVar4, gText_MonsXGotTheCrowdGoing);
                 Contest_StartTextPrinter(gStringVar4, TRUE);
                 gTasks[taskId].tCounter = 0;
                 gTasks[taskId].data[11] = 0;
-                if (r3 < 0)
+                if (result < 0)
                     gTasks[taskId].tState = APPEALSTATE_DO_CROWD_UNEXCITED;
                 else
                     gTasks[taskId].tState = APPEALSTATE_DO_CROWD_EXCITED;
@@ -2632,12 +2633,14 @@ static void Task_UpdateContestantBoxOrder(u8 taskId)
 
 static void Task_TryStartNextRoundOfAppeals(u8 taskId)
 {
-    vu16 sp0 = GetGpuReg(REG_OFFSET_BG0CNT);
-    vu16 sp2 = GetGpuReg(REG_OFFSET_BG2CNT);
-    ((vBgCnt *)&sp0)->priority = 0;
-    ((vBgCnt *)&sp2)->priority = 0;
-    SetGpuReg(REG_OFFSET_BG0CNT, sp0);
-    SetGpuReg(REG_OFFSET_BG2CNT, sp2);
+    u16 bg0Cnt, bg2Cnt;
+
+    bg0Cnt = GetGpuReg(REG_OFFSET_BG0CNT);
+    bg2Cnt = GetGpuReg(REG_OFFSET_BG2CNT);
+    ((vBgCnt *)&bg0Cnt)->priority = 0;
+    ((vBgCnt *)&bg2Cnt)->priority = 0;
+    SetGpuReg(REG_OFFSET_BG0CNT, bg0Cnt);
+    SetGpuReg(REG_OFFSET_BG2CNT, bg2Cnt);
     eContest.appealNumber++;
     if (eContest.appealNumber == CONTEST_NUM_APPEALS)
     {
@@ -2698,7 +2701,7 @@ static void Task_WaitForOutOfTimeMsg(u8 taskId)
 
 static void Task_DropCurtainAtAppealsEnd(u8 taskId)
 {
-    gBattle_BG1_Y -= 7;
+    gBattle_BG1_Y -= CURTAIN_SPEED;
     if ((s16)gBattle_BG1_Y < 0)
         gBattle_BG1_Y = 0;
     if (gBattle_BG1_Y == 0)
@@ -2985,7 +2988,6 @@ u8 GetContestEntryEligibility(struct Pokemon *pkmn)
         return CANT_ENTER_CONTEST;
     }
 
-    // Couldn't get this to match any other way.
     // Returns 2, 1, or 0 respectively if ribbon's rank is above, equal, or below
     // the current contest rank.
     if (ribbon > gSpecialVar_ContestRank)
@@ -4298,20 +4300,22 @@ static void ContestDebugDoPrint(void)
 void SortContestants(bool8 useRanking)
 {
     u8 scratch[CONTESTANT_COUNT];
-    u16 randomOrdering[CONTESTANT_COUNT] = {0};
-    s32 i;
-    s32 v3;
+    u16 randomOrdering[CONTESTANT_COUNT];
+    s32 i, j, k;
+    u8 temp;
+    u8 rank;
+
+    memset(randomOrdering, 0, sizeof(randomOrdering));
 
     // Generate a unique random number for each contestant.
     for (i = 0; i < CONTESTANT_COUNT; i++)
     {
-        s32 j;
         randomOrdering[i] = Random();
 
         // Loop through all the numbers generated so far.
-        for (j = 0; j < i; j++)
+        for (k = 0; k < i; k++)
         {
-            if (randomOrdering[i] == randomOrdering[j])
+            if (randomOrdering[i] == randomOrdering[k])
             {
                 // This number isn't unique; try generating again.
                 i--;
@@ -4330,18 +4334,17 @@ void SortContestants(bool8 useRanking)
             gContestantTurnOrder[i] = i;
 
             // Determine where the contestant should be ordered.
-            for (v3 = 0; v3 < i; v3++)
+            for (j = 0; j < i; j++)
             {
-                if (gContestMonRound1Points[gContestantTurnOrder[v3]] < gContestMonRound1Points[i]
-                 || (gContestMonRound1Points[gContestantTurnOrder[v3]] == gContestMonRound1Points[i] && randomOrdering[gContestantTurnOrder[v3]] < randomOrdering[i]))
+                if (gContestMonRound1Points[gContestantTurnOrder[j]] < gContestMonRound1Points[i]
+                 || (gContestMonRound1Points[gContestantTurnOrder[j]] == gContestMonRound1Points[i] && randomOrdering[gContestantTurnOrder[j]] < randomOrdering[i]))
                 {
                     // Shift everything larger up to make room.
-                    s32 j;
-                    for (j = i; j > v3; j--)
-                        gContestantTurnOrder[j] = gContestantTurnOrder[j - 1];
+                    for (k = i; k > j; k--)
+                        gContestantTurnOrder[k] = gContestantTurnOrder[k - 1];
 
                     // Insert into the new spot.
-                    gContestantTurnOrder[v3] = i;
+                    gContestantTurnOrder[j] = i;
                     break;
                 }
             }
@@ -4349,7 +4352,7 @@ void SortContestants(bool8 useRanking)
             // This is redundant.
             // Perhaps GF switched from true insertion sort to in-place insertion sort, and forgot to
             // remove this check?
-            if (v3 == i)
+            if (j == i)
                 gContestantTurnOrder[i] = i;
         }
 
@@ -4373,18 +4376,15 @@ void SortContestants(bool8 useRanking)
         memset(scratch, CONTESTANT_NONE, sizeof(scratch));
         for (i = 0; i < CONTESTANT_COUNT; i++)
         {
-            u8 j = eContestantStatus[i].ranking;
-
-            while (1)
+            rank = eContestantStatus[i].ranking;
+            for (;; rank++)
             {
-                u8 *ptr = &scratch[j];
-                if (*ptr == CONTESTANT_NONE)
+                if (scratch[rank] == CONTESTANT_NONE)
                 {
-                    *ptr = i;
-                    gContestantTurnOrder[i] = j;
+                    scratch[rank] = i;
+                    gContestantTurnOrder[i] = rank;
                     break;
                 }
-                j++;
             }
         }
 
@@ -4395,15 +4395,15 @@ void SortContestants(bool8 useRanking)
         // uses an in-place slection sort, which involves a lot of extra swapping.
         for (i = 0; i < CONTESTANT_COUNT - 1; i++)
         {
-            for (v3 = CONTESTANT_COUNT - 1; v3 > i; v3--)
+            for (j = CONTESTANT_COUNT - 1; j > i; j--)
             {
-                if (eContestantStatus[v3 - 1].ranking == eContestantStatus[v3].ranking
-                 && gContestantTurnOrder[v3 - 1] < gContestantTurnOrder[v3]
-                 && randomOrdering[v3 - 1] < randomOrdering[v3])
+                if (eContestantStatus[j - 1].ranking == eContestantStatus[j].ranking
+                 && gContestantTurnOrder[j - 1] < gContestantTurnOrder[j]
+                 && randomOrdering[j - 1] < randomOrdering[j])
                 {
-                    u8 temp = gContestantTurnOrder[v3];
-                    gContestantTurnOrder[v3] = gContestantTurnOrder[v3 - 1];
-                    gContestantTurnOrder[v3 - 1] = temp;
+                    temp = gContestantTurnOrder[j];
+                    gContestantTurnOrder[j] = gContestantTurnOrder[j - 1];
+                    gContestantTurnOrder[j - 1] = temp;
                 }
             }
         }
@@ -5109,10 +5109,10 @@ static void UpdateContestantBoxOrder(void)
     CpuFill32(0, gContestResources->contestBgTilemaps[1], 0x1000);
     Contest_SetBgCopyFlags(1);
     bg1Cnt = GetGpuReg(REG_OFFSET_BG1CNT);
-    ((vBgCnt *) &bg1Cnt)->priority = 1;
-    ((vBgCnt *) &bg1Cnt)->screenSize = 0;
-    ((vBgCnt *) &bg1Cnt)->areaOverflowMode = 0;
-    ((vBgCnt *) &bg1Cnt)->charBaseBlock = 2;
+    ((vBgCnt *)&bg1Cnt)->priority = 1;
+    ((vBgCnt *)&bg1Cnt)->screenSize = 0;
+    ((vBgCnt *)&bg1Cnt)->areaOverflowMode = 0;
+    ((vBgCnt *)&bg1Cnt)->charBaseBlock = 2;
 
     SetGpuReg(REG_OFFSET_BG1CNT, bg1Cnt);
 
@@ -5136,7 +5136,8 @@ static void Task_StartDropCurtainAtRoundEnd(u8 taskId)
 
 static void Task_UpdateCurtainDropAtRoundEnd(u8 taskId)
 {
-    if ((s16)(gBattle_BG1_Y -= 7) < 0)
+    gBattle_BG1_Y -= CURTAIN_SPEED;
+    if ((s16)gBattle_BG1_Y < 0)
         gBattle_BG1_Y = 0;
     if (gBattle_BG1_Y == 0)
     {
@@ -5198,7 +5199,8 @@ static void Task_ResetForNextRound(u8 taskId)
 
 static void Task_UpdateRaiseCurtainAtRoundEnd(u8 taskId)
 {
-    if ((s16)(gBattle_BG1_Y += 7) > DISPLAY_HEIGHT)
+    gBattle_BG1_Y += CURTAIN_SPEED;
+    if ((s16)gBattle_BG1_Y > DISPLAY_HEIGHT)
         gTasks[taskId].func = Task_UpdateContestantBoxOrder;
 }
 
