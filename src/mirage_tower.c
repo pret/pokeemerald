@@ -35,8 +35,8 @@ struct MetatileCoords
 
 struct BgRegOffsets
 {
-    u16 bgHOFS;
-    u16 bgVOFS;
+    s16 bgHOFS;
+    s16 bgVOFS;
 };
 
 struct FallAnim_Tower
@@ -255,13 +255,11 @@ EWRAM_DATA static struct FallAnim_Tower *sFallingTower = NULL;
 EWRAM_DATA static struct BgRegOffsets *sBgShakeOffsets = NULL;
 EWRAM_DATA static struct MirageTowerPulseBlend *sMirageTowerPulseBlend = NULL;
 
-// Holds data about the disintegration effect for Mirage Tower / the unchosen fossil.
-// Never read, presumably for debugging
-static u16 sDebug_DisintegrationData[8];
-
+// Whether the tower is shown on the current map, i.e. its pulse effect should run.
 bool8 IsMirageTowerVisible(void)
 {
-    if (!(gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_ROUTE111) && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE111)))
+    if (gSaveBlock1Ptr->location.mapGroup != MAP_GROUP(MAP_ROUTE111)
+     || gSaveBlock1Ptr->location.mapNum != MAP_NUM(MAP_ROUTE111))
         return FALSE;
     return FlagGet(FLAG_MIRAGE_TOWER_VISIBLE);
 }
@@ -299,7 +297,7 @@ void TryStartMirageTowerPulseBlendEffect(void)
 void ClearMirageTowerPulseBlendEffect(void)
 {
     if (gSaveBlock1Ptr->location.mapGroup != MAP_GROUP(MAP_ROUTE111)
-     || gSaveBlock1Ptr->location.mapNum   != MAP_NUM(MAP_ROUTE111)
+     || gSaveBlock1Ptr->location.mapNum != MAP_NUM(MAP_ROUTE111)
      || !FlagGet(FLAG_MIRAGE_TOWER_VISIBLE)
      || sMirageTowerPulseBlend == NULL)
         return;
@@ -312,20 +310,20 @@ void ClearMirageTowerPulseBlendEffect(void)
     FREE_AND_SET_NULL(sMirageTowerPulseBlend);
 }
 
+// Called on entering Route 111. The tower shows up half the time, or always if the
+// player just left it without taking a fossil.
 void SetMirageTowerVisibility(void)
 {
-    u16 rand;
-    bool8 visible;
+    u32 visible;
 
-    if (VarGet(VAR_MIRAGE_TOWER_STATE))
+    if (VarGet(VAR_MIRAGE_TOWER_STATE) >= 1)
     {
         // Mirage Tower event has already been completed, hide it
         FlagClear(FLAG_MIRAGE_TOWER_VISIBLE);
         return;
     }
 
-    rand = Random();
-    visible = rand & 1;
+    visible = Random() % 2;
     if (FlagGet(FLAG_FORCE_MIRAGE_TOWER_VISIBLE) == TRUE)
         visible = TRUE;
 
@@ -333,10 +331,11 @@ void SetMirageTowerVisibility(void)
     {
         FlagSet(FLAG_MIRAGE_TOWER_VISIBLE);
         TryStartMirageTowerPulseBlendEffect();
-        return;
     }
-
-    FlagClear(FLAG_MIRAGE_TOWER_VISIBLE);
+    else
+    {
+        FlagClear(FLAG_MIRAGE_TOWER_VISIBLE);
+    }
 }
 
 void StartPlayerDescendMirageTower(void)
@@ -410,13 +409,17 @@ static void DoScreenShake(u8 taskId)
 #undef tShakeDelay
 #undef tYShakeOffset
 
+#define tNumFinished data[0]
+#define tTimer       data[1]
+
 static void IncrementCeilingCrumbleFinishedCount(void)
 {
     u8 taskId = FindTaskIdByFunc(WaitCeilingCrumble);
     if (taskId != TASK_NONE)
-        gTasks[taskId].data[0]++;
+        gTasks[taskId].tNumFinished++;
 }
 
+// Dust falls from the ceiling inside the tower while the screen shakes.
 void DoMirageTowerCeilingCrumble(void)
 {
     LoadSpriteSheets(sCeilingCrumbleSpriteSheets);
@@ -427,12 +430,16 @@ void DoMirageTowerCeilingCrumble(void)
 
 static void WaitCeilingCrumble(u8 taskId)
 {
-    u16 *data = (u16*)gTasks[taskId].data;
-    data[1]++;
+    s16 *data = gTasks[taskId].data;
+
     // Either wait 1000 frames, or until all 16 crumble sprites and the one screen-shake task are completed.
-    if (data[1] == 1000 || data[0] == 17)
+    tTimer++;
+    if (tTimer == 1000 || tNumFinished == ARRAY_COUNT(sCeilingCrumblePositions) * 2 + 1)
         gTasks[taskId].func = FinishCeilingCrumbleTask;
 }
+
+#undef tNumFinished
+#undef tTimer
 
 static void FinishCeilingCrumbleTask(u8 taskId)
 {
@@ -472,7 +479,7 @@ static void SpriteCB_CeilingCrumble(struct Sprite *sprite)
 {
     sprite->sYOffset += 2;
     sprite->y2 = sprite->sYOffset / 2;
-    if ((sprite->y + sprite->y2) >  sCeilingCrumblePositions[sprite->sIndex][2])
+    if ((sprite->y + sprite->y2) > sCeilingCrumblePositions[sprite->sIndex][2])
     {
         DestroySprite(sprite);
         IncrementCeilingCrumbleFinishedCount();
@@ -482,6 +489,7 @@ static void SpriteCB_CeilingCrumble(struct Sprite *sprite)
 #undef sIndex
 #undef sYOffset
 
+// Replaces the tower's metatiles with sand, now that BG0 draws it instead.
 static void SetInvisibleMirageTowerMetatiles(void)
 {
     u8 i;
@@ -492,16 +500,19 @@ static void SetInvisibleMirageTowerMetatiles(void)
     DrawWholeMapView();
 }
 
+// The tower crumbles away, a row of pixels at a time from the bottom up.
 void StartMirageTowerDisintegration(void)
 {
     CreateTask(DoMirageTowerDisintegration, 9);
 }
 
+// Draws the tower on BG0 in place of its metatiles and starts it shaking.
 void StartMirageTowerShake(void)
 {
     CreateTask(InitMirageTowerShake, 9);
 }
 
+// The fossil the player didn't take falls from the tower and sinks into the sand.
 void StartMirageTowerFossilFallAndSink(void)
 {
     CreateTask(Task_FossilFallAndSink, 9);
@@ -513,26 +524,28 @@ static void SetBgShakeOffsets(void)
     SetGpuReg(REG_OFFSET_BG0VOFS, sBgShakeOffsets->bgVOFS);
 }
 
+#define tDelay data[0]
+
 static void UpdateBgShake(u8 taskId)
 {
-    if (!gTasks[taskId].data[0])
+    if (!gTasks[taskId].tDelay)
     {
         sBgShakeOffsets->bgHOFS = -sBgShakeOffsets->bgHOFS;
-        gTasks[taskId].data[0] = 2;
+        gTasks[taskId].tDelay = 2;
         SetBgShakeOffsets();
     }
     else
     {
-        gTasks[taskId].data[0]--;
+        gTasks[taskId].tDelay--;
     }
 }
+
+#undef tDelay
 
 #define tState data[0]
 
 static void InitMirageTowerShake(u8 taskId)
 {
-    u8 zero;
-
     switch (gTasks[taskId].tState)
     {
     case 0:
@@ -568,9 +581,8 @@ static void InitMirageTowerShake(u8 taskId)
         break;
     case 6:
         sBgShakeOffsets = Alloc(sizeof(*sBgShakeOffsets));
-        zero = 0;
         sBgShakeOffsets->bgHOFS = 2;
-        sBgShakeOffsets->bgVOFS = zero;
+        sBgShakeOffsets->bgVOFS = 0;
         CreateTask(UpdateBgShake, 10);
         DestroyTask(taskId);
         ScriptContext_Enable();
@@ -578,63 +590,74 @@ static void InitMirageTowerShake(u8 taskId)
     }
 }
 
-#define OUTER_BUFFER_LENGTH 0x60
-#define INNER_BUFFER_LENGTH 0x30
+// Size of the tower in pixels
+#define TOWER_HEIGHT 96
+#define TOWER_WIDTH  48
+
+// Every other frame a new row (counting from the bottom) starts disappearing,
+// and every row that has started loses one random pixel per frame.
+#define tRowTimer data[1]
+#define tFirstRow data[2] // First row that still has pixels left
+#define tNumRows  data[3] // Rows that have started disappearing
+
 static void DoMirageTowerDisintegration(u8 taskId)
 {
-    u8 bgShakeTaskId, j;
     u16 i;
-    u8 index;
+    u8 j;
+    u8 firstRow, endRow;
+    u8 bgShakeTaskId;
 
     switch (gTasks[taskId].tState)
     {
     case 1:
-        sFallingTower = AllocZeroed(OUTER_BUFFER_LENGTH * sizeof(struct FallAnim_Tower));
+        sFallingTower = AllocZeroed(TOWER_HEIGHT * sizeof(struct FallAnim_Tower));
         break;
     case 3:
-        if (gTasks[taskId].data[3] <= (OUTER_BUFFER_LENGTH - 1))
+        if (gTasks[taskId].tNumRows < TOWER_HEIGHT)
         {
-            if (gTasks[taskId].data[1] > 1)
+            if (gTasks[taskId].tRowTimer >= 2)
             {
-                // Initialize disintegration pattern
-                index = gTasks[taskId].data[3];
-                sFallingTower[index].disintegrateRand = Alloc(INNER_BUFFER_LENGTH);
-                for (i = 0; i <= (INNER_BUFFER_LENGTH - 1); i++)
-                    sFallingTower[index].disintegrateRand[i] = i;
+                // Start a new row
+                endRow = gTasks[taskId].tNumRows;
+                sFallingTower[endRow].disintegrateRand = Alloc(TOWER_WIDTH);
+                for (i = 0; i < TOWER_WIDTH; i++)
+                    sFallingTower[endRow].disintegrateRand[i] = i;
 
                 // Randomize disintegration pattern
-                for (i = 0; i <= (INNER_BUFFER_LENGTH - 1); i++)
+                for (i = 0; i < TOWER_WIDTH; i++)
                 {
                     u16 rand1, rand2, temp;
-                    rand1 = Random() % INNER_BUFFER_LENGTH;
-                    rand2 = Random() % INNER_BUFFER_LENGTH;
-                    SWAP(sFallingTower[index].disintegrateRand[rand2], sFallingTower[index].disintegrateRand[rand1], temp);
+                    rand1 = Random() % TOWER_WIDTH;
+                    rand2 = Random() % TOWER_WIDTH;
+                    SWAP(sFallingTower[endRow].disintegrateRand[rand2], sFallingTower[endRow].disintegrateRand[rand1], temp);
                 }
-                if (gTasks[taskId].data[3] <= (OUTER_BUFFER_LENGTH - 1))
-                    gTasks[taskId].data[3]++;
-                gTasks[taskId].data[1] = 0;
+                if (gTasks[taskId].tNumRows < TOWER_HEIGHT)
+                    gTasks[taskId].tNumRows++;
+                gTasks[taskId].tRowTimer = 0;
             }
-            gTasks[taskId].data[1]++;
+            gTasks[taskId].tRowTimer++;
         }
-        index = gTasks[taskId].data[3];
-        for (i = (u8)(gTasks[taskId].data[2]); i < index; i++)
+        firstRow = gTasks[taskId].tFirstRow;
+        endRow = gTasks[taskId].tNumRows;
+        for (i = firstRow; i < endRow; i++)
         {
             for (j = 0; j < 1; j++)
             {
                 UpdateDisintegrationEffect(sMirageTowerGfxBuffer,
-                            (OUTER_BUFFER_LENGTH - 1 - i) * INNER_BUFFER_LENGTH + sFallingTower[i].disintegrateRand[sFallingTower[i].disintegrateIdx++],
-                            0, INNER_BUFFER_LENGTH, 1);
+                            (TOWER_HEIGHT - 1 - i) * TOWER_WIDTH + sFallingTower[i].disintegrateRand[sFallingTower[i].disintegrateIdx++],
+                            0, TOWER_WIDTH, 1);
             }
-            if (sFallingTower[i].disintegrateIdx > (INNER_BUFFER_LENGTH - 1))
+            if (sFallingTower[i].disintegrateIdx >= TOWER_WIDTH)
             {
                 FREE_AND_SET_NULL(sFallingTower[i].disintegrateRand);
-                gTasks[taskId].data[2]++;
+                gTasks[taskId].tFirstRow++;
+                // The tower sinks a pixel for every 2 rows that have vanished
                 if ((i % 2) == 1)
                     sBgShakeOffsets->bgVOFS--;
             }
         }
         LoadBgTiles(0, sMirageTowerGfxBuffer, MIRAGE_TOWER_GFX_LENGTH, 0);
-        if (sFallingTower[OUTER_BUFFER_LENGTH - 1].disintegrateIdx > INNER_BUFFER_LENGTH - 1)
+        if (sFallingTower[TOWER_HEIGHT - 1].disintegrateIdx >= TOWER_WIDTH)
             break;
         return;
     case 4:
@@ -642,7 +665,8 @@ static void DoMirageTowerDisintegration(u8 taskId)
         bgShakeTaskId = FindTaskIdByFunc(UpdateBgShake);
         if (bgShakeTaskId != TASK_NONE)
             DestroyTask(bgShakeTaskId);
-        sBgShakeOffsets->bgVOFS = sBgShakeOffsets->bgHOFS = 0;
+        sBgShakeOffsets->bgHOFS = 0;
+        sBgShakeOffsets->bgVOFS = 0;
         SetBgShakeOffsets();
         break;
     case 5:
@@ -667,6 +691,10 @@ static void DoMirageTowerDisintegration(u8 taskId)
     }
     gTasks[taskId].tState++;
 }
+
+#undef tRowTimer
+#undef tFirstRow
+#undef tNumRows
 
 static void Task_FossilFallAndSink(u8 taskId)
 {
@@ -721,7 +749,7 @@ static void Task_FossilFallAndSink(u8 taskId)
         if (gSprites[sFallingFossil->spriteId].callback != SpriteCallbackDummy)
             return;
         DestroySprite(&gSprites[sFallingFossil->spriteId]);
-        FREE_AND_SET_NULL(sFallingFossil->disintegrateRand);;
+        FREE_AND_SET_NULL(sFallingFossil->disintegrateRand);
         FREE_AND_SET_NULL(sFallingFossil->frameImage);
         FREE_AND_SET_NULL(sFallingFossil->frameImageTiles);
         FREE_AND_SET_NULL(sFallingFossil);
@@ -732,6 +760,8 @@ static void Task_FossilFallAndSink(u8 taskId)
     }
     gTasks[taskId].tState++;
 }
+
+#undef tState
 
 static void SpriteCB_FallingFossil(struct Sprite *sprite)
 {
@@ -756,12 +786,14 @@ static void SpriteCB_FallingFossil(struct Sprite *sprite)
     }
 }
 
-static void UpdateDisintegrationEffect(u8 *tiles, u16 randId, u8 c, u8 size, u8 offset)
+static void UpdateDisintegrationEffect(u8 *tiles, u16 randId, u8 color, u8 size, u8 offset)
 {
+    // Never read, presumably for debugging
+    static u16 sDebug_DisintegrationData[8];
     u8 heightTiles, height, widthTiles, width;
-    u16 var, baseOffset;
+    u16 pixelOffset, tileOffset;
     u8 col, row;
-    u8 flag, tileMask;
+    u8 keepLowNibble, mask;
 
     height = randId / size;
     sDebug_DisintegrationData[0] = height;
@@ -769,24 +801,24 @@ static void UpdateDisintegrationEffect(u8 *tiles, u16 randId, u8 c, u8 size, u8 
     width = randId % size;
     sDebug_DisintegrationData[1] = width;
 
-    row = height & 7;
-    col = width & 7;
-    sDebug_DisintegrationData[2] = height & 7;
-    sDebug_DisintegrationData[3] = width & 7;
+    row = height % 8;
+    col = width % 8;
+    sDebug_DisintegrationData[2] = height % 8;
+    sDebug_DisintegrationData[3] = width % 8;
 
     widthTiles = width / 8;
     heightTiles = height / 8;
     sDebug_DisintegrationData[4] = width / 8;
     sDebug_DisintegrationData[5] = height / 8;
 
-    var = (size / 8) * (heightTiles * 64) + (widthTiles * 64);
-    sDebug_DisintegrationData[6] = var;
+    tileOffset = heightTiles * 64 * (size / 8) + widthTiles * 64;
+    sDebug_DisintegrationData[6] = tileOffset;
 
-    baseOffset = var + ((row * 8) + col);
-    baseOffset /= 2;
-    sDebug_DisintegrationData[7] = var + ((row * 8) + col);
+    pixelOffset = tileOffset + ((row * 8) + col);
+    pixelOffset /= 2;
+    sDebug_DisintegrationData[7] = tileOffset + ((row * 8) + col);
 
-    flag = ((randId % 2) ^ 1);
-    tileMask = (c << (flag << 2)) | 15 << (((flag ^ 1) << 2));
-    tiles[baseOffset + (offset * 32)] &= tileMask;
+    keepLowNibble = ((randId % 2) ^ 1);
+    mask = (color << (keepLowNibble << 2)) | 15 << (((keepLowNibble ^ 1) << 2));
+    tiles[pixelOffset + (offset * 32)] &= mask;
 }
