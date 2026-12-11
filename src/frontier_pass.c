@@ -35,7 +35,7 @@
 // after gFrontierPassBg_Pal (by default, gFrontierPassBg_Gfx) as a palette.
 // Nothing uses these colors (except the Trainer Card, which correctly writes them)
 // so in practice this bug has no effect on the game.
-#ifdef BUGFIX
+#ifdef UBFIX
 #define NUM_BG_PAL_SLOTS 8
 #else
 #define NUM_BG_PAL_SLOTS 13
@@ -83,6 +83,13 @@ enum
 // Start of symbol cursor areas
 #define CURSOR_AREA_SYMBOL CURSOR_AREA_SYMBOL_TOWER
 
+// Bounds of the pass cursor, and how far it moves per frame while the D-pad is held
+#define CURSOR_MIN_Y 8
+#define CURSOR_MAX_Y 136
+#define CURSOR_MIN_X 5
+#define CURSOR_MAX_X 232
+#define CURSOR_SPEED 2
+
 enum {
     MAP_INDICATOR_RECTANGLE,
     MAP_INDICATOR_SQUARE,
@@ -125,13 +132,13 @@ struct FrontierPassGfx
     struct Sprite *symbolSprites[NUM_FRONTIER_FACILITIES];
     // These 3 tilemaps are used to overwrite the respective area when highlighted
     u8 *mapAndCardZoomTilemap;
-    u8 *mapAndCardTilemap;
-    u8 *battleRecordTilemap;
+    u16 *mapAndCardTilemap;
+    u16 *battleRecordTilemap;
     bool8 zooming;
     s16 scaleX;
     s16 scaleY;
-    u8 tilemapBuff1[BG_SCREEN_SIZE * 2];
-    u8 tilemapBuff2[BG_SCREEN_SIZE * 2];
+    u16 tilemapBuff1[BG_SCREEN_SIZE];
+    u16 tilemapBuff2[BG_SCREEN_SIZE];
     u8 tilemapBuff3[BG_SCREEN_SIZE / 2];
 };
 
@@ -149,10 +156,9 @@ struct FrontierMapData
     struct Sprite *playerHeadSprite;
     struct Sprite *mapIndicatorSprite;
     u8 cursorPos;
-    u8 unused;
-    u8 tilemapBuff0[BG_SCREEN_SIZE * 2];
-    u8 tilemapBuff1[BG_SCREEN_SIZE * 2];
-    u8 tilemapBuff2[BG_SCREEN_SIZE * 2];
+    u16 tilemapBuff0[BG_SCREEN_SIZE];
+    u16 tilemapBuff1[BG_SCREEN_SIZE];
+    u16 tilemapBuff2[BG_SCREEN_SIZE];
 };
 
 static EWRAM_DATA struct FrontierPassData *sPassData = NULL;
@@ -873,14 +879,18 @@ static u8 GetCursorAreaFromCoords(s16 x, s16 y)
     // Minus/Plus 1, because the table doesn't take CURSOR_AREA_NOTHING into account.
     for (i = 0; i < CURSOR_AREA_COUNT - 1; i++)
     {
-        if (sPassAreasLayout[i].yStart <= y && sPassAreasLayout[i].yEnd >= y
-         && sPassAreasLayout[i].xStart <= x && sPassAreasLayout[i].xEnd >= x)
-        {
-            if (i >= CURSOR_AREA_SYMBOL - 1 && sPassData->facilitySymbols[i - CURSOR_AREA_SYMBOL + 1] == 0)
-                break;
-
+        if (sPassAreasLayout[i].yStart > y || sPassAreasLayout[i].yEnd < y)
+            continue;
+        if (sPassAreasLayout[i].xStart > x || sPassAreasLayout[i].xEnd < x)
+            continue;
+        if (i < CURSOR_AREA_SYMBOL - 1)
             return i + 1;
-        }
+
+        // A facility symbol only counts as an area once it has been earned.
+        if (sPassData->facilitySymbols[i - CURSOR_AREA_SYMBOL + 1] == 0)
+            return CURSOR_AREA_NOTHING;
+        else
+            return i + 1;
     }
 
     return CURSOR_AREA_NOTHING;
@@ -986,43 +996,61 @@ static bool32 TryCallPassAreaFunction(u8 taskId, u8 cursorArea)
 
 static void Task_HandleFrontierPassInput(u8 taskId)
 {
-    u8 var = FALSE; // Reused, first informs whether the cursor moves, then used as the new cursor area.
+    u8 moved = FALSE; // Reused as the new cursor area once the cursor has moved.
 
-    if (JOY_HELD(DPAD_UP) && sPassGfx->cursorSprite->y >= 9)
+    if (JOY_HELD(DPAD_UP))
     {
-        sPassGfx->cursorSprite->y -= 2;
-        if (sPassGfx->cursorSprite->y <= 7)
-            sPassGfx->cursorSprite->y = 2;
-        var = TRUE;
+        if (sPassGfx->cursorSprite->y > CURSOR_MIN_Y)
+        {
+            sPassGfx->cursorSprite->y -= CURSOR_SPEED;
+            // BUG: Clamps to CURSOR_SPEED instead of CURSOR_MIN_Y, letting the cursor jump above the top bound.
+            // This is never hit in practice, since the cursor starts on an even y and moves 2 pixels at a time.
+            if (sPassGfx->cursorSprite->y < CURSOR_MIN_Y)
+            #ifdef BUGFIX
+                sPassGfx->cursorSprite->y = CURSOR_MIN_Y;
+            #else
+                sPassGfx->cursorSprite->y = CURSOR_SPEED;
+            #endif
+            moved = TRUE;
+        }
     }
-    if (JOY_HELD(DPAD_DOWN) && sPassGfx->cursorSprite->y <= 135)
+    if (JOY_HELD(DPAD_DOWN))
     {
-        sPassGfx->cursorSprite->y += 2;
-        if (sPassGfx->cursorSprite->y >= 137)
-            sPassGfx->cursorSprite->y = 136;
-        var = TRUE;
+        if (sPassGfx->cursorSprite->y < CURSOR_MAX_Y)
+        {
+            sPassGfx->cursorSprite->y += CURSOR_SPEED;
+            if (sPassGfx->cursorSprite->y > CURSOR_MAX_Y)
+                sPassGfx->cursorSprite->y = CURSOR_MAX_Y;
+            moved = TRUE;
+        }
+    }
+    if (JOY_HELD(DPAD_LEFT))
+    {
+        if (sPassGfx->cursorSprite->x > CURSOR_MIN_X)
+        {
+            sPassGfx->cursorSprite->x -= CURSOR_SPEED;
+            if (sPassGfx->cursorSprite->x < CURSOR_MIN_X)
+                sPassGfx->cursorSprite->x = CURSOR_MIN_X;
+            moved = TRUE;
+        }
+    }
+    if (JOY_HELD(DPAD_RIGHT))
+    {
+        if (sPassGfx->cursorSprite->x < CURSOR_MAX_X)
+        {
+            sPassGfx->cursorSprite->x += CURSOR_SPEED;
+            if (sPassGfx->cursorSprite->x > CURSOR_MAX_X)
+                sPassGfx->cursorSprite->x = CURSOR_MAX_X;
+            moved = TRUE;
+        }
     }
 
-    if (JOY_HELD(DPAD_LEFT) && sPassGfx->cursorSprite->x >= 6)
-    {
-        sPassGfx->cursorSprite->x -= 2;
-        if (sPassGfx->cursorSprite->x <= 4)
-            sPassGfx->cursorSprite->x = 5;
-        var = TRUE;
-    }
-    if (JOY_HELD(DPAD_RIGHT) && sPassGfx->cursorSprite->x <= 231)
-    {
-        sPassGfx->cursorSprite->x += 2;
-        if (sPassGfx->cursorSprite->x >= 233)
-            sPassGfx->cursorSprite->x = 232;
-        var = TRUE;
-    }
-
-    if (!var) // Cursor did not change.
+    // A and B are only handled on frames where the cursor didn't move.
+    if (!moved)
     {
         if (sPassData->cursorArea != CURSOR_AREA_NOTHING && JOY_NEW(A_BUTTON))
         {
-            if (sPassData->cursorArea <= CURSOR_AREA_RECORD) // Map, Card, Record
+            if (sPassData->cursorArea < CURSOR_AREA_CANCEL) // Map, Card, Record
             {
                 PlaySE(SE_SELECT);
                 if (TryCallPassAreaFunction(taskId, sPassData->cursorArea))
@@ -1034,30 +1062,28 @@ static void Task_HandleFrontierPassInput(u8 taskId)
                 SetMainCallback2(CB2_HideFrontierPass);
                 DestroyTask(taskId);
                 // BUG. The function should return here. Otherwise, it can play the same sound twice and destroy the same task twice.
-                #ifdef BUGFIX
+                #ifdef UBFIX
                 return;
                 #endif
             }
         }
-
         if (JOY_NEW(B_BUTTON))
         {
             PlaySE(SE_PC_OFF);
             SetMainCallback2(CB2_HideFrontierPass);
             DestroyTask(taskId);
         }
+        return;
     }
-    else
-    {
-        var = GetCursorAreaFromCoords(sPassGfx->cursorSprite->x - 5, sPassGfx->cursorSprite->y + 5);
-        if (sPassData->cursorArea != var)
-        {
-            PrintAreaDescription(var);
-            sPassData->previousCursorArea = sPassData->cursorArea;
-            sPassData->cursorArea = var;
-            UpdateAreaHighlight(sPassData->cursorArea, sPassData->previousCursorArea);
-        }
-    }
+
+    moved = GetCursorAreaFromCoords(sPassGfx->cursorSprite->x - 5, sPassGfx->cursorSprite->y + 5);
+    if (sPassData->cursorArea == moved)
+        return;
+
+    PrintAreaDescription(moved);
+    sPassData->previousCursorArea = sPassData->cursorArea;
+    sPassData->cursorArea = moved;
+    UpdateAreaHighlight(sPassData->cursorArea, sPassData->previousCursorArea);
 }
 
 #define tScaleX      data[1]
@@ -1252,7 +1278,7 @@ static void UpdateAreaHighlight(u8 cursorArea, u8 previousCursorArea)
         CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap, 16, 3, 12, 7, 17);
         break;
     case CURSOR_AREA_CARD:
-        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 336, 16, 10, 12, 7, 17);
+        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 168, 16, 10, 12, 7, 17);
         break;
     case CURSOR_AREA_RECORD:
         if (sPassData->hasBattleRecord)
@@ -1272,15 +1298,17 @@ static void UpdateAreaHighlight(u8 cursorArea, u8 previousCursorArea)
     // If moving on to highlightable area, highlight it
     switch (cursorArea)
     {
+    // Each area's highlighted version directly follows its normal version in the tilemap
+    // (12x7 tiles = 84 entries each: map, highlighted map, card, highlighted card).
     case CURSOR_AREA_MAP:
-        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 168, 16, 3, 12, 7, 17);
+        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 84, 16, 3, 12, 7, 17);
         break;
     case CURSOR_AREA_CARD:
-        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 504, 16, 10, 12, 7, 17);
+        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 252, 16, 10, 12, 7, 17);
         break;
     case CURSOR_AREA_RECORD:
         if (sPassData->hasBattleRecord)
-            CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->battleRecordTilemap + 72, 2, 10, 12, 3, 17);
+            CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->battleRecordTilemap + 36, 2, 10, 12, 3, 17);
         else
             return;
         break;
@@ -1524,47 +1552,50 @@ static void Task_HandleFrontierMap(u8 taskId)
         {
             PlaySE(SE_PC_OFF);
             tState = 4;
+            return;
         }
-        else if (JOY_NEW(DPAD_DOWN))
+        // Wrapping around the list jumps the cursor straight to the other end;
+        // otherwise it slides 16 pixels to the next entry over 4 frames.
+        if (JOY_NEW(DPAD_DOWN))
         {
             if (sMapData->cursorPos >= NUM_FRONTIER_FACILITIES - 1)
+            {
                 HandleFrontierMapCursorMove(0);
-            else
-                tState = 2;
+                return;
+            }
+            tState = 2;
         }
         else if (JOY_NEW(DPAD_UP))
         {
             if (sMapData->cursorPos == 0)
+            {
                 HandleFrontierMapCursorMove(1);
-            else
-                tState = 3;
+                return;
+            }
+            tState = 3;
         }
         return;
     case 2:
-        if (tMoveSteps > 3)
+        if (tMoveSteps >= 4)
         {
             HandleFrontierMapCursorMove(0);
             tMoveSteps = 0;
             tState = 1;
+            return;
         }
-        else
-        {
-            sMapData->cursorSprite->y += 4;
-            tMoveSteps++;
-        }
+        sMapData->cursorSprite->y += 4;
+        tMoveSteps++;
         return;
     case 3:
-        if (tMoveSteps > 3)
+        if (tMoveSteps >= 4)
         {
             HandleFrontierMapCursorMove(1);
             tMoveSteps = 0;
             tState = 1;
+            return;
         }
-        else
-        {
-            sMapData->cursorSprite->y -= 4;
-            tMoveSteps++;
-        }
+        sMapData->cursorSprite->y -= 4;
+        tMoveSteps++;
         return;
     case 4:
         if (ExitFrontierMap())
@@ -1579,55 +1610,25 @@ static void Task_HandleFrontierMap(u8 taskId)
     tState++;
 }
 
-static u8 MapNumToFrontierFacilityId(u16 mapNum) // id + 1, zero means not a frontier map number
+// Returns the facility the given Battle Frontier map belongs to as id + 1, or 0 if it isn't part of one.
+static u8 MapNumToFrontierFacilityId(u16 mapNum)
 {
-    // In Battle Tower
     if ((mapNum >= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY) && mapNum <= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_TOWER_BATTLE_ROOM))
      || (mapNum >= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_TOWER_MULTI_PARTNER_ROOM) && mapNum <= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_TOWER_MULTI_BATTLE_ROOM)))
         return FRONTIER_FACILITY_TOWER + 1;
-
-    // In Battle Dome
-    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_DOME_LOBBY)
-             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_DOME_CORRIDOR)
-             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_DOME_PRE_BATTLE_ROOM)
-             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_DOME_BATTLE_ROOM))
+    if (mapNum >= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_DOME_LOBBY) && mapNum <= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_DOME_BATTLE_ROOM))
         return FRONTIER_FACILITY_DOME + 1;
-
-    // In Battle Palace
-    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PALACE_LOBBY)
-        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PALACE_CORRIDOR)
-        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PALACE_BATTLE_ROOM))
+    if (mapNum >= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PALACE_LOBBY) && mapNum <= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PALACE_BATTLE_ROOM))
         return FRONTIER_FACILITY_PALACE + 1;
-
-    // In Battle Arena
-    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_ARENA_LOBBY)
-        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_ARENA_CORRIDOR)
-        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_ARENA_BATTLE_ROOM))
+    if (mapNum >= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_ARENA_LOBBY) && mapNum <= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_ARENA_BATTLE_ROOM))
         return FRONTIER_FACILITY_ARENA + 1;
-
-    // In Battle Factory
-    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_FACTORY_LOBBY)
-        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_FACTORY_PRE_BATTLE_ROOM)
-        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_FACTORY_BATTLE_ROOM))
+    if (mapNum >= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_FACTORY_LOBBY) && mapNum <= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_FACTORY_BATTLE_ROOM))
         return FRONTIER_FACILITY_FACTORY + 1;
-
-    // In Battle Pike
-    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_LOBBY)
-             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_CORRIDOR)
-             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_THREE_PATH_ROOM)
-             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_ROOM_NORMAL)
-             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_ROOM_FINAL)
-             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_ROOM_WILD_MONS))
+    if (mapNum >= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_LOBBY) && mapNum <= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_ROOM_WILD_MONS))
         return FRONTIER_FACILITY_PIKE + 1;
-
-    // In Battle Pyramid
-    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PYRAMID_LOBBY)
-        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
-        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PYRAMID_TOP))
+    if (mapNum >= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PYRAMID_LOBBY) && mapNum <= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PYRAMID_TOP))
         return FRONTIER_FACILITY_PYRAMID + 1;
-
-    else
-        return 0;
+    return 0;
 }
 
 static void InitFrontierMapSprites(void)
@@ -1635,7 +1636,7 @@ static void InitFrontierMapSprites(void)
     struct SpriteTemplate sprite;
     u8 spriteId;
     u8 id;
-    s16 x = 0, y;
+    s16 x = 0, y = 0;
 
     FreeAllSpritePalettes();
     LoadSpritePalettes(sSpritePalettes);
@@ -1655,63 +1656,63 @@ static void InitFrontierMapSprites(void)
 
     // Create player indicator head sprite only if it's in vicinity of battle frontier.
     id = GetCurrentRegionMapSectionId();
-    if (id == MAPSEC_BATTLE_FRONTIER || id == MAPSEC_ARTISAN_CAVE)
+    if (id != MAPSEC_BATTLE_FRONTIER && id != MAPSEC_ARTISAN_CAVE)
+        return;
+    switch (gSaveBlock1Ptr->location.mapNum)
     {
-        s8 mapNum = gSaveBlock1Ptr->location.mapNum;
-
-        if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_WEST)
-            || (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST) && (x = 55)))
+    // The outdoor frontier is split into two maps. The east map is offset by 55 metatiles
+    // from the west map, so its coordinates are shifted before being scaled down to the map image.
+    case MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST):
+        x += 55;
+    // fallthrough
+    case MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_WEST):
+        x += gSaveBlock1Ptr->pos.x;
+        y += gSaveBlock1Ptr->pos.y;
+        x /= 8;
+        y /= 8;
+        id = 0;
+        break;
+    default:
+        id = MapNumToFrontierFacilityId(gSaveBlock1Ptr->location.mapNum);
+        if (id != 0)
         {
-            x += gSaveBlock1Ptr->pos.x;
-            y = gSaveBlock1Ptr->pos.y;
+            x = sMapLandmarks[id - 1].x;
+            y = sMapLandmarks[id - 1].y;
+        }
+        else
+        {
+            // Handle Artisan Cave.
+            if (gSaveBlock1Ptr->escapeWarp.mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST))
+                x = gSaveBlock1Ptr->escapeWarp.x + 55;
+            else
+                x = gSaveBlock1Ptr->escapeWarp.x;
+
+            y = gSaveBlock1Ptr->escapeWarp.y;
 
             x /= 8;
             y /= 8;
-
-            id = 0;
         }
-        else
-        {
-            id = MapNumToFrontierFacilityId(mapNum);
-            if (id != 0)
-            {
-                x = sMapLandmarks[id - 1].x;
-                y = sMapLandmarks[id - 1].y;
-            }
-            else
-            {
-                // Handle Artisan Cave.
-                if (gSaveBlock1Ptr->escapeWarp.mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST))
-                    x = gSaveBlock1Ptr->escapeWarp.x + 55;
-                else
-                    x = gSaveBlock1Ptr->escapeWarp.x;
-
-                y = gSaveBlock1Ptr->escapeWarp.y;
-
-                x /= 8;
-                y /= 8;
-            }
-        }
-
-        LoadCompressedSpriteSheet(sHeadsSpriteSheet);
-        sprite = sSpriteTemplate_PlayerHead;
-        sprite.paletteTag = gSaveBlock2Ptr->playerGender + TAG_HEAD_MALE; // TAG_HEAD_FEMALE if gender is FEMALE
-        if (id != 0)
-        {
-            spriteId = CreateSprite(&sprite, x, y, 0);
-        }
-        else
-        {
-            x *= 8;
-            y *= 8;
-            spriteId = CreateSprite(&sprite, x + 20, y + 36, 0);
-        }
-
-        sMapData->playerHeadSprite = &gSprites[spriteId];
-        sMapData->playerHeadSprite->oam.priority = 0;
-        if (gSaveBlock2Ptr->playerGender != MALE)
-            StartSpriteAnim(sMapData->playerHeadSprite, 1);
+        break;
     }
+
+    LoadCompressedSpriteSheet(sHeadsSpriteSheet);
+    sprite = sSpriteTemplate_PlayerHead;
+    sprite.paletteTag = gSaveBlock2Ptr->playerGender + TAG_HEAD_MALE; // TAG_HEAD_FEMALE if gender is FEMALE
+    if (id != 0)
+    {
+        spriteId = CreateSprite(&sprite, x, y, 0);
+    }
+    else
+    {
+        x *= 8;
+        y *= 8;
+        spriteId = CreateSprite(&sprite, x + 20, y + 36, 0);
+    }
+
+    sMapData->playerHeadSprite = &gSprites[spriteId];
+    sMapData->playerHeadSprite->oam.priority = 0;
+    if (gSaveBlock2Ptr->playerGender != MALE)
+        StartSpriteAnim(sMapData->playerHeadSprite, 1);
 }
 
 static void PrintOnFrontierMap(void)
@@ -1742,17 +1743,19 @@ static void PrintOnFrontierMap(void)
 
 static void HandleFrontierMapCursorMove(u8 direction)
 {
-    u8 oldCursorPos, i;
+    u8 i = 0;
+    u8 oldCursorPos = 0;
 
+    // direction is TRUE for up, FALSE for down; both wrap around the facility list.
     if (direction)
     {
         oldCursorPos = sMapData->cursorPos;
-        sMapData->cursorPos = (oldCursorPos + 6) % NUM_FRONTIER_FACILITIES;
+        sMapData->cursorPos = (sMapData->cursorPos + NUM_FRONTIER_FACILITIES - 1) % NUM_FRONTIER_FACILITIES;
     }
     else
     {
         oldCursorPos = sMapData->cursorPos;
-        sMapData->cursorPos = (oldCursorPos + 1) % NUM_FRONTIER_FACILITIES;
+        sMapData->cursorPos = (sMapData->cursorPos + 1) % NUM_FRONTIER_FACILITIES;
     }
 
     AddTextPrinterParameterized3(MAP_WINDOW_NAME, FONT_NARROW, 4, (oldCursorPos * 16) + 1, sTextColors[1], 0, sMapLandmarks[oldCursorPos].name);
