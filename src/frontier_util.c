@@ -910,8 +910,7 @@ static void SaveSelectedParty(void)
 
     for (i = 0; i < MAX_FRONTIER_PARTY_SIZE; i++)
     {
-        u16 monId = gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1;
-        if (monId < PARTY_SIZE)
+        if (gSaveBlock2Ptr->frontier.selectedPartyMons[i] && gSaveBlock2Ptr->frontier.selectedPartyMons[i] < PARTY_SIZE)
             gSaveBlock1Ptr->playerParty[gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1] = gPlayerParty[i];
     }
 }

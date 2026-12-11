@@ -35,7 +35,7 @@
 // after gFrontierPassBg_Pal (by default, gFrontierPassBg_Gfx) as a palette.
 // Nothing uses these colors (except the Trainer Card, which correctly writes them)
 // so in practice this bug has no effect on the game.
-#ifdef BUGFIX
+#ifdef UBFIX
 #define NUM_BG_PAL_SLOTS 8
 #else
 #define NUM_BG_PAL_SLOTS 13
@@ -125,13 +125,13 @@ struct FrontierPassGfx
     struct Sprite *symbolSprites[NUM_FRONTIER_FACILITIES];
     // These 3 tilemaps are used to overwrite the respective area when highlighted
     u8 *mapAndCardZoomTilemap;
-    u8 *mapAndCardTilemap;
-    u8 *battleRecordTilemap;
+    u16 *mapAndCardTilemap;
+    u16 *battleRecordTilemap;
     bool8 zooming;
     s16 scaleX;
     s16 scaleY;
-    u8 tilemapBuff1[BG_SCREEN_SIZE * 2];
-    u8 tilemapBuff2[BG_SCREEN_SIZE * 2];
+    u16 tilemapBuff1[BG_SCREEN_SIZE];
+    u16 tilemapBuff2[BG_SCREEN_SIZE];
     u8 tilemapBuff3[BG_SCREEN_SIZE / 2];
 };
 
@@ -149,10 +149,9 @@ struct FrontierMapData
     struct Sprite *playerHeadSprite;
     struct Sprite *mapIndicatorSprite;
     u8 cursorPos;
-    u8 unused;
-    u8 tilemapBuff0[BG_SCREEN_SIZE * 2];
-    u8 tilemapBuff1[BG_SCREEN_SIZE * 2];
-    u8 tilemapBuff2[BG_SCREEN_SIZE * 2];
+    u16 tilemapBuff0[BG_SCREEN_SIZE];
+    u16 tilemapBuff1[BG_SCREEN_SIZE];
+    u16 tilemapBuff2[BG_SCREEN_SIZE];
 };
 
 static EWRAM_DATA struct FrontierPassData *sPassData = NULL;
@@ -1034,7 +1033,7 @@ static void Task_HandleFrontierPassInput(u8 taskId)
                 SetMainCallback2(CB2_HideFrontierPass);
                 DestroyTask(taskId);
                 // BUG. The function should return here. Otherwise, it can play the same sound twice and destroy the same task twice.
-                #ifdef BUGFIX
+                #ifdef UBFIX
                 return;
                 #endif
             }
@@ -1252,7 +1251,7 @@ static void UpdateAreaHighlight(u8 cursorArea, u8 previousCursorArea)
         CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap, 16, 3, 12, 7, 17);
         break;
     case CURSOR_AREA_CARD:
-        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 336, 16, 10, 12, 7, 17);
+        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 168, 16, 10, 12, 7, 17);
         break;
     case CURSOR_AREA_RECORD:
         if (sPassData->hasBattleRecord)
@@ -1273,14 +1272,14 @@ static void UpdateAreaHighlight(u8 cursorArea, u8 previousCursorArea)
     switch (cursorArea)
     {
     case CURSOR_AREA_MAP:
-        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 168, 16, 3, 12, 7, 17);
+        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 84, 16, 3, 12, 7, 17);
         break;
     case CURSOR_AREA_CARD:
-        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 504, 16, 10, 12, 7, 17);
+        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 252, 16, 10, 12, 7, 17);
         break;
     case CURSOR_AREA_RECORD:
         if (sPassData->hasBattleRecord)
-            CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->battleRecordTilemap + 72, 2, 10, 12, 3, 17);
+            CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->battleRecordTilemap + 36, 2, 10, 12, 3, 17);
         else
             return;
         break;
@@ -1655,63 +1654,63 @@ static void InitFrontierMapSprites(void)
 
     // Create player indicator head sprite only if it's in vicinity of battle frontier.
     id = GetCurrentRegionMapSectionId();
-    if (id == MAPSEC_BATTLE_FRONTIER || id == MAPSEC_ARTISAN_CAVE)
+    if (id != MAPSEC_BATTLE_FRONTIER && id != MAPSEC_ARTISAN_CAVE)
+        return;
+    switch (gSaveBlock1Ptr->location.mapNum)
     {
-        s8 mapNum = gSaveBlock1Ptr->location.mapNum;
-
-        if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_WEST)
-            || (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST) && (x = 55)))
+    // The outdoor frontier is split into two maps. The east map is offset by 55 metatiles
+    // from the west map, so its coordinates are shifted before being scaled down to the map image.
+    case MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST):
+        x = 55;
+    // fallthrough
+    case MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_WEST):
+        x += gSaveBlock1Ptr->pos.x;
+        y = gSaveBlock1Ptr->pos.y;
+        x /= 8;
+        y /= 8;
+        id = 0;
+        break;
+    default:
+        id = MapNumToFrontierFacilityId(gSaveBlock1Ptr->location.mapNum);
+        if (id != 0)
         {
-            x += gSaveBlock1Ptr->pos.x;
-            y = gSaveBlock1Ptr->pos.y;
+            x = sMapLandmarks[id - 1].x;
+            y = sMapLandmarks[id - 1].y;
+        }
+        else
+        {
+            // Handle Artisan Cave.
+            if (gSaveBlock1Ptr->escapeWarp.mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST))
+                x = gSaveBlock1Ptr->escapeWarp.x + 55;
+            else
+                x = gSaveBlock1Ptr->escapeWarp.x;
+
+            y = gSaveBlock1Ptr->escapeWarp.y;
 
             x /= 8;
             y /= 8;
-
-            id = 0;
         }
-        else
-        {
-            id = MapNumToFrontierFacilityId(mapNum);
-            if (id != 0)
-            {
-                x = sMapLandmarks[id - 1].x;
-                y = sMapLandmarks[id - 1].y;
-            }
-            else
-            {
-                // Handle Artisan Cave.
-                if (gSaveBlock1Ptr->escapeWarp.mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST))
-                    x = gSaveBlock1Ptr->escapeWarp.x + 55;
-                else
-                    x = gSaveBlock1Ptr->escapeWarp.x;
-
-                y = gSaveBlock1Ptr->escapeWarp.y;
-
-                x /= 8;
-                y /= 8;
-            }
-        }
-
-        LoadCompressedSpriteSheet(sHeadsSpriteSheet);
-        sprite = sSpriteTemplate_PlayerHead;
-        sprite.paletteTag = gSaveBlock2Ptr->playerGender + TAG_HEAD_MALE; // TAG_HEAD_FEMALE if gender is FEMALE
-        if (id != 0)
-        {
-            spriteId = CreateSprite(&sprite, x, y, 0);
-        }
-        else
-        {
-            x *= 8;
-            y *= 8;
-            spriteId = CreateSprite(&sprite, x + 20, y + 36, 0);
-        }
-
-        sMapData->playerHeadSprite = &gSprites[spriteId];
-        sMapData->playerHeadSprite->oam.priority = 0;
-        if (gSaveBlock2Ptr->playerGender != MALE)
-            StartSpriteAnim(sMapData->playerHeadSprite, 1);
+        break;
     }
+
+    LoadCompressedSpriteSheet(sHeadsSpriteSheet);
+    sprite = sSpriteTemplate_PlayerHead;
+    sprite.paletteTag = gSaveBlock2Ptr->playerGender + TAG_HEAD_MALE; // TAG_HEAD_FEMALE if gender is FEMALE
+    if (id != 0)
+    {
+        spriteId = CreateSprite(&sprite, x, y, 0);
+    }
+    else
+    {
+        x *= 8;
+        y *= 8;
+        spriteId = CreateSprite(&sprite, x + 20, y + 36, 0);
+    }
+
+    sMapData->playerHeadSprite = &gSprites[spriteId];
+    sMapData->playerHeadSprite->oam.priority = 0;
+    if (gSaveBlock2Ptr->playerGender != MALE)
+        StartSpriteAnim(sMapData->playerHeadSprite, 1);
 }
 
 static void PrintOnFrontierMap(void)
