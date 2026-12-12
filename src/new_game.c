@@ -3,7 +3,7 @@
 #include "random.h"
 #include "pokemon.h"
 #include "roamer.h"
-#include "pokemon_size_record.h"
+#include "script_pokemon_util.h"
 #include "script.h"
 #include "lottery_corner.h"
 #include "play_time.h"
