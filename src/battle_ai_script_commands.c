@@ -30,7 +30,6 @@ enum
     AIState_SettingUp,
     AIState_Processing,
     AIState_FinishedProcessing,
-    AIState_DoNotProcess
 };
 
 /*
@@ -280,6 +279,8 @@ static const u16 sIgnoredPowerfulMoveEffects[] =
     IGNORED_MOVES_END
 };
 
+// Called once at the start of a battle: clears what the AI has learned about the other battlers
+// and, in eligible trainer battles, loads the trainer's items for the AI to use.
 void BattleAI_HandleItemUseBeforeAISetup(u8 defaultScoreMoves)
 {
     s32 i;
@@ -309,6 +310,8 @@ void BattleAI_HandleItemUseBeforeAISetup(u8 defaultScoreMoves)
     BattleAI_SetupAIData(defaultScoreMoves);
 }
 
+// Resets the AI's per-turn state for gActiveBattler. defaultScoreMoves is a bitmask of which moves
+// start with a score of 100 (the rest start at 0). Also picks the target and the AI scripts to run.
 void BattleAI_SetupAIData(u8 defaultScoreMoves)
 {
     s32 i;
@@ -379,6 +382,7 @@ void BattleAI_SetupAIData(u8 defaultScoreMoves)
         AI_THINKING_STRUCT->aiFlags |= AI_SCRIPT_DOUBLE_BATTLE; // act smart in doubles and don't attack your partner
 }
 
+// Runs the AI scripts and returns the chosen move slot, or AI_CHOICE_FLEE / AI_CHOICE_WATCH.
 u8 BattleAI_ChooseMoveOrAction(void)
 {
     u16 savedCurrentMove = gCurrentMove;
@@ -393,6 +397,7 @@ u8 BattleAI_ChooseMoveOrAction(void)
     return ret;
 }
 
+// Picks randomly among the highest-scoring moves.
 static u8 ChooseMoveOrAction_Singles(void)
 {
     u8 currentMoveArray[MAX_MON_MOVES];
@@ -445,10 +450,12 @@ static u8 ChooseMoveOrAction_Singles(void)
     return consideredMoveArray[Random() % numOfBestMoves];
 }
 
+// Scores every move against each other battler, then picks randomly among the targets whose best
+// move scored highest. The chosen target is left in gBattlerTarget.
 static u8 ChooseMoveOrAction_Doubles(void)
 {
     s32 i;
-    s32 j;
+    s32 mostViableTargetsNo;
 #ifndef BUGFIX
     s32 scriptsToRun;
 #else
@@ -462,86 +469,86 @@ static u8 ChooseMoveOrAction_Doubles(void)
     s16 bestMovePointsForTarget[MAX_BATTLERS_COUNT];
     s8 mostViableTargetsArray[MAX_BATTLERS_COUNT];
     u8 actionOrMoveIndex[MAX_BATTLERS_COUNT];
-    u8 mostViableMovesScores[MAX_MON_MOVES];
-    u8 mostViableMovesIndices[MAX_MON_MOVES];
-    s32 mostViableTargetsNo;
-    s32 mostViableMovesNo;
     s16 mostMovePoints;
 
     for (i = 0; i < MAX_BATTLERS_COUNT; i++)
     {
         if (i == sBattler_AI || gBattleMons[i].hp == 0)
         {
-            actionOrMoveIndex[i] = 0xFF;
+            actionOrMoveIndex[i] = -1;
             bestMovePointsForTarget[i] = -1;
+            continue;
+        }
+
+        if (gBattleTypeFlags & BATTLE_TYPE_PALACE)
+            // In the Battle Palace, the moves the mon's nature allows it to use are in the high nibble.
+            BattleAI_SetupAIData((gBattleStruct->palaceFlags & 0xF0) >> 4);
+        else
+            BattleAI_SetupAIData(ALL_MOVES_MASK);
+
+        gBattlerTarget = i;
+
+        if ((i & BIT_SIDE) != (sBattler_AI & BIT_SIDE))
+            RecordLastUsedMoveByTarget();
+
+        AI_THINKING_STRUCT->aiLogicId = 0;
+        AI_THINKING_STRUCT->movesetIndex = 0;
+        scriptsToRun = AI_THINKING_STRUCT->aiFlags;
+        while (scriptsToRun != 0)
+        {
+            if (scriptsToRun & 1)
+            {
+                AI_THINKING_STRUCT->aiState = AIState_SettingUp;
+                BattleAI_DoAIProcessing();
+            }
+            scriptsToRun >>= 1;
+            AI_THINKING_STRUCT->aiLogicId++;
+            AI_THINKING_STRUCT->movesetIndex = 0;
+        }
+
+        if (AI_THINKING_STRUCT->aiAction & AI_ACTION_FLEE)
+        {
+            actionOrMoveIndex[i] = AI_CHOICE_FLEE;
+        }
+        else if (AI_THINKING_STRUCT->aiAction & AI_ACTION_WATCH)
+        {
+            actionOrMoveIndex[i] = AI_CHOICE_WATCH;
         }
         else
         {
-            if (gBattleTypeFlags & BATTLE_TYPE_PALACE)
-                BattleAI_SetupAIData(gBattleStruct->palaceFlags >> MAX_BATTLERS_COUNT);
-            else
-                BattleAI_SetupAIData(ALL_MOVES_MASK);
+            u8 mostViableMovesScores[MAX_MON_MOVES];
+            u8 mostViableMovesIndices[MAX_MON_MOVES];
+            s32 mostViableMovesNo, j;
 
-            gBattlerTarget = i;
+            mostViableMovesScores[0] = AI_THINKING_STRUCT->score[0];
+            mostViableMovesIndices[0] = 0;
+            mostViableMovesNo = 1;
 
-            if ((i & BIT_SIDE) != (sBattler_AI & BIT_SIDE))
-                RecordLastUsedMoveByTarget();
-
-            AI_THINKING_STRUCT->aiLogicId = 0;
-            AI_THINKING_STRUCT->movesetIndex = 0;
-            scriptsToRun = AI_THINKING_STRUCT->aiFlags;
-            while (scriptsToRun != 0)
+            for (j = 1; j < MAX_MON_MOVES; j++)
             {
-                if (scriptsToRun & 1)
+                if (gBattleMons[sBattler_AI].moves[j] != 0)
                 {
-                    AI_THINKING_STRUCT->aiState = AIState_SettingUp;
-                    BattleAI_DoAIProcessing();
-                }
-                scriptsToRun >>= 1;
-                AI_THINKING_STRUCT->aiLogicId++;
-                AI_THINKING_STRUCT->movesetIndex = 0;
-            }
-
-            if (AI_THINKING_STRUCT->aiAction & AI_ACTION_FLEE)
-            {
-                actionOrMoveIndex[i] = AI_CHOICE_FLEE;
-            }
-            else if (AI_THINKING_STRUCT->aiAction & AI_ACTION_WATCH)
-            {
-                actionOrMoveIndex[i] = AI_CHOICE_WATCH;
-            }
-            else
-            {
-                mostViableMovesScores[0] = AI_THINKING_STRUCT->score[0];
-                mostViableMovesIndices[0] = 0;
-                mostViableMovesNo = 1;
-                for (j = 1; j < MAX_MON_MOVES; j++)
-                {
-                    if (gBattleMons[sBattler_AI].moves[j] != 0)
+                    if (mostViableMovesScores[0] == AI_THINKING_STRUCT->score[j])
                     {
-                        if (mostViableMovesScores[0] == AI_THINKING_STRUCT->score[j])
-                        {
-                            mostViableMovesScores[mostViableMovesNo] = AI_THINKING_STRUCT->score[j];
-                            mostViableMovesIndices[mostViableMovesNo] = j;
-                            mostViableMovesNo++;
-                        }
-                        if (mostViableMovesScores[0] < AI_THINKING_STRUCT->score[j])
-                        {
-                            mostViableMovesScores[0] = AI_THINKING_STRUCT->score[j];
-                            mostViableMovesIndices[0] = j;
-                            mostViableMovesNo = 1;
-                        }
+                        mostViableMovesScores[mostViableMovesNo] = AI_THINKING_STRUCT->score[j];
+                        mostViableMovesIndices[mostViableMovesNo] = j;
+                        mostViableMovesNo++;
+                    }
+                    if (mostViableMovesScores[0] < AI_THINKING_STRUCT->score[j])
+                    {
+                        mostViableMovesScores[0] = AI_THINKING_STRUCT->score[j];
+                        mostViableMovesIndices[0] = j;
+                        mostViableMovesNo = 1;
                     }
                 }
-                actionOrMoveIndex[i] = mostViableMovesIndices[Random() % mostViableMovesNo];
-                bestMovePointsForTarget[i] = mostViableMovesScores[0];
+            }
+            actionOrMoveIndex[i] = mostViableMovesIndices[Random() % mostViableMovesNo];
+            bestMovePointsForTarget[i] = mostViableMovesScores[0];
 
-                // Don't use a move against ally if it has less than 100 points.
-                if (i == BATTLE_PARTNER(sBattler_AI) && bestMovePointsForTarget[i] < 100)
-                {
-                    bestMovePointsForTarget[i] = -1;
-                    mostViableMovesScores[0] = mostViableMovesScores[0]; // Needed to match.
-                }
+            // Don't use a move against ally if it has less than 100 points.
+            if (i == BATTLE_PARTNER(sBattler_AI) && bestMovePointsForTarget[i] < 100)
+            {
+                bestMovePointsForTarget[i] = -1;
             }
         }
     }
@@ -549,13 +556,11 @@ static u8 ChooseMoveOrAction_Doubles(void)
     mostMovePoints = bestMovePointsForTarget[0];
     mostViableTargetsArray[0] = 0;
     mostViableTargetsNo = 1;
-
     for (i = 1; i < MAX_BATTLERS_COUNT; i++)
     {
         if (mostMovePoints == bestMovePointsForTarget[i])
         {
-            mostViableTargetsArray[mostViableTargetsNo] = i;
-            mostViableTargetsNo++;
+            mostViableTargetsArray[mostViableTargetsNo++] = i;
         }
         if (mostMovePoints < bestMovePointsForTarget[i])
         {
@@ -569,14 +574,13 @@ static u8 ChooseMoveOrAction_Doubles(void)
     return actionOrMoveIndex[gBattlerTarget];
 }
 
+// Runs the current AI script (aiLogicId) once for each of the user's moves, letting it adjust that move's score.
 static void BattleAI_DoAIProcessing(void)
 {
     while (AI_THINKING_STRUCT->aiState != AIState_FinishedProcessing)
     {
         switch (AI_THINKING_STRUCT->aiState)
         {
-            case AIState_DoNotProcess: // Needed to match.
-                break;
             case AIState_SettingUp:
                 gAIScriptPtr = gBattleAI_ScriptsTable[AI_THINKING_STRUCT->aiLogicId]; // set AI ptr to logic ID.
                 if (gBattleMons[sBattler_AI].pp[AI_THINKING_STRUCT->movesetIndex] == 0)
@@ -611,10 +615,13 @@ static void BattleAI_DoAIProcessing(void)
                     AI_THINKING_STRUCT->aiAction &= ~(AI_ACTION_DONE);
                 }
                 break;
+            case AIState_FinishedProcessing:
+                break;
         }
     }
 }
 
+// Remembers the target's last used move, so later AI checks know it has that move.
 static void RecordLastUsedMoveByTarget(void)
 {
     s32 i;
@@ -660,11 +667,14 @@ void ClearBattlerItemEffectHistory(u8 battler)
     BATTLE_HISTORY->itemEffects[battler] = 0;
 }
 
+// Script commands. Each reads its arguments from gAIScriptPtr, which it then advances past them,
+// or replaces with the 4-byte jump target stored in the arguments for a conditional jump.
+// Commands that take a battler argument use AI_USER for the AI's mon and AI_TARGET for gBattlerTarget.
+// Commands named get_* store their result in AI_THINKING_STRUCT->funcResult, which if_* commands can compare.
+
 static void Cmd_if_random_less_than(void)
 {
-    u16 random = Random();
-
-    if (random % 256 < gAIScriptPtr[1])
+    if (Random() % 256 < gAIScriptPtr[1])
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
         gAIScriptPtr += 6;
@@ -672,9 +682,7 @@ static void Cmd_if_random_less_than(void)
 
 static void Cmd_if_random_greater_than(void)
 {
-    u16 random = Random();
-
-    if (random % 256 > gAIScriptPtr[1])
+    if (Random() % 256 > gAIScriptPtr[1])
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
         gAIScriptPtr += 6;
@@ -682,9 +690,7 @@ static void Cmd_if_random_greater_than(void)
 
 static void Cmd_if_random_equal(void)
 {
-    u16 random = Random();
-
-    if (random % 256 == gAIScriptPtr[1])
+    if (Random() % 256 == gAIScriptPtr[1])
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
         gAIScriptPtr += 6;
@@ -692,9 +698,7 @@ static void Cmd_if_random_equal(void)
 
 static void Cmd_if_random_not_equal(void)
 {
-    u16 random = Random();
-
-    if (random % 256 != gAIScriptPtr[1])
+    if (Random() % 256 != gAIScriptPtr[1])
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
         gAIScriptPtr += 6;
@@ -712,14 +716,16 @@ static void Cmd_score(void)
 
 static void Cmd_if_hp_less_than(void)
 {
-    u16 battler;
+    u8 battler;
+    u32 hpPercent;
 
     if (gAIScriptPtr[1] == AI_USER)
         battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) < gAIScriptPtr[2])
+    hpPercent = gBattleMons[battler].hp * 100 / gBattleMons[battler].maxHP;
+    if (hpPercent < gAIScriptPtr[2])
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     else
         gAIScriptPtr += 7;
@@ -727,14 +733,16 @@ static void Cmd_if_hp_less_than(void)
 
 static void Cmd_if_hp_more_than(void)
 {
-    u16 battler;
+    u8 battler;
+    u32 hpPercent;
 
     if (gAIScriptPtr[1] == AI_USER)
         battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) > gAIScriptPtr[2])
+    hpPercent = gBattleMons[battler].hp * 100 / gBattleMons[battler].maxHP;
+    if (hpPercent > gAIScriptPtr[2])
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     else
         gAIScriptPtr += 7;
@@ -742,14 +750,16 @@ static void Cmd_if_hp_more_than(void)
 
 static void Cmd_if_hp_equal(void)
 {
-    u16 battler;
+    u8 battler;
+    u32 hpPercent;
 
     if (gAIScriptPtr[1] == AI_USER)
         battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) == gAIScriptPtr[2])
+    hpPercent = gBattleMons[battler].hp * 100 / gBattleMons[battler].maxHP;
+    if (hpPercent == gAIScriptPtr[2])
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     else
         gAIScriptPtr += 7;
@@ -757,14 +767,16 @@ static void Cmd_if_hp_equal(void)
 
 static void Cmd_if_hp_not_equal(void)
 {
-    u16 battler;
+    u8 battler;
+    u32 hpPercent;
 
     if (gAIScriptPtr[1] == AI_USER)
         battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) != gAIScriptPtr[2])
+    hpPercent = gBattleMons[battler].hp * 100 / gBattleMons[battler].maxHP;
+    if (hpPercent != gAIScriptPtr[2])
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     else
         gAIScriptPtr += 7;
@@ -772,7 +784,7 @@ static void Cmd_if_hp_not_equal(void)
 
 static void Cmd_if_status(void)
 {
-    u16 battler;
+    u8 battler;
     u32 status;
 
     if (gAIScriptPtr[1] == AI_USER)
@@ -790,7 +802,7 @@ static void Cmd_if_status(void)
 
 static void Cmd_if_not_status(void)
 {
-    u16 battler;
+    u8 battler;
     u32 status;
 
     if (gAIScriptPtr[1] == AI_USER)
@@ -808,7 +820,7 @@ static void Cmd_if_not_status(void)
 
 static void Cmd_if_status2(void)
 {
-    u16 battler;
+    u8 battler;
     u32 status;
 
     if (gAIScriptPtr[1] == AI_USER)
@@ -826,7 +838,7 @@ static void Cmd_if_status2(void)
 
 static void Cmd_if_not_status2(void)
 {
-    u16 battler;
+    u8 battler;
     u32 status;
 
     if (gAIScriptPtr[1] == AI_USER)
@@ -844,7 +856,7 @@ static void Cmd_if_not_status2(void)
 
 static void Cmd_if_status3(void)
 {
-    u16 battler;
+    u8 battler;
     u32 status;
 
     if (gAIScriptPtr[1] == AI_USER)
@@ -862,7 +874,7 @@ static void Cmd_if_status3(void)
 
 static void Cmd_if_not_status3(void)
 {
-    u16 battler;
+    u8 battler;
     u32 status;
 
     if (gAIScriptPtr[1] == AI_USER)
@@ -880,7 +892,7 @@ static void Cmd_if_not_status3(void)
 
 static void Cmd_if_side_affecting(void)
 {
-    u16 battler;
+    u8 battler;
     u32 side, status;
 
     if (gAIScriptPtr[1] == AI_USER)
@@ -899,7 +911,7 @@ static void Cmd_if_side_affecting(void)
 
 static void Cmd_if_not_side_affecting(void)
 {
-    u16 battler;
+    u8 battler;
     u32 side, status;
 
     if (gAIScriptPtr[1] == AI_USER)
@@ -1171,6 +1183,8 @@ static void Cmd_get_considered_move_power(void)
     gAIScriptPtr += 1;
 }
 
+// Sets funcResult to MOVE_MOST_POWERFUL if the considered move would do the most damage of the user's moves,
+// MOVE_NOT_MOST_POWERFUL if not, or MOVE_POWER_OTHER for status/fixed-damage moves.
 static void Cmd_get_how_powerful_move_is(void)
 {
     s32 i, checkedMove;
@@ -1186,7 +1200,7 @@ static void Cmd_get_how_powerful_move_is(void)
         && sIgnoredPowerfulMoveEffects[i] == IGNORED_MOVES_END)
     {
         gDynamicBasePower = 0;
-        *(&gBattleStruct->dynamicMoveType) = 0;
+        gBattleStruct->dynamicMoveType = 0;
         gBattleScripting.dmgMultiplier = 1;
         gMoveResultFlags = 0;
         gCritMultiplier = 1;
@@ -1289,6 +1303,7 @@ static void Cmd_nop_2B(void)
 {
 }
 
+// Sets funcResult to the number of non-fainted mons in the battler's party that aren't currently on the field.
 static void Cmd_count_usable_party_mons(void)
 {
     u8 battler;
@@ -1310,10 +1325,8 @@ static void Cmd_count_usable_party_mons(void)
 
     if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
     {
-        u32 position;
         battlerOnField1 = gBattlerPartyIndexes[battler];
-        position = BATTLE_PARTNER(GetBattlerPosition(battler));
-        battlerOnField2 = gBattlerPartyIndexes[GetBattlerAtPosition(position)];
+        battlerOnField2 = gBattlerPartyIndexes[GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(battler)))];
     }
     else // In singles there's only one battler by side.
     {
@@ -1347,6 +1360,8 @@ static void Cmd_get_considered_move_effect(void)
     gAIScriptPtr += 1;
 }
 
+// The AI only knows an opposing mon's ability once it has been revealed, except for the trapping abilities.
+// Otherwise it guesses one of the species' abilities.
 static void Cmd_get_ability(void)
 {
     u8 battler;
@@ -1404,10 +1419,11 @@ static void Cmd_get_ability(void)
     gAIScriptPtr += 2;
 }
 
+// Sets funcResult to 1 if the battler has the ability, 0 if not, or 2 if the AI can't tell.
 static void Cmd_check_ability(void)
 {
-    u32 battler = BattleAI_GetWantedBattler(gAIScriptPtr[1]);
-    u32 ability = gAIScriptPtr[2];
+    u8 battler = BattleAI_GetWantedBattler(gAIScriptPtr[1]);
+    u8 ability = gAIScriptPtr[2];
 
     if (gAIScriptPtr[1] == AI_TARGET || gAIScriptPtr[1] == AI_TARGET_PARTNER)
     {
@@ -1427,9 +1443,8 @@ static void Cmd_check_ability(void)
         {
             if (gSpeciesInfo[gBattleMons[battler].species].abilities[1] != ABILITY_NONE)
             {
-                u8 abilityDummyVariable = ability; // Needed to match.
-                if (gSpeciesInfo[gBattleMons[battler].species].abilities[0] != abilityDummyVariable
-                && gSpeciesInfo[gBattleMons[battler].species].abilities[1] != abilityDummyVariable)
+                if (gSpeciesInfo[gBattleMons[battler].species].abilities[0] != gAIScriptPtr[2] &&
+                    gSpeciesInfo[gBattleMons[battler].species].abilities[1] != gAIScriptPtr[2])
                 {
                     ability = gSpeciesInfo[gBattleMons[battler].species].abilities[0];
                 }
@@ -1464,14 +1479,13 @@ static void Cmd_check_ability(void)
     gAIScriptPtr += 3;
 }
 
+// Sets funcResult to the best type effectiveness (AI_EFFECTIVENESS_*) of the user's moves against the target.
 static void Cmd_get_highest_type_effectiveness(void)
 {
     s32 i;
-    u8 *dynamicMoveType;
 
     gDynamicBasePower = 0;
-    dynamicMoveType = &gBattleStruct->dynamicMoveType;
-    *dynamicMoveType = 0;
+    *&gBattleStruct->dynamicMoveType = 0;
     gBattleScripting.dmgMultiplier = 1;
     gMoveResultFlags = 0;
     gCritMultiplier = 1;
@@ -1572,15 +1586,10 @@ static void Cmd_if_status_in_party(void)
     u32 statusToCompareTo;
     u8 battler;
 
-    switch (gAIScriptPtr[1])
-    {
-    case AI_USER:
+    if (gAIScriptPtr[1] == AI_USER)
         battler = sBattler_AI;
-        break;
-    default:
+    else
         battler = gBattlerTarget;
-        break;
-    }
 
     party = (GetBattlerSide(battler) == B_SIDE_PLAYER) ? gPlayerParty : gEnemyParty;
 
@@ -1609,15 +1618,10 @@ static void Cmd_if_status_not_in_party(void)
     u32 statusToCompareTo;
     u8 battler;
 
-    switch(gAIScriptPtr[1])
-    {
-    case 1:
+    if (gAIScriptPtr[1] == AI_USER)
         battler = sBattler_AI;
-        break;
-    default:
+    else
         battler = gBattlerTarget;
-        break;
-    }
 
     party = (GetBattlerSide(battler) == B_SIDE_PLAYER) ? gPlayerParty : gEnemyParty;
 
@@ -1682,7 +1686,7 @@ static void Cmd_if_not_effect(void)
 
 static void Cmd_if_stat_level_less_than(void)
 {
-    u32 battler;
+    u8 battler;
 
     if (gAIScriptPtr[1] == AI_USER)
         battler = sBattler_AI;
@@ -1697,7 +1701,7 @@ static void Cmd_if_stat_level_less_than(void)
 
 static void Cmd_if_stat_level_more_than(void)
 {
-    u32 battler;
+    u8 battler;
 
     if (gAIScriptPtr[1] == AI_USER)
         battler = sBattler_AI;
@@ -1712,7 +1716,7 @@ static void Cmd_if_stat_level_more_than(void)
 
 static void Cmd_if_stat_level_equal(void)
 {
-    u32 battler;
+    u8 battler;
 
     if (gAIScriptPtr[1] == AI_USER)
         battler = sBattler_AI;
@@ -1727,7 +1731,7 @@ static void Cmd_if_stat_level_equal(void)
 
 static void Cmd_if_stat_level_not_equal(void)
 {
-    u32 battler;
+    u8 battler;
 
     if (gAIScriptPtr[1] == AI_USER)
         battler = sBattler_AI;
@@ -1740,6 +1744,7 @@ static void Cmd_if_stat_level_not_equal(void)
         gAIScriptPtr += 8;
 }
 
+// Jumps if the considered move would knock out the target, using that move's simulated damage roll.
 static void Cmd_if_can_faint(void)
 {
     if (gBattleMoves[AI_THINKING_STRUCT->moveConsidered].power < 2)
@@ -1804,9 +1809,10 @@ static void Cmd_if_has_move(void)
 {
     s32 i;
 
-#ifdef BUGFIX
+    // UB: The move id in the script isn't aligned to 2 bytes, so reading it through a u16 pointer is a misaligned access.
+#ifdef UBFIX
     const u16 move = T1_READ_16(gAIScriptPtr + 2);
-    const u16 *movePtr = &move;    
+    const u16 *movePtr = &move;
 #else
     const u16 *movePtr = (u16 *)(gAIScriptPtr + 2);
 #endif
@@ -1830,13 +1836,10 @@ static void Cmd_if_has_move(void)
             gAIScriptPtr += 8;
             break;
         }
-        else
+        for (i = 0; i < MAX_MON_MOVES; i++)
         {
-            for (i = 0; i < MAX_MON_MOVES; i++)
-            {
-                if (gBattleMons[BATTLE_PARTNER(sBattler_AI)].moves[i] == *movePtr)
-                    break;
-            }
+            if (gBattleMons[BATTLE_PARTNER(sBattler_AI)].moves[i] == *movePtr)
+                break;
         }
         if (i == MAX_MON_MOVES)
             gAIScriptPtr += 8;
@@ -1862,9 +1865,10 @@ static void Cmd_if_doesnt_have_move(void)
 {
     s32 i;
 
-#ifdef BUGFIX
+    // UB: The move id in the script isn't aligned to 2 bytes, so reading it through a u16 pointer is a misaligned access.
+#ifdef UBFIX
     const u16 move = T1_READ_16(gAIScriptPtr + 2);
-    const u16 *movePtr = &move;    
+    const u16 *movePtr = &move;
 #else
     const u16 *movePtr = (u16 *)(gAIScriptPtr + 2);
 #endif
@@ -1872,7 +1876,7 @@ static void Cmd_if_doesnt_have_move(void)
     switch(gAIScriptPtr[1])
     {
     case AI_USER:
-    case AI_USER_PARTNER: // UB: no separate check for user partner.
+    case AI_USER_PARTNER: // BUG: Checks the user's moves instead of its partner's.
         for (i = 0; i < MAX_MON_MOVES; i++)
         {
             if (gBattleMons[sBattler_AI].moves[i] == *movePtr)
@@ -1925,7 +1929,7 @@ static void Cmd_if_has_move_with_effect(void)
             if (gBattleMons[sBattler_AI].moves[i] != 0 && gBattleMoves[BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i]].effect == gAIScriptPtr[2])
                 break;
             #else
-            if (gBattleMons[gBattlerTarget].moves[i] != 0 && gBattleMoves[BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i]].effect == gAIScriptPtr[2])
+            if (gBattleMoves[BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i]].effect == gAIScriptPtr[2])
                 break;
             #endif
         }
@@ -1979,23 +1983,24 @@ static void Cmd_if_any_move_disabled_or_encored(void)
     else
         battler = gBattlerTarget;
 
-    if (gAIScriptPtr[2] == 0)
+    // gAIScriptPtr[2] is 0 to check for a disabled move, 1 for an encored move.
+    switch (gAIScriptPtr[2])
     {
-        if (gDisableStructs[battler].disabledMove == MOVE_NONE)
-            gAIScriptPtr += 7;
-        else
+    case 0:
+        if (gDisableStructs[battler].disabledMove != MOVE_NONE)
             gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
-    }
-    else if (gAIScriptPtr[2] != 1)
-    {
-        gAIScriptPtr += 7;
-    }
-    else
-    {
+        else
+            gAIScriptPtr += 7;
+        break;
+    case 1:
         if (gDisableStructs[battler].encoredMove != MOVE_NONE)
             gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
         else
             gAIScriptPtr += 7;
+        break;
+    default:
+        gAIScriptPtr += 7;
+        break;
     }
 }
 
@@ -2028,9 +2033,12 @@ static void Cmd_flee(void)
 
 static void Cmd_if_random_safari_flee(void)
 {
-    u8 safariFleeRate = gBattleStruct->safariEscapeFactor * 5; // Safari flee rate, from 0-20.
+    u8 safariFleeRate;
+    u8 random;
 
-    if ((u8)(Random() % 100) < safariFleeRate)
+    safariFleeRate = gBattleStruct->safariEscapeFactor * 5; // Percent chance to flee, from 0-20.
+    random = Random() % 100;
+    if (random < safariFleeRate)
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
     else
         gAIScriptPtr += 5;
@@ -2050,8 +2058,13 @@ static void Cmd_get_hold_effect(void)
     else
         battler = gBattlerTarget;
 
+    // BUG: itemEffects already stores the hold effect, not the item ID.
     if (gActiveBattler != battler)
+        #ifndef BUGFIX
         AI_THINKING_STRUCT->funcResult = GetItemHoldEffect(BATTLE_HISTORY->itemEffects[battler]);
+        #else
+        AI_THINKING_STRUCT->funcResult = BATTLE_HISTORY->itemEffects[battler];
+        #endif
     else
         AI_THINKING_STRUCT->funcResult = GetItemHoldEffect(gBattleMons[battler].item);
 
@@ -2143,6 +2156,7 @@ static void Cmd_get_used_held_item(void)
     else
         battler = gBattlerTarget;
 
+    // Only the low byte of the item used is read, so items with an ID above 255 aren't returned correctly.
     AI_THINKING_STRUCT->funcResult = *(u8 *)&gBattleStruct->usedHeldItems[battler];
 
     gAIScriptPtr += 2;
@@ -2207,6 +2221,7 @@ static void Cmd_nop_57(void)
 {
 }
 
+// Calls a script subroutine; Cmd_end returns from it, or ends processing of the current move if the stack is empty.
 static void Cmd_call(void)
 {
     AIStackPushVar(gAIScriptPtr + 5);
