@@ -19,6 +19,8 @@
 // space allotted for it in the flash.
 __attribute__((section(".pseudo.trainer_hill_challenge"))) const struct TrainerHillChallenge _trainerHillChallenge = {0};
 
+// The serial transfer is Nintendo's 32-bit serial loader, with a multiplayer mode handshake
+// before and after the transfer.
 struct SendRecvMgr
 {
     bool8 isParent;
@@ -39,18 +41,23 @@ static void DisableTm3(void);
 static void SetUpTransferManager(size_t, const void *, void *);
 static void StartTm3(void);
 
+// The time between each word sent, about 36 microseconds.
+#define EREADER_TIMER_COUNT (0xFFFF - 600)
+
 static struct SendRecvMgr sSendRecvMgr;
-static u16 sJoyNewOrRepeated;
+static u16 sJoyHeld;
 static u16 sJoyNew;
 static u16 sSendRecvStatus;
-static u16 sCounter1;
-static u32 sCounter2;
+static u16 sFrameCounter;
+// Counts up until a word is received. The child times out after a second without one.
+static u32 sTimeoutCounter;
 static u16 sSavedIme;
 static u16 sSavedIe;
 static u16 sSavedTm3Cnt;
 static u16 sSavedSioCnt;
 static u16 sSavedRCnt;
 
+// Used as the second trainer of the top floor when an odd number of cards is read.
 static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
     [0] = {
         .name = __("マキエ$$$$$   "),
@@ -374,7 +381,9 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
     },
 };
 
-static u8 GetTrainerHillUnkVal(void)
+// Returns a new ID for the saved Trainer Hill data, so it differs from the last set saved.
+// The game never compares it to anything.
+static u8 GetNewTrainerHillDataId(void)
 {
     return (gSaveBlock1Ptr->trainerHill.unused + 1) % 256;
 }
@@ -388,6 +397,8 @@ static bool32 ValidateTrainerChecksum(struct EReaderTrainerHillTrainer *hillTrai
     return TRUE;
 }
 
+// Validates the cards received from the e-Reader: 1 to 8 cards, each card's checksum,
+// and the checksum of all of them.
 bool8 ValidateTrainerHillData(struct EReaderTrainerHillSet *hillSet)
 {
     u32 i;
@@ -413,6 +424,7 @@ bool8 ValidateTrainerHillData(struct EReaderTrainerHillSet *hillSet)
     return TRUE;
 }
 
+// Validates the saved Trainer Hill data.
 static bool32 ValidateTrainerHillChecksum(struct EReaderTrainerHillSet *hillSet)
 {
     u32 checksum;
@@ -427,6 +439,8 @@ static bool32 ValidateTrainerHillChecksum(struct EReaderTrainerHillSet *hillSet)
     return TRUE;
 }
 
+// Converts the cards into floors and saves them. challenge must be the size of a sector.
+// Each floor has 2 cards. The first has the floor's map and first trainer, the second only a trainer.
 static bool32 TryWriteTrainerHill_Internal(struct EReaderTrainerHillSet *hillSet, struct TrainerHillChallenge *challenge)
 {
     int i;
@@ -436,7 +450,7 @@ static bool32 TryWriteTrainerHill_Internal(struct EReaderTrainerHillSet *hillSet
 
     memset(challenge, 0, SECTOR_SIZE);
     challenge->numTrainers = hillSet->numTrainers;
-    challenge->unused1 = GetTrainerHillUnkVal();
+    challenge->unused1 = GetNewTrainerHillDataId();
     challenge->numFloors = (hillSet->numTrainers + 1) / HILL_TRAINERS_PER_FLOOR;
 
     for (i = 0; i < hillSet->numTrainers; i++)
@@ -466,6 +480,7 @@ static bool32 TryWriteTrainerHill_Internal(struct EReaderTrainerHillSet *hillSet
     return TRUE;
 }
 
+// Saves the cards received from the e-Reader. Doesn't validate them first.
 bool32 TryWriteTrainerHill(struct EReaderTrainerHillSet *hillSet)
 {
     void *buffer = AllocZeroed(SECTOR_SIZE);
@@ -494,6 +509,7 @@ static bool32 TryReadTrainerHill(struct EReaderTrainerHillSet *hillSet)
     return result;
 }
 
+// Returns TRUE if valid Trainer Hill data from the e-Reader is saved.
 bool32 ReadTrainerHillAndValidate(void)
 {
     struct EReaderTrainerHillSet *hillSet = AllocZeroed(SECTOR_SIZE);
@@ -502,6 +518,7 @@ bool32 ReadTrainerHillAndValidate(void)
     return result;
 }
 
+// Sends data, waiting until it's done. Returns 0 on success, 1 if canceled with B, 2 on error.
 int EReader_Send(int size, const void *src)
 {
     int result;
@@ -543,6 +560,7 @@ int EReader_Send(int size, const void *src)
     return result;
 }
 
+// Receives data, waiting until it's done. Returns 0 on success, 1 if canceled with B, 2 on error.
 int EReader_Recv(void *dest)
 {
     int result;
@@ -610,16 +628,19 @@ static void OpenSerialMulti(void)
         CpuFill32(0, &sSendRecvMgr, sizeof(sSendRecvMgr));
 }
 
+// Switches to 32-bit mode. The interrupts were already set up by OpenSerialMulti.
 static void OpenSerial32(void)
 {
     REG_RCNT = 0;
     REG_SIOCNT = SIO_32BIT_MODE | SIO_INTR_ENABLE;
     REG_SIOCNT |= SIO_MULTI_SD;
     gShouldAdvanceLinkState = 0;
-    sCounter1 = 0;
-    sCounter2 = 0;
+    sFrameCounter = 0;
+    sTimeoutCounter = 0;
 }
 
+// Runs one frame of a transfer. mode is TRUE to send, FALSE to receive.
+// Returns the transfer, cancel, and checksum status bits.
 int EReaderHandleTransfer(u8 mode, size_t size, const void *data, void *recvBuffer)
 {
     switch (sSendRecvMgr.state)
@@ -652,17 +673,18 @@ int EReaderHandleTransfer(u8 mode, size_t size, const void *data, void *recvBuff
         }
         else
         {
-            sCounter1++;
-            sCounter2++;
-            if (!sSendRecvMgr.isParent && sCounter2 > 60)
+            sFrameCounter++;
+            sTimeoutCounter++;
+            if (!sSendRecvMgr.isParent && sTimeoutCounter > 60)
             {
                 sSendRecvMgr.cancellationReason = EREADER_CANCEL_TIMEOUT;
                 sSendRecvMgr.state = EREADER_XFR_STATE_DONE;
             }
 
+            // Both branches do the same thing; the parent was meant to wait 3 frames first.
             if (sSendRecvMgr.xferState != EREADER_XFER_CHK)
             {
-                if (sSendRecvMgr.isParent && sCounter1 > 2)
+                if (sSendRecvMgr.isParent && sFrameCounter > 2)
                 {
                     EnableSio();
                     sSendRecvMgr.xferState = EREADER_XFER_CHK;
@@ -680,10 +702,10 @@ int EReaderHandleTransfer(u8 mode, size_t size, const void *data, void *recvBuff
         sSendRecvMgr.state = EREADER_XFR_STATE_CHECKSUM;
         break;
     case EREADER_XFR_STATE_CHECKSUM:
-        if (sSendRecvMgr.isParent == TRUE && sCounter1 > 2)
+        if (sSendRecvMgr.isParent == TRUE && sFrameCounter > 2)
             EnableSio();
 
-        if (++sCounter1 > 60)
+        if (++sFrameCounter > 60)
         {
             sSendRecvMgr.cancellationReason = EREADER_CANCEL_TIMEOUT;
             sSendRecvMgr.state = EREADER_XFR_STATE_DONE;
@@ -703,21 +725,28 @@ int EReaderHandleTransfer(u8 mode, size_t size, const void *data, void *recvBuff
          | (sSendRecvMgr.checksumResult << EREADER_CHECKSUM_SHIFT);
 }
 
+// The player is the parent if their end of the cable is the master end and they're sending.
 static u16 DetermineSendRecvState(u8 mode)
 {
-    bool16 resp;
-    if ((*(vu32 *)REG_ADDR_SIOCNT & (SIO_MULTI_SI | SIO_MULTI_SD)) == SIO_MULTI_SD && mode)
-        resp = sSendRecvMgr.isParent = TRUE;
+    struct SioMultiCnt sioCnt = *(struct SioMultiCnt *)REG_ADDR_SIOCNT;
+
+    if (!sioCnt.si && sioCnt.sd && mode)
+    {
+        sSendRecvMgr.isParent = TRUE;
+        return TRUE;
+    }
     else
-        resp = sSendRecvMgr.isParent = FALSE;
-    return resp;
+    {
+        sSendRecvMgr.isParent = FALSE;
+        return FALSE;
+    }
 }
 
 static void SetUpTransferManager(size_t size, const void *data, void *recvBuffer)
 {
     if (sSendRecvMgr.isParent)
     {
-        REG_SIOCNT |= SIO_38400_BPS;
+        REG_SIOCNT |= SIO_SCK_IN | SIO_IN_SCK_256K;
         sSendRecvMgr.data = (void *)data;
         REG_SIODATA32 = size;
         sSendRecvMgr.size = size / 4 + 1;
@@ -725,37 +754,49 @@ static void SetUpTransferManager(size_t size, const void *data, void *recvBuffer
     }
     else
     {
-        REG_SIOCNT = REG_SIOCNT;
+        REG_SIOCNT |= SIO_SCK_OUT;
         sSendRecvMgr.data = recvBuffer;
     }
 }
 
 static void StartTm3(void)
 {
-    REG_TM3CNT_L = -601;
+    REG_TM3CNT_L = EREADER_TIMER_COUNT;
     REG_TM3CNT_H = TIMER_INTR_ENABLE;
     REG_IME = 0;
     REG_IE |= INTR_FLAG_TIMER3;
     REG_IME = 1;
 }
 
+// Starts the next word once the timer between words runs out.
 void EReaderHelper_Timer3Callback(void)
 {
     DisableTm3();
     EnableSio();
 }
 
+// The parent sends the data then its checksum. The child stores the data and checks the checksum,
+// then sends back whether it matched.
 void EReaderHelper_SerialCallback(void)
 {
     u16 i, cnt1, cnt2;
     u32 recv32;
     u16 recv[4];
+#ifdef UBFIX
+    u64 recvSiomlt;
+#endif
 
     switch (sSendRecvMgr.state)
     {
     case EREADER_XFR_STATE_HANDSHAKE:
         REG_SIOMLT_SEND = EREADER_HANDSHAKE;
+#ifdef UBFIX
+        recvSiomlt = REG_SIOMLT_RECV;
+        memcpy(recv, &recvSiomlt, sizeof(recv));
+#else
         *(u64 *)recv = REG_SIOMLT_RECV;
+#endif
+        // Connected if exactly the 2 GBAs are in transfer mode and nothing else is connected.
         for (i = 0, cnt1 = 0, cnt2 = 0; i < 4; i++)
         {
             if (recv[i] == EREADER_HANDSHAKE)
@@ -765,7 +806,7 @@ void EReaderHelper_SerialCallback(void)
         }
 
         if (cnt1 == 2 && cnt2 == 0)
-            sSendRecvMgr.state = 2;
+            sSendRecvMgr.state = EREADER_XFR_STATE_START;
         break;
     case EREADER_XFR_STATE_TRANSFER:
         recv32 = REG_SIODATA32;
@@ -802,7 +843,7 @@ void EReaderHelper_SerialCallback(void)
                     sSendRecvMgr.checksumResult = EREADER_CHECKSUM_ERR;
             }
 
-            sCounter2 = 0;
+            sTimeoutCounter = 0;
         }
 
         if (++sSendRecvMgr.cursor < sSendRecvMgr.size + 2)
@@ -815,14 +856,19 @@ void EReaderHelper_SerialCallback(void)
         else
         {
             sSendRecvMgr.state = EREADER_XFR_STATE_TRANSFER_DONE;
-            sCounter1 = 0;
+            sFrameCounter = 0;
         }
         break;
     case EREADER_XFR_STATE_CHECKSUM:
         if (!sSendRecvMgr.isParent)
             REG_SIOMLT_SEND = sSendRecvMgr.checksumResult;
 
-        *(vu64 *)recv = REG_SIOMLT_RECV;
+#ifdef UBFIX
+        recvSiomlt = REG_SIOMLT_RECV;
+        memcpy(recv, &recvSiomlt, sizeof(recv));
+#else
+        *(u64 *)recv = REG_SIOMLT_RECV;
+#endif
         if (recv[1] == EREADER_CHECKSUM_OK || recv[1] == EREADER_CHECKSUM_ERR)
         {
             if (sSendRecvMgr.isParent == TRUE)
@@ -842,16 +888,17 @@ static void EnableSio(void)
 static void DisableTm3(void)
 {
     REG_TM3CNT_H &= ~TIMER_ENABLE;
-    REG_TM3CNT_L = 0xFDA7;
+    REG_TM3CNT_L = EREADER_TIMER_COUNT;
 }
 
 static void GetKeyInput(void)
 {
     int rawKeys = REG_KEYINPUT ^ KEYS_MASK;
-    sJoyNew = rawKeys & ~sJoyNewOrRepeated;
-    sJoyNewOrRepeated = rawKeys;
+    sJoyNew = rawKeys & ~sJoyHeld;
+    sJoyHeld = rawKeys;
 }
 
+// Saves the interrupt and serial registers changed by the transfer.
 void EReaderHelper_SaveRegsState(void)
 {
     sSavedIme = REG_IME;

@@ -52,9 +52,9 @@
 	special CallTrainerHillFunction
 	.endm
 
-	@ Unknown, dummied. E-Reader association is assumed. Only side effect is setting VAR_RESULT to 0.
-	.macro trainerhill_getusingereader
-	setvar VAR_0x8004, TRAINER_HILL_FUNC_GET_IN_EREADER_MODE
+	@ Gets whether the e-Reader data changed during the challenge. Overseas versions always set VAR_RESULT to FALSE.
+	.macro trainerhill_getdatachanged
+	setvar VAR_0x8004, TRAINER_HILL_FUNC_GET_DATA_CHANGED
 	special CallTrainerHillFunction
 	.endm
 
