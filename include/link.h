@@ -331,7 +331,7 @@ extern u16 gLinkSavedIme;
 extern struct LinkPlayer gLocalLinkPlayer;
 
 bool32 Link_AnyPartnersPlayingRubyOrSapphire(void);
-u32 LinkDummy_Return2(void);
+u32 GetLinkLanguageMismatch(void);
 void SetLocalLinkPlayerId(u8 playerId);
 u8 GetSavedPlayerCount(void);
 bool8 SendBlockRequest(u8 blockReqType);
