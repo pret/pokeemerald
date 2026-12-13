@@ -84,6 +84,7 @@ static const struct SpritePalette sSpritePalettes_HealthBoxHealthBar[2] =
 };
 
 // code
+// Allocates the battle sprite data used by the battle controllers.
 void AllocateBattleSpritesData(void)
 {
     gBattleSpritesDataPtr = AllocZeroed(sizeof(struct BattleSpriteData));
@@ -105,161 +106,131 @@ void FreeBattleSpritesData(void)
     FREE_AND_SET_NULL(gBattleSpritesDataPtr);
 }
 
-// Pokémon chooses move to use in Battle Palace rather than player
+// In the Battle Palace, the Pokémon chooses its own move and target based on its nature.
+// Returns the move slot, with the target battler in the upper byte.
 u16 ChooseMoveAndTargetInBattlePalace(void)
 {
-    s32 i, var1, var2;
     s32 chosenMoveId = -1;
-    struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
-    u8 unusableMovesBits = CheckMoveLimitations(gActiveBattler, 0, MOVE_LIMITATIONS_ALL);
-    s32 percent = Random() % 100;
+    s32 moveTarget;
+    s32 i, j = 0;
+    s32 group;
+    struct ChooseMoveStruct *moveInfo;
+    // j and moveTarget are reused below: j for the bits of the chosen moves and the number of
+    // groups with multiple moves, moveTarget for the number of moves in each group.
+    u8 unusableMovesBits;
 
-    // Heavy variable re-use here makes this hard to read without defines
-    // Possibly just optimization? might still match with additional vars
-    #define maxGroupNum var1
-    #define minGroupNum var2
-    #define selectedGroup percent
-    #define selectedMoves var2
-    #define moveTarget var1
-    #define numMovesPerGroup var1
-    #define numMultipleMoveGroups var2
-    #define randSelectGroup var2
+    moveInfo = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
+    unusableMovesBits = CheckMoveLimitations(gActiveBattler, 0, MOVE_LIMITATIONS_ALL);
+    group = Random() % 100;
 
-    // If battler is < 50% HP and not asleep, use second set of move group likelihoods
-    // otherwise use first set
-    i = (gBattleStruct->palaceFlags & gBitTable[gActiveBattler]) ? 2 : 0;
-    minGroupNum = i;
-
-    maxGroupNum = i + 2; // + 2 because there are two percentages per set of likelihoods
-
-    // Each nature has a different percent chance to select a move from one of 3 move groups
-    // If percent is less than 1st check, use move from "Attack" group
-    // If percent is less than 2nd check, use move from "Defense" group
-    // Otherwise use move from "Support" group
-    for (; i < maxGroupNum; i++)
+    // Each nature has 2 sets of chances to pick a move from each move group.
+    // The second set is used once the battler's nature has kicked in (below 50% HP and not asleep).
+    // If the roll is below the 1st chance, use an Attack move. If below the 2nd, use a Defense move.
+    // Otherwise use a Support move.
+    if (gBattleStruct->palaceFlags & gBitTable[gActiveBattler])
+        j = 2;
+    for (i = j; i < j + 2; i++)
     {
-        if (gBattlePalaceNatureToMoveGroupLikelihood[GetNatureFromPersonality(gBattleMons[gActiveBattler].personality)][i] > percent)
+        if (gBattlePalaceNatureToMoveGroupLikelihood[GetNatureFromPersonality(gBattleMons[gActiveBattler].personality)][i] > group)
             break;
     }
-    selectedGroup = i - minGroupNum;
-    if (i == maxGroupNum)
-        selectedGroup = PALACE_MOVE_GROUP_SUPPORT;
+    if (i == j + 2)
+        group = PALACE_MOVE_GROUP_SUPPORT;
+    else
+        group = i - j;
 
-    // Flag moves that match selected group, to be passed to AI
-    for (selectedMoves = 0, i = 0; i < MAX_MON_MOVES; i++)
+    // Flag the moves from the chosen group that have PP left, and let the AI pick one of them.
+    j = 0;
+    for (i = 0; i < MAX_MON_MOVES; i++)
     {
         if (moveInfo->moves[i] == MOVE_NONE)
             break;
-        if (selectedGroup == GetBattlePalaceMoveGroup(moveInfo->moves[i]) && moveInfo->currentPP[i] != 0)
-            selectedMoves |= gBitTable[i];
+        if (group == GetBattlePalaceMoveGroup(moveInfo->moves[i]) && moveInfo->currentPP[i] != 0)
+            j |= gBitTable[i];
     }
 
-    // Pass selected moves to AI, pick one
-    if (selectedMoves != 0)
+    if (j)
     {
         // Lower 4 bits of palaceFlags are flags for each battler.
         // Clear the rest of palaceFlags, then set the selected moves in the upper 4 bits.
         gBattleStruct->palaceFlags &= (1 << MAX_BATTLERS_COUNT) - 1;
-        gBattleStruct->palaceFlags |= (selectedMoves << MAX_BATTLERS_COUNT);
-        BattleAI_SetupAIData(selectedMoves);
+        gBattleStruct->palaceFlags |= (j << MAX_BATTLERS_COUNT);
+        BattleAI_SetupAIData(j);
         chosenMoveId = BattleAI_ChooseMoveOrAction();
     }
 
-    // If no moves matched the selected group, pick a new move from groups the Pokémon has
-    // In this case the AI is not checked again, so the choice may be worse
-    // If a move is chosen this way, there's a 50% chance that it will be unable to use it anyway
-    if (chosenMoveId == -1)
+    // If no moves matched the chosen group, pick a random usable move instead, without the AI.
+    if (chosenMoveId == -1 && unusableMovesBits != ALL_MOVES_MASK)
     {
-        if (unusableMovesBits != ALL_MOVES_MASK)
+        // Count the usable moves in each group, 4 bits per group.
+        j = moveTarget = 0;
+        for (i = 0; i < MAX_MON_MOVES; i++)
         {
-            numMovesPerGroup = 0, numMultipleMoveGroups = 0;
+            if (GetBattlePalaceMoveGroup(moveInfo->moves[i]) == PALACE_MOVE_GROUP_ATTACK && !(gBitTable[i] & unusableMovesBits))
+                moveTarget += (1 << 0);
+            if (GetBattlePalaceMoveGroup(moveInfo->moves[i]) == PALACE_MOVE_GROUP_DEFENSE && !(gBitTable[i] & unusableMovesBits))
+                moveTarget += (1 << 4);
+            if (GetBattlePalaceMoveGroup(moveInfo->moves[i]) == PALACE_MOVE_GROUP_SUPPORT && !(gBitTable[i] & unusableMovesBits))
+                moveTarget += (1 << 8);
+        }
 
-            for (i = 0; i < MAX_MON_MOVES; i++)
-            {
-                // Count the number of usable moves the battler has in each move group.
-                // The totals will be stored separately in 3 groups of 4 bits each in numMovesPerGroup.
-                if (GetBattlePalaceMoveGroup(moveInfo->moves[i]) == PALACE_MOVE_GROUP_ATTACK && !(gBitTable[i] & unusableMovesBits))
-                    numMovesPerGroup += (1 << 0);
-                if (GetBattlePalaceMoveGroup(moveInfo->moves[i]) == PALACE_MOVE_GROUP_DEFENSE && !(gBitTable[i] & unusableMovesBits))
-                    numMovesPerGroup += (1 << 4);
-                if (GetBattlePalaceMoveGroup(moveInfo->moves[i]) == PALACE_MOVE_GROUP_SUPPORT && !(gBitTable[i] & unusableMovesBits))
-                    numMovesPerGroup += (1 << 8);
-            }
-
-            // Count the number of move groups for which the battler has at least 2 usable moves.
-            // This is a roundabout way to determine if there is a move group that should be
-            // preferred, because it has multiple move options and the others do not.
-            // The condition intended to check the total for the Support group is accidentally
-            // checking the Defense total, and is never true. As a result the preferences for
-            // random move selection here will skew away from the Support move group.
-            if ((numMovesPerGroup & 0xF) >= 2)
-                numMultipleMoveGroups++;
-            if ((numMovesPerGroup & (0xF << 4)) >= (2 << 4))
-                numMultipleMoveGroups++;
+        // Count the groups with at least 2 usable moves.
+        // The check meant for the Support group checks the Defense total instead, so it's never true.
+        if ((moveTarget & 0xF) >= 2)
+            j++;
+        if ((moveTarget & (0xF << 4)) >= (2 << 4))
+            j++;
 #ifdef BUGFIX
-            if ((numMovesPerGroup & (0xF << 8)) >= (2 << 8))
+        if ((moveTarget & (0xF << 8)) >= (2 << 8))
 #else
-            if ((numMovesPerGroup & (0xF << 4)) >= (2 << 8))
+        if ((moveTarget & (0xF << 4)) >= (2 << 8))
 #endif
-                numMultipleMoveGroups++;
+            j++;
 
-
-            // By this point we already know the battler only has usable moves from at most 2 of the 3 move groups,
-            // because they had no usable moves from the move group that was selected based on Nature.
-            //
-            // The below condition is effectively 'numMultipleMoveGroups != 1'.
-            // There is no stand-out group with multiple moves to choose from, so we pick randomly.
-            // Note that because of the bug above the battler may actually have any number of Support moves.
-            if (numMultipleMoveGroups > 1 || numMultipleMoveGroups == 0)
+        // If exactly one group has multiple moves, pick a random move from it.
+        // Otherwise pick any random usable move.
+        if (j >= 2 || j == 0)
+        {
+            do
             {
-                do
-                {
-                    i = Random() % MAX_MON_MOVES;
-                    if (!(gBitTable[i] & unusableMovesBits))
-                        chosenMoveId = i;
-                } while (chosenMoveId == -1);
-            }
-            else
-            {
-                // The battler has just 1 move group with multiple move options to choose from.
-                // Choose a move randomly from this group.
-
-                // Same bug as the previous set of conditions (the condition for Support is never true).
-                // This bug won't cause a softlock below, because if Support is the only group with multiple
-                // moves then it won't have been counted, and the 'numMultipleMoveGroups == 0' above will be true.
-                if ((numMovesPerGroup & 0xF) >= 2)
-                    randSelectGroup = PALACE_MOVE_GROUP_ATTACK;
-                if ((numMovesPerGroup & (0xF << 4)) >= (2 << 4))
-                    randSelectGroup = PALACE_MOVE_GROUP_DEFENSE;
-#ifdef BUGFIX
-                if ((numMovesPerGroup & (0xF << 8)) >= (2 << 8))
-#else
-                if ((numMovesPerGroup & (0xF << 4)) >= (2 << 8))
-#endif
-                    randSelectGroup = PALACE_MOVE_GROUP_SUPPORT;
-
-                do
-                {
-                    i = Random() % MAX_MON_MOVES;
-                    if (!(gBitTable[i] & unusableMovesBits) && randSelectGroup == GetBattlePalaceMoveGroup(moveInfo->moves[i]))
-                        chosenMoveId = i;
-                } while (chosenMoveId == -1);
-            }
-
-            // Because the selected move was not from the Nature-chosen move group there's a 50% chance
-            // that it will be unable to use it. This could have been checked earlier to avoid the above work.
-            if (Random() % 100 >= 50)
-            {
-                gProtectStructs[gActiveBattler].palaceUnableToUseMove = TRUE;
-                return 0;
-            }
+                i = Random() % MAX_MON_MOVES;
+                if (!(gBitTable[i] & unusableMovesBits))
+                    chosenMoveId = i;
+            } while (chosenMoveId == -1);
         }
         else
         {
-            // All the battler's moves were flagged as unusable.
+            if ((moveTarget & 0xF) >= 2)
+                j = PALACE_MOVE_GROUP_ATTACK;
+            if ((moveTarget & (0xF << 4)) >= (2 << 4))
+                j = PALACE_MOVE_GROUP_DEFENSE;
+#ifdef BUGFIX
+            if ((moveTarget & (0xF << 8)) >= (2 << 8))
+#else
+            if ((moveTarget & (0xF << 4)) >= (2 << 8))
+#endif
+                j = PALACE_MOVE_GROUP_SUPPORT;
+
+            do
+            {
+                i = Random() % MAX_MON_MOVES;
+                if (!(gBitTable[i] & unusableMovesBits) && j == GetBattlePalaceMoveGroup(moveInfo->moves[i]))
+                    chosenMoveId = i;
+            } while (chosenMoveId == -1);
+        }
+
+        // Since the move isn't from the chosen group, there's a 50% chance the battler won't use it.
+        if (Random() % 100 >= 50)
+        {
             gProtectStructs[gActiveBattler].palaceUnableToUseMove = TRUE;
             return 0;
         }
+    }
+    else if (chosenMoveId == -1)
+    {
+        // All the battler's moves are unusable.
+        gProtectStructs[gActiveBattler].palaceUnableToUseMove = TRUE;
+        return 0;
     }
 
     if (moveInfo->moves[chosenMoveId] == MOVE_CURSE)
@@ -283,15 +254,6 @@ u16 ChooseMoveAndTargetInBattlePalace(void)
 
     return chosenMoveId;
 }
-
-#undef maxGroupNum
-#undef minGroupNum
-#undef selectedGroup
-#undef selectedMoves
-#undef moveTarget
-#undef numMovesPerGroup
-#undef numMultipleMoveGroups
-#undef randSelectGroup
 
 static u8 GetBattlePalaceMoveGroup(u16 move)
 {
@@ -357,7 +319,7 @@ static u16 GetBattlePalaceTarget(void)
     return BATTLE_OPPOSITE(gActiveBattler) << 8;
 }
 
-// Wait for the Pokémon to finish appearing out from the Poké Ball on send out
+// Waits for the Pokémon to finish appearing out of its Poké Ball, then starts its animation.
 void SpriteCB_WaitForBattlerBallReleaseAnim(struct Sprite *sprite)
 {
     u8 spriteId = sprite->data[1];
@@ -378,12 +340,14 @@ void SpriteCB_WaitForBattlerBallReleaseAnim(struct Sprite *sprite)
     }
 }
 
-static void UNUSED UnusedDoBattleSpriteAffineAnim(struct Sprite *sprite, bool8 pointless)
+// Unused. Sets up a Pokémon sprite to grow out of its Poké Ball.
+// Was meant to pick the player's or the opponent's animation, but both are the same.
+static void UNUSED UnusedDoBattleSpriteAffineAnim(struct Sprite *sprite, bool8 isOpponent)
 {
     sprite->animPaused = TRUE;
     sprite->callback = SpriteCallbackDummy;
 
-    if (!pointless)
+    if (!isOpponent)
         StartSpriteAffineAnim(sprite, 1);
     else
         StartSpriteAffineAnim(sprite, 1);
@@ -393,6 +357,7 @@ static void UNUSED UnusedDoBattleSpriteAffineAnim(struct Sprite *sprite, bool8 p
 
 #define sSpeedX data[0]
 
+// Slides the trainer in from the side, unless the intro is holding it in place.
 void SpriteCB_TrainerSlideIn(struct Sprite *sprite)
 {
     if (!(gIntroSlideFlags & 1))
@@ -418,6 +383,7 @@ static void SpriteCB_TrainerSlideVertical(struct Sprite *sprite)
 
 #undef sSpeedX
 
+// Starts the animation for the battler's status condition, if it has one.
 void InitAndLaunchChosenStatusAnimation(bool8 isStatus2, u32 status)
 {
     gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].statusAnimActive = 1;
@@ -455,6 +421,8 @@ void InitAndLaunchChosenStatusAnimation(bool8 isStatus2, u32 status)
 
 #define tBattlerId data[0]
 
+// Starts a general battle animation that isn't a move or status animation.
+// Returns TRUE if the animation was skipped.
 bool8 TryHandleLaunchBattleTableAnimation(u8 activeBattler, u8 atkBattler, u8 defBattler, u8 tableId, u16 argument)
 {
     u8 taskId;
@@ -502,6 +470,7 @@ static void Task_ClearBitWhenBattleTableAnimDone(u8 taskId)
 
 #undef tBattlerId
 
+// The animations that can still play while the battler is behind a substitute.
 static bool8 ShouldAnimBeDoneRegardlessOfSubstitute(u8 animId)
 {
     switch (animId)
@@ -520,6 +489,7 @@ static bool8 ShouldAnimBeDoneRegardlessOfSubstitute(u8 animId)
 
 #define tBattlerId data[0]
 
+// Starts an animation such as leveling up or catching a Pokémon.
 void InitAndLaunchSpecialAnimation(u8 activeBattler, u8 atkBattler, u8 defBattler, u8 tableId)
 {
     u8 taskId;
@@ -544,36 +514,41 @@ static void Task_ClearBitWhenSpecialAnimDone(u8 taskId)
 
 #undef tBattlerId
 
-// Great function to include newly added moves that don't have animation yet.
+// Returns TRUE if the move's animation shouldn't play.
+// This used to skip animations against a vanished target, but that check was moved elsewhere.
 bool8 IsMoveWithoutAnimation(u16 move, u8 animationTurn)
 {
     return FALSE;
 }
 
-// Check if SE has finished or 30 calls, whichever comes first
+// Returns TRUE while a sound effect is playing, to wait for it to end.
+// Times out after 30 calls, stopping the sound effect.
+// The timeout checks gActiveBattler's timer rather than battler's.
 bool8 IsBattleSEPlaying(u8 battler)
 {
-    u8 zero = 0;
+    u8 wait = FALSE;
 
     if (IsSEPlaying())
     {
         gBattleSpritesDataPtr->healthBoxesData[battler].soundTimer++;
         if (gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].soundTimer < 30)
-            return TRUE;
-
-        m4aMPlayStop(&gMPlayInfo_SE1);
-        m4aMPlayStop(&gMPlayInfo_SE2);
+        {
+            wait = TRUE;
+        }
+        else
+        {
+            m4aMPlayStop(&gMPlayInfo_SE1);
+            m4aMPlayStop(&gMPlayInfo_SE2);
+        }
     }
-    if (zero == 0)
-    {
-        gBattleSpritesDataPtr->healthBoxesData[battler].soundTimer = 0;
-        return FALSE;
-    }
 
-    // Never reached
-    return TRUE;
+    if (wait)
+        return TRUE;
+    gBattleSpritesDataPtr->healthBoxesData[battler].soundTimer = 0;
+    return FALSE;
 }
 
+// Loads the opponent's Pokémon front pic and palette, as the transformed species if it used Transform.
 void BattleLoadOpponentMonSpriteGfx(struct Pokemon *mon, u8 battler)
 {
     u32 monsPersonality, currentPersonality, otId;
@@ -619,7 +594,7 @@ void BattleLoadOpponentMonSpriteGfx(struct Pokemon *mon, u8 battler)
         LoadPalette(gBattleStruct->castformPalette[gBattleMonForms[battler]], paletteOffset, PLTT_SIZE_4BPP);
     }
 
-    // transform's white color
+    // Transformed Pokémon are tinted white.
     if (gBattleSpritesDataPtr->battlerData[battler].transformSpecies != SPECIES_NONE)
     {
         BlendPalette(paletteOffset, 16, 6, RGB_WHITE);
@@ -627,6 +602,7 @@ void BattleLoadOpponentMonSpriteGfx(struct Pokemon *mon, u8 battler)
     }
 }
 
+// Loads the player's Pokémon back pic and palette, as the transformed species if it used Transform.
 void BattleLoadPlayerMonSpriteGfx(struct Pokemon *mon, u8 battler)
 {
     u32 monsPersonality, currentPersonality, otId;
@@ -682,7 +658,7 @@ void BattleLoadPlayerMonSpriteGfx(struct Pokemon *mon, u8 battler)
         LoadPalette(gBattleStruct->castformPalette[gBattleMonForms[battler]], paletteOffset, PLTT_SIZE_4BPP);
     }
 
-    // transform's pink color
+    // Transformed Pokémon are tinted white.
     if (gBattleSpritesDataPtr->battlerData[battler].transformSpecies != SPECIES_NONE)
     {
         BlendPalette(paletteOffset, 16, 6, RGB_WHITE);
@@ -690,11 +666,13 @@ void BattleLoadPlayerMonSpriteGfx(struct Pokemon *mon, u8 battler)
     }
 }
 
-static void UNUSED BattleGfxSfxDummy1(void)
+// These don't need to free anything, since battler sprites copy their frames to VRAM
+// and their palettes are loaded directly.
+static void UNUSED FreeMonFrontPicPalette(u16 species)
 {
 }
 
-void BattleGfxSfxDummy2(u16 species)
+void FreeMonBackPicPalette(u16 species)
 {
 }
 
@@ -725,7 +703,7 @@ void DecompressTrainerBackPic(u16 backPicId, u8 battler)
                           OBJ_PLTT_ID(battler), PLTT_SIZE_4BPP);
 }
 
-void BattleGfxSfxDummy3(u8 gender)
+void FreeTrainerBackPicPalette(u8 backPicId)
 {
 }
 
@@ -734,7 +712,7 @@ void FreeTrainerFrontPicPalette(u16 frontPicId)
     FreeSpritePaletteByTag(gTrainerFrontPicPaletteTable[frontPicId].tag);
 }
 
-// Unused.
+// Unused. Loads all of the healthbox graphics at once.
 void BattleLoadAllHealthBoxesGfxAtOnce(void)
 {
     u8 numberOfBattlers = 0;
@@ -760,6 +738,8 @@ void BattleLoadAllHealthBoxesGfxAtOnce(void)
         LoadCompressedSpriteSheet(&sSpriteSheets_HealthBar[gBattlerPositions[i]]);
 }
 
+// Loads the healthbox graphics one piece per call, to spread the work across frames.
+// Call with state counting up from 0 until it returns TRUE.
 bool8 BattleLoadAllHealthBoxesGfx(u8 state)
 {
     bool8 retVal = FALSE;
@@ -823,11 +803,14 @@ bool8 BattleLoadAllHealthBoxesGfx(u8 state)
     return retVal;
 }
 
+// Decompresses the HP bar, level and HP number graphics.
 void LoadBattleBarGfx(u8 unused)
 {
     LZDecompressWram(gBattleInterfaceGfx_BattleBar, gMonSpritesGfxPtr->barFontGfx);
 }
 
+// Sets up the healthboxes and shadows one step per call, to spread the work across frames.
+// Both counters must start at 0. Returns TRUE when done.
 bool8 BattleInitAllSprites(u8 *state1, u8 *battler)
 {
     bool8 retVal = FALSE;
@@ -919,6 +902,7 @@ static void ClearSpritesBattlerHealthboxAnimData(void)
     memset(gBattleSpritesDataPtr->battlerData, 0, sizeof(struct BattleSpriteInfo) * MAX_BATTLERS_COUNT);
 }
 
+// Saves whether each battler is invisible from move animations, to restore it after leaving the battle screen.
 void CopyAllBattleSpritesInvisibilities(void)
 {
     s32 i;
@@ -932,6 +916,8 @@ void CopyBattleSpriteInvisibility(u8 battler)
     gBattleSpritesDataPtr->battlerData[battler].invisible = gSprites[gBattlerSpriteIds[battler]].invisible;
 }
 
+// Changes battlerAtk's sprite to battlerDef's species, for Transform.
+// If castform is TRUE, changes Castform's form instead.
 void HandleSpeciesGfxDataChange(u8 battlerAtk, u8 battlerDef, bool8 castform)
 {
     u16 paletteOffset;
@@ -1027,6 +1013,7 @@ void HandleSpeciesGfxDataChange(u8 battlerAtk, u8 battlerDef, bool8 castform)
     }
 }
 
+// Replaces the battler's sprite with the substitute doll, or changes it back to the Pokémon.
 void BattleLoadSubstituteOrMonSpriteGfx(u8 battler, bool8 loadMonSprite)
 {
     s32 i, position, palOffset;
@@ -1076,6 +1063,7 @@ void LoadBattleMonGfxAndAnimate(u8 battler, bool8 loadMonSprite, u8 spriteId)
         gSprites[spriteId].y = GetBattlerSpriteDefault_Y(battler);
 }
 
+// Sets the battler as behind a substitute if the move is Substitute.
 void TrySetBehindSubstituteSpriteBit(u8 battler, u16 move)
 {
     if (move == MOVE_SUBSTITUTE)
@@ -1087,6 +1075,7 @@ void ClearBehindSubstituteBit(u8 battler)
     gBattleSpritesDataPtr->battlerData[battler].behindSubstitute = 0;
 }
 
+// Plays the low HP sound if the Pokémon's HP bar is red, otherwise stops it.
 void HandleLowHpMusicChange(struct Pokemon *mon, u8 battler)
 {
     u16 hp = GetMonData(mon, MON_DATA_HP);
@@ -1105,18 +1094,13 @@ void HandleLowHpMusicChange(struct Pokemon *mon, u8 battler)
     {
         gBattleSpritesDataPtr->battlerData[battler].lowHpSong = 0;
         if (!IsDoubleBattle())
-        {
             m4aSongNumStop(SE_LOW_HEALTH);
-            return;
-        }
-        if (IsDoubleBattle() && !gBattleSpritesDataPtr->battlerData[BATTLE_PARTNER(battler)].lowHpSong)
-        {
+        else if (IsDoubleBattle() && !gBattleSpritesDataPtr->battlerData[BATTLE_PARTNER(battler)].lowHpSong)
             m4aSongNumStop(SE_LOW_HEALTH);
-            return;
-        }
     }
 }
 
+// Stops the low HP sound.
 void BattleStopLowHpSound(void)
 {
     u8 playerBattler = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
@@ -1136,6 +1120,8 @@ u8 GetMonHPBarLevel(struct Pokemon *mon)
     return GetHPBarLevel(hp, maxHP);
 }
 
+// Plays or stops the low HP sound based on the HP bars, without changing the battle data.
+// Used by the party menu.
 void HandleBattleLowHpMusicChange(void)
 {
     if (gMain.inBattle)
@@ -1152,6 +1138,8 @@ void HandleBattleLowHpMusicChange(void)
     }
 }
 
+// Turns scaling and rotation on or off for every battler's sprite.
+// Move animations turn it on for the sprites they scale. The others are turned off to save OAM matrices.
 void SetBattlerSpriteAffineMode(u8 affineMode)
 {
     s32 i;
@@ -1161,6 +1149,7 @@ void SetBattlerSpriteAffineMode(u8 affineMode)
         if (IsBattlerSpritePresent(i))
         {
             gSprites[gBattlerSpriteIds[i]].oam.affineMode = affineMode;
+            // The saved matrix number would turn on flipping while affine is off.
             if (affineMode == ST_OAM_AFFINE_OFF)
             {
                 gBattleSpritesDataPtr->healthBoxesData[i].matrixNum = gSprites[gBattlerSpriteIds[i]].oam.matrixNum;
@@ -1176,6 +1165,7 @@ void SetBattlerSpriteAffineMode(u8 affineMode)
 
 #define tBattlerId data[0]
 
+// Creates the shadows under the opponent's Pokémon. They share the healthbox palette.
 void LoadAndCreateEnemyShadowSprites(void)
 {
     u8 battler;
@@ -1200,6 +1190,8 @@ void LoadAndCreateEnemyShadowSprites(void)
     }
 }
 
+// Follows the Pokémon horizontally. Hidden during move animations, while the Pokémon is invisible,
+// behind a substitute, or transformed into a species that doesn't float.
 void SpriteCB_EnemyShadow(struct Sprite *shadowSprite)
 {
     bool8 invisible = FALSE;
@@ -1232,6 +1224,7 @@ void SpriteCB_SetInvisible(struct Sprite *sprite)
     sprite->invisible = TRUE;
 }
 
+// Shows the shadow if the species floats above the ground.
 void SetBattlerShadowSpriteCallback(u8 battler, u16 species)
 {
     // The player's shadow is never seen.
@@ -1252,7 +1245,7 @@ void HideBattlerShadowSprite(u8 battler)
     gSprites[gBattleSpritesDataPtr->healthBoxesData[battler].shadowSpriteId].callback = SpriteCB_SetInvisible;
 }
 
-// Color the background tiles surrounding the action selection and move windows
+// Fills the blank pixels in the action selection and move windows' frame tiles with color 15.
 void FillAroundBattleWindows(void)
 {
     u16 *vramPtr = (u16 *)(VRAM + 0x240);
@@ -1276,6 +1269,8 @@ void FillAroundBattleWindows(void)
     }
 }
 
+// Clears the Transform and Castform data when the battler switches out.
+// Baton Pass keeps the substitute.
 void ClearTemporarySpeciesSpriteData(u8 battler, bool8 dontClearSubstitute)
 {
     gBattleSpritesDataPtr->battlerData[battler].transformSpecies = SPECIES_NONE;
@@ -1284,6 +1279,7 @@ void ClearTemporarySpeciesSpriteData(u8 battler, bool8 dontClearSubstitute)
         ClearBehindSubstituteBit(battler);
 }
 
+// Allocates the buffers the battlers' pics are decompressed into.
 void AllocateMonSpritesGfx(void)
 {
     u8 i = 0, j;
@@ -1295,7 +1291,7 @@ void AllocateMonSpritesGfx(void)
     for (i = 0; i < MAX_BATTLERS_COUNT; i++)
     {
         gMonSpritesGfxPtr->sprites.ptr[i] = gMonSpritesGfxPtr->firstDecompressed + (i * MON_PIC_SIZE * 4);
-        *(gMonSpritesGfxPtr->templates + i) = gBattlerSpriteTemplates[i];
+        memcpy(&gMonSpritesGfxPtr->templates[i], &gBattlerSpriteTemplates[i], sizeof(struct SpriteTemplate));
 
         for (j = 0; j < 4; j++)
         {
@@ -1325,6 +1321,8 @@ void FreeMonSpritesGfx(void)
     FREE_AND_SET_NULL(gMonSpritesGfxPtr);
 }
 
+// Returns TRUE if the Pokémon is healthy: no status condition and a green HP bar.
+// Otherwise its cry is played weaker.
 bool32 ShouldPlayNormalMonCry(struct Pokemon *mon)
 {
     s16 hp, maxHP;
