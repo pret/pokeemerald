@@ -12,46 +12,45 @@ const struct MonCoords gTrainerBackPicCoords[] =
 
 // this table goes functionally unused, since none of these pics are compressed
 // and the place they would get extracted to gets overwritten later anyway
-// the casts are so they'll play nice with the strict struct definition
 const struct CompressedSpriteSheet gTrainerBackPicTable[] =
 {
     [TRAINER_BACK_PIC_BRENDAN] = {
-        .data = (const u32 *)gTrainerBackPic_Brendan,
+        .data = gTrainerBackPic_Brendan,
         .size = TRAINER_PIC_SIZE * ARRAY_COUNT(gTrainerBackPicTable_Brendan),
         .tag = TRAINER_BACK_PIC_BRENDAN,
     },
     [TRAINER_BACK_PIC_MAY] = {
-        .data = (const u32 *)gTrainerBackPic_May,
+        .data = gTrainerBackPic_May,
         .size = TRAINER_PIC_SIZE * ARRAY_COUNT(gTrainerBackPicTable_May),
         .tag = TRAINER_BACK_PIC_MAY,
     },
     [TRAINER_BACK_PIC_RED] = {
-        .data = (const u32 *)gTrainerBackPic_Red,
+        .data = gTrainerBackPic_Red,
         .size = TRAINER_PIC_SIZE * ARRAY_COUNT(gTrainerBackPicTable_Red),
         .tag = TRAINER_BACK_PIC_RED,
     },
     [TRAINER_BACK_PIC_LEAF] = {
-        .data = (const u32 *)gTrainerBackPic_Leaf,
+        .data = gTrainerBackPic_Leaf,
         .size = TRAINER_PIC_SIZE * ARRAY_COUNT(gTrainerBackPicTable_Leaf),
         .tag = TRAINER_BACK_PIC_LEAF,
     },
     [TRAINER_BACK_PIC_RUBY_SAPPHIRE_BRENDAN] = {
-        .data = (const u32 *)gTrainerBackPic_RubySapphireBrendan,
+        .data = gTrainerBackPic_RubySapphireBrendan,
         .size = TRAINER_PIC_SIZE * ARRAY_COUNT(gTrainerBackPicTable_RubySapphireBrendan),
         .tag = TRAINER_BACK_PIC_RUBY_SAPPHIRE_BRENDAN,
     },
     [TRAINER_BACK_PIC_RUBY_SAPPHIRE_MAY] = {
-        .data = (const u32 *)gTrainerBackPic_RubySapphireMay,
+        .data = gTrainerBackPic_RubySapphireMay,
         .size = TRAINER_PIC_SIZE * ARRAY_COUNT(gTrainerBackPicTable_RubySapphireMay),
         .tag = TRAINER_BACK_PIC_RUBY_SAPPHIRE_MAY,
     },
     [TRAINER_BACK_PIC_WALLY] = {
-        .data = (const u32 *)gTrainerBackPic_Wally,
+        .data = gTrainerBackPic_Wally,
         .size = TRAINER_PIC_SIZE * ARRAY_COUNT(gTrainerBackPicTable_Wally),
         .tag = TRAINER_BACK_PIC_WALLY,
     },
     [TRAINER_BACK_PIC_STEVEN] = {
-        .data = (const u32 *)gTrainerBackPic_Steven,
+        .data = gTrainerBackPic_Steven,
         .size = TRAINER_PIC_SIZE * ARRAY_COUNT(gTrainerBackPicTable_Steven),
         .tag = TRAINER_BACK_PIC_STEVEN,
     },

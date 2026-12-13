@@ -28,9 +28,9 @@ struct BattleAnimBgData
 
 struct BattleAnimBackground
 {
-    const u32 *image;
-    const u32 *palette;
-    const u32 *tilemap;
+    const u8 *image;
+    const u8 *palette;
+    const u8 *tilemap;
 };
 
 #define ANIM_ARGS_COUNT 8
@@ -123,7 +123,7 @@ s16 CloneBattlerSpriteWithBlend(u8 animBattler);
 void DestroySpriteWithActiveSheet(struct Sprite *sprite);
 u8 CreateInvisibleSpriteCopy(int battler, u8 spriteId, int species);
 void AnimLoadCompressedBgTilemapHandleContest(struct BattleAnimBgData *data, const void *src, bool32 largeScreen);
-void AnimLoadCompressedBgGfx(u32 bgId, const u32 *src, u32 tilesOffset);
+void AnimLoadCompressedBgGfx(u32 bgId, const void *src, u32 tilesOffset);
 void UpdateAnimBg3ScreenSize(bool8 largeScreenSize);
 void TranslateSpriteInGrowingCircle(struct Sprite *sprite);
 void SetBattlerSpriteYOffsetFromYScale(u8 spriteId);
@@ -223,7 +223,7 @@ u8 LaunchBallFadeMonTask(bool8 unfadeLater, u8 spritePalNum, u32 selectedPalette
 
 // battle_anim_utility_funcs.c
 void InitStatsChangeAnimation(u8 taskId);
-void StartMonScrollingBgMask(u8 taskId, int UNUSED unused, u16 scrollSpeed, u8 battler, bool8 includePartner, u8 numFadeSteps, u8 fadeStepDelay, u8 duration, const u32 *gfx, const u32 *tilemap, const u32 *palette);
+void StartMonScrollingBgMask(u8 taskId, int UNUSED unused, u16 scrollSpeed, u8 battler, bool8 includePartner, u8 numFadeSteps, u8 fadeStepDelay, u8 duration, const u8 *gfx, const u8 *tilemap, const u8 *palette);
 void SetAnimBgAttribute(u8 bgId, u8 attributeId, u8 value);
 int GetAnimBgAttribute(u8 bgId, u8 attributeId);
 

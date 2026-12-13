@@ -141,8 +141,8 @@ static const u8 *const sBerryProgramTexts[] = {
 };
 
 static const struct {
-    const u32 *gfx;
-    const u32 *tilemap;
+    const u8 *gfx;
+    const u8 *tilemap;
     const u16 *palette;
 } sBerryFixGraphics[] = {
     [SCENE_ENSURE_CONNECT] = {

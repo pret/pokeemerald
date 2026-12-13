@@ -100,13 +100,13 @@ static void Task_CurrentMenuOptionGlow(u8);
 static void SetMenuOptionGlow(void);
 
 static const u16 sPokenavBgDotsPal[] = INCGFX_U16("graphics/pokenav/bg_dots.png", ".gbapal");
-static const u32 sPokenavBgDotsTiles[] = INCGFX_U32("graphics/pokenav/bg_dots.png", ".4bpp.lz");
-static const u32 sPokenavBgDotsTilemap[] = INCGFX_U32("graphics/pokenav/bg_dots.bin", ".lz");
+static const u8 sPokenavBgDotsTiles[] = INCGFX_U8("graphics/pokenav/bg_dots.png", ".4bpp.lz");
+static const u8 sPokenavBgDotsTilemap[] = INCGFX_U8("graphics/pokenav/bg_dots.bin", ".lz");
 static const u16 sPokenavDeviceBgPal[] = INCGFX_U16("graphics/pokenav/device_outline.png", ".gbapal");
-static const u32 sPokenavDeviceBgTiles[] = INCGFX_U32("graphics/pokenav/device_outline.png", ".4bpp.lz", "-num_tiles 53 -Wnum_tiles");
-static const u32 sPokenavDeviceBgTilemap[] = INCGFX_U32("graphics/pokenav/device_outline_map.bin", ".lz");
+static const u8 sPokenavDeviceBgTiles[] = INCGFX_U8("graphics/pokenav/device_outline.png", ".4bpp.lz", "-num_tiles 53 -Wnum_tiles");
+static const u8 sPokenavDeviceBgTilemap[] = INCGFX_U8("graphics/pokenav/device_outline_map.bin", ".lz");
 static const u16 sMatchCallBlueLightPal[] = INCGFX_U16("graphics/pokenav/blue_light.png", ".gbapal");
-static const u32 sMatchCallBlueLightTiles[] = INCGFX_U32("graphics/pokenav/blue_light.png", ".4bpp.lz");
+static const u8 sMatchCallBlueLightTiles[] = INCGFX_U8("graphics/pokenav/blue_light.png", ".4bpp.lz");
 
 static const struct BgTemplate sPokenavMainMenuBgTemplates[] = {
     {

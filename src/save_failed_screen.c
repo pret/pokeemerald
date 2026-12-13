@@ -133,8 +133,8 @@ static const u8 sClockFrames[8][3] =
     { 5, 1, 0 },
 };
 
-static const u8 sSaveFailedClockPal[] = INCGFX_U8("graphics/misc/clock_small.png", ".gbapal");
-static const u32 sSaveFailedClockGfx[] = INCGFX_U32("graphics/misc/clock_small.png", ".4bpp.lz");
+static const u16 sSaveFailedClockPal[] = INCGFX_U16("graphics/misc/clock_small.png", ".gbapal");
+static const u8 sSaveFailedClockGfx[] = INCGFX_U8("graphics/misc/clock_small.png", ".4bpp.lz");
 
 static void CB2_SaveFailedScreen(void);
 static void CB2_WipeSave(void);

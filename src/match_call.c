@@ -1197,7 +1197,7 @@ static void StartMatchCall(void)
 static const u16 sMatchCallWindow_Pal[] = INCGFX_U16("graphics/pokenav/match_call/window.png", ".gbapal");
 static const u8 sMatchCallWindow_Gfx[] = INCGFX_U8("graphics/pokenav/match_call/window.png", ".4bpp");
 static const u16 sPokenavIcon_Pal[] = INCGFX_U16("graphics/pokenav/match_call/nav_icon.png", ".gbapal");
-static const u32 sPokenavIcon_Gfx[] = INCGFX_U32("graphics/pokenav/match_call/nav_icon.png", ".4bpp.lz");
+static const u8 sPokenavIcon_Gfx[] = INCGFX_U8("graphics/pokenav/match_call/nav_icon.png", ".4bpp.lz");
 
 static const u8 sText_PokenavCallEllipsis[] = _("………………\p");
 

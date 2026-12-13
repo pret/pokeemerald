@@ -44,8 +44,8 @@ static const u16 sDiplomaPalettes[][16] =
     INCGFX_U16("graphics/diploma/hoenn.pal", ".gbapal"),
 };
 
-static const u32 sDiplomaTilemap[] = INCGFX_U32("graphics/diploma/tilemap.bin", ".lz");
-static const u32 sDiplomaTiles[] = INCGFX_U32("graphics/diploma/tiles.png", ".4bpp.lz");
+static const u8 sDiplomaTilemap[] = INCGFX_U8("graphics/diploma/tilemap.bin", ".lz");
+static const u8 sDiplomaTiles[] = INCGFX_U8("graphics/diploma/tiles.png", ".4bpp.lz");
 
 void CB2_ShowDiploma(void)
 {

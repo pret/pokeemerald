@@ -1181,7 +1181,7 @@ static void LoadMoveBg(u16 bgId)
 {
     if (IsContest())
     {
-        const u32 *tilemap = gBattleAnimBackgroundTable[bgId].tilemap;
+        const u8 *tilemap = gBattleAnimBackgroundTable[bgId].tilemap;
         void *dmaSrc;
         void *dmaDest;
 

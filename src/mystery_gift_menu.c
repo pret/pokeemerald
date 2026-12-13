@@ -49,7 +49,7 @@ EWRAM_DATA static u8 sDownArrowCounterAndYCoordIdx[8] = {};
 EWRAM_DATA bool8 gGiftIsFromEReader = FALSE;
 
 static const u16 sTextboxBorder_Pal[] = INCGFX_U16("graphics/interface/mystery_gift_textbox_border.png", ".gbapal");
-static const u32 sTextboxBorder_Gfx[] = INCGFX_U32("graphics/interface/mystery_gift_textbox_border.png", ".4bpp.lz");
+static const u8 sTextboxBorder_Gfx[] = INCGFX_U8("graphics/interface/mystery_gift_textbox_border.png", ".4bpp.lz");
 
 struct MysteryGiftTaskData
 {

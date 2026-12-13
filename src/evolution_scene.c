@@ -68,9 +68,9 @@ static void Task_AnimateBg(u8 taskId);
 static void RestoreBgAfterAnim(void);
 
 static const u16 sUnusedPal1[] = INCGFX_U16("graphics/evolution_scene/unused_1.pal", ".gbapal");
-static const u32 sBgAnim_Gfx[] = INCGFX_U32("graphics/evolution_scene/bg.png", ".4bpp.lz");
-static const u32 sBgAnim_Inner_Tilemap[] = INCGFX_U32("graphics/evolution_scene/bg_inner.bin", ".lz");
-static const u32 sBgAnim_Outer_Tilemap[] = INCGFX_U32("graphics/evolution_scene/bg_outer.bin", ".lz");
+static const u8 sBgAnim_Gfx[] = INCGFX_U8("graphics/evolution_scene/bg.png", ".4bpp.lz");
+static const u8 sBgAnim_Inner_Tilemap[] = INCGFX_U8("graphics/evolution_scene/bg_inner.bin", ".lz");
+static const u8 sBgAnim_Outer_Tilemap[] = INCGFX_U8("graphics/evolution_scene/bg_outer.bin", ".lz");
 static const u16 sBgAnim_Intro_Pal[] = INCGFX_U16("graphics/evolution_scene/bg_anim_intro.pal", ".gbapal");
 static const u16 sUnusedPal2[] = INCGFX_U16("graphics/evolution_scene/unused_2.pal", ".gbapal");
 static const u16 sUnusedPal3[]  = INCGFX_U16("graphics/evolution_scene/unused_3.pal", ".gbapal");

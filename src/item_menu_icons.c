@@ -22,8 +22,8 @@ enum {
 
 struct CompressedTilesPal
 {
-    const u32 *tiles;
-    const u32 *pal;
+    const u8 *tiles;
+    const u8 *pal;
 };
 
 // this file's functions

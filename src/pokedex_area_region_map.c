@@ -9,10 +9,10 @@
 static EWRAM_DATA u8 *sPokedexAreaMapBgNum = NULL;
 
 static const u16 ALIGNED(4) sPokedexAreaMap_Pal[] = INCGFX_U16("graphics/pokedex/region_map.pal", ".gbapal");
-static const u32 sPokedexAreaMap_Gfx[] = INCGFX_U32("graphics/pokedex/region_map.png", ".8bpp.lz", "-num_tiles 232 -Wnum_tiles");
-static const u32 sPokedexAreaMap_Tilemap[] = INCGFX_U32("graphics/pokedex/region_map.bin", ".lz");
-static const u32 sPokedexAreaMapAffine_Gfx[] = INCGFX_U32("graphics/pokedex/region_map_affine.png", ".8bpp.lz", "-num_tiles 233 -Wnum_tiles");
-static const u32 sPokedexAreaMapAffine_Tilemap[] = INCGFX_U32("graphics/pokedex/region_map_affine.bin", ".lz");
+static const u8 sPokedexAreaMap_Gfx[] = INCGFX_U8("graphics/pokedex/region_map.png", ".8bpp.lz", "-num_tiles 232 -Wnum_tiles");
+static const u8 sPokedexAreaMap_Tilemap[] = INCGFX_U8("graphics/pokedex/region_map.bin", ".lz");
+static const u8 sPokedexAreaMapAffine_Gfx[] = INCGFX_U8("graphics/pokedex/region_map_affine.png", ".8bpp.lz", "-num_tiles 233 -Wnum_tiles");
+static const u8 sPokedexAreaMapAffine_Tilemap[] = INCGFX_U8("graphics/pokedex/region_map_affine.bin", ".lz");
 
 void LoadPokedexAreaMapGfx(const struct PokedexAreaMapTemplate *template)
 {

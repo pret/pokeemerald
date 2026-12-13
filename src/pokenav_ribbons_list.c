@@ -73,8 +73,8 @@ static const LoopedTask sMonRibbonListLoopTaskFuncs[] =
 };
 
 static const u16 sMonRibbonListFramePal[] = INCGFX_U16("graphics/pokenav/ribbons/list_bg.png", ".gbapal");
-static const u32 sMonRibbonListFrameTiles[] = INCGFX_U32("graphics/pokenav/ribbons/list_bg.png", ".4bpp.lz");
-static const u32 sMonRibbonListFrameTilemap[] = INCGFX_U32("graphics/pokenav/ribbons/list_bg.bin", ".lz");
+static const u8 sMonRibbonListFrameTiles[] = INCGFX_U8("graphics/pokenav/ribbons/list_bg.png", ".4bpp.lz");
+static const u8 sMonRibbonListFrameTilemap[] = INCGFX_U8("graphics/pokenav/ribbons/list_bg.bin", ".lz");
 static const u16 sMonRibbonListUi_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/list_ui.pal", ".gbapal");
 
 static const struct BgTemplate sMonRibbonListBgTemplates[] =

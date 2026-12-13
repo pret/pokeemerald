@@ -150,8 +150,8 @@ static const u16 sRibbonIcons3_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icon
 static const u16 sRibbonIcons4_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons4.pal", ".gbapal");
 static const u16 sRibbonIcons5_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons5.pal", ".gbapal");
 static const u16 sMonInfo_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/mon_info.pal", ".gbapal"); // palette for Pokémon's name/gender/level text
-static const u32 sRibbonIconsSmall_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons.png", ".4bpp.lz");
-static const u32 sRibbonIconsBig_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons_big.png", ".4bpp.lz");
+static const u8 sRibbonIconsSmall_Gfx[] = INCGFX_U8("graphics/pokenav/ribbons/icons.png", ".4bpp.lz");
+static const u8 sRibbonIconsBig_Gfx[] = INCGFX_U8("graphics/pokenav/ribbons/icons_big.png", ".4bpp.lz");
 
 static const struct BgTemplate sBgTemplates[] =
 {

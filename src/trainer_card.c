@@ -168,7 +168,7 @@ static bool8 Task_EndCardFlip(struct Task *task);
 static void UpdateCardFlipRegs(u16);
 static void LoadMonIconGfx(void);
 
-static const u32 sTrainerCardStickers_Gfx[]      = INCGFX_U32("graphics/trainer_card/frlg/stickers.png", ".4bpp.lz");
+static const u8 sTrainerCardStickers_Gfx[]      = INCGFX_U8("graphics/trainer_card/frlg/stickers.png", ".4bpp.lz");
 static const u16 sUnused_Pal[]                   = INCGFX_U16("graphics/trainer_card/unused.pal", ".gbapal");
 static const u16 sHoennTrainerCardBronze_Pal[]   = INCGFX_U16("graphics/trainer_card/bronze.pal", ".gbapal");
 static const u16 sKantoTrainerCardGreen_Pal[]    = INCGFX_U16("graphics/trainer_card/frlg/green.pal", ".gbapal");
@@ -187,8 +187,8 @@ static const u16 sTrainerCardSticker1_Pal[]      = INCGFX_U16("graphics/trainer_
 static const u16 sTrainerCardSticker2_Pal[]      = INCGFX_U16("graphics/trainer_card/frlg/stickers2.pal", ".gbapal");
 static const u16 sTrainerCardSticker3_Pal[]      = INCGFX_U16("graphics/trainer_card/frlg/stickers3.pal", ".gbapal");
 static const u16 sTrainerCardSticker4_Pal[]      = INCGFX_U16("graphics/trainer_card/frlg/stickers4.pal", ".gbapal");
-static const u32 sHoennTrainerCardBadges_Gfx[]   = INCGFX_U32("graphics/trainer_card/badges.png", ".4bpp.lz");
-static const u32 sKantoTrainerCardBadges_Gfx[]   = INCGFX_U32("graphics/trainer_card/frlg/badges.png", ".4bpp.lz");
+static const u8 sHoennTrainerCardBadges_Gfx[]   = INCGFX_U8("graphics/trainer_card/badges.png", ".4bpp.lz");
+static const u8 sKantoTrainerCardBadges_Gfx[]   = INCGFX_U8("graphics/trainer_card/frlg/badges.png", ".4bpp.lz");
 
 static const struct BgTemplate sTrainerCardBgTemplates[4] =
 {

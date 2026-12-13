@@ -117,11 +117,11 @@ static void CB_HandleFlyMapInput(void);
 static void CB_ExitFlyMap(void);
 
 static const u16 sRegionMapCursorPal[] = INCGFX_U16("graphics/pokenav/region_map/cursor.pal", ".gbapal");
-static const u32 sRegionMapCursorSmallGfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/cursor_small.png", ".4bpp.lz");
-static const u32 sRegionMapCursorLargeGfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/cursor_large.png", ".4bpp.lz");
+static const u8 sRegionMapCursorSmallGfxLZ[] = INCGFX_U8("graphics/pokenav/region_map/cursor_small.png", ".4bpp.lz");
+static const u8 sRegionMapCursorLargeGfxLZ[] = INCGFX_U8("graphics/pokenav/region_map/cursor_large.png", ".4bpp.lz");
 static const u16 sRegionMapBg_Pal[] = INCGFX_U16("graphics/pokenav/region_map/map.pal", ".gbapal");
-static const u32 sRegionMapBg_GfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/map.png", ".8bpp.lz", "-num_tiles 233 -Wnum_tiles");
-static const u32 sRegionMapBg_TilemapLZ[] = INCGFX_U32("graphics/pokenav/region_map/map.bin", ".lz");
+static const u8 sRegionMapBg_GfxLZ[] = INCGFX_U8("graphics/pokenav/region_map/map.png", ".8bpp.lz", "-num_tiles 233 -Wnum_tiles");
+static const u8 sRegionMapBg_TilemapLZ[] = INCGFX_U8("graphics/pokenav/region_map/map.bin", ".lz");
 static const u16 sRegionMapPlayerIcon_BrendanPal[] = INCGFX_U16("graphics/pokenav/region_map/brendan_icon.png", ".gbapal");
 static const u8 sRegionMapPlayerIcon_BrendanGfx[] = INCGFX_U8("graphics/pokenav/region_map/brendan_icon.png", ".4bpp");
 static const u16 sRegionMapPlayerIcon_MayPal[] = INCGFX_U16("graphics/pokenav/region_map/may_icon.png", ".gbapal");
@@ -281,10 +281,10 @@ static const mapsec_u8_t sMapSecIdsOffMap[] =
 };
 
 static const u16 sRegionMapFramePal[] = INCGFX_U16("graphics/pokenav/region_map/frame.png", ".gbapal");
-static const u32 sRegionMapFrameGfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/frame.png", ".4bpp.lz");
-static const u32 sRegionMapFrameTilemapLZ[] = INCGFX_U32("graphics/pokenav/region_map/frame.bin", ".lz");
+static const u8 sRegionMapFrameGfxLZ[] = INCGFX_U8("graphics/pokenav/region_map/frame.png", ".4bpp.lz");
+static const u8 sRegionMapFrameTilemapLZ[] = INCGFX_U8("graphics/pokenav/region_map/frame.bin", ".lz");
 static const u16 sFlyTargetIcons_Pal[] = INCGFX_U16("graphics/pokenav/region_map/fly_target_icons.png", ".gbapal");
-static const u32 sFlyTargetIcons_Gfx[] = INCGFX_U32("graphics/pokenav/region_map/fly_target_icons.png", ".4bpp.lz");
+static const u8 sFlyTargetIcons_Gfx[] = INCGFX_U8("graphics/pokenav/region_map/fly_target_icons.png", ".4bpp.lz");
 
 static const u8 sMapHealLocations[][3] =
 {

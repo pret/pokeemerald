@@ -332,7 +332,7 @@ static const struct SpriteTemplate sSpriteTemplate_HofConfetti =
 
 static const u16 sHallOfFame_Pal[] = INCGFX_U16("graphics/misc/japanese_hof.png", ".gbapal");
 
-static const u32 sHallOfFame_Gfx[] = INCGFX_U32("graphics/misc/japanese_hof.png", ".4bpp.lz", "-num_tiles 29 -Wnum_tiles");
+static const u8 sHallOfFame_Gfx[] = INCGFX_U8("graphics/misc/japanese_hof.png", ".4bpp.lz", "-num_tiles 29 -Wnum_tiles");
 
 static const struct HallofFameMon sDummyFameMon =
 {

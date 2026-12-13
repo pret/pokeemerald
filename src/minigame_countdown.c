@@ -49,7 +49,7 @@ static void Task_StaticCountdown_Start(u8 taskId);
 static void Task_StaticCountdown_Run(u8 taskId);
 
 static const u16 s321Start_Static_Pal[] = INCGFX_U16("graphics/link/321start_static.png", ".gbapal");
-static const u32 s321Start_Static_Gfx[] = INCGFX_U32("graphics/link/321start_static.png", ".4bpp.lz");
+static const u8 s321Start_Static_Gfx[] = INCGFX_U8("graphics/link/321start_static.png", ".4bpp.lz");
 
 static const struct CompressedSpriteSheet sSpriteSheet_321Start_Static[] =
 {
@@ -374,7 +374,7 @@ static void InitStartGraphic(u8 spriteId1, u8 spriteId2, u8 spriteId3);
 static void SpriteCB_Start(struct Sprite *sprite);
 
 static const u16 s321Start_Pal[] = INCGFX_U16("graphics/link/321start.png", ".gbapal");
-static const u32 s321Start_Gfx[] = INCGFX_U32("graphics/link/321start.png", ".4bpp.lz");
+static const u8 s321Start_Gfx[] = INCGFX_U8("graphics/link/321start.png", ".4bpp.lz");
 
 #define tState       data[0]
 #define tTilesTag    data[2]

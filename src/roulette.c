@@ -417,8 +417,8 @@ static void SpriteCB_Shroomish(struct Sprite *);
 static void SpriteCB_Taillow(struct Sprite *);
 
 static const u16 sWheel_Pal[] = INCGFX_U16("graphics/roulette/wheel.png", ".gbapal"); // also palette for grid
-static const u32 sGrid_Tilemap[] = INCGFX_U32("graphics/roulette/grid.bin", ".lz");
-static const u32 sWheel_Tilemap[] = INCGFX_U32("graphics/roulette/wheel.bin", ".lz");
+static const u8 sGrid_Tilemap[] = INCGFX_U8("graphics/roulette/grid.bin", ".lz");
+static const u8 sWheel_Tilemap[] = INCGFX_U8("graphics/roulette/wheel.bin", ".lz");
 static const struct BgTemplate sBgTemplates[] =
 {
     // Text box
@@ -2339,13 +2339,13 @@ static const u16 sUnused1_Pal[] = INCGFX_U16("graphics/roulette/unused_1.pal", "
 static const u16 sUnused2_Pal[] = INCGFX_U16("graphics/roulette/unused_2.pal", ".gbapal");
 static const u16 sUnused3_Pal[] = INCGFX_U16("graphics/roulette/unused_3.pal", ".gbapal");
 static const u16 sUnused4_Pal[] = INCGFX_U16("graphics/roulette/unused_4.pal", ".gbapal");
-static const u32 sBall_Gfx[] = INCGFX_U32("graphics/roulette/ball.png", ".4bpp.lz");
-static const u32 sBallCounter_Gfx[] = INCGFX_U32("graphics/roulette/ball_counter.png", ".4bpp.lz");
-static const u32 sShroomishTaillow_Gfx[] = INCGFX_U32("graphics/roulette/roulette_tilt.4bpp", ".lz");
-static const u32 sGridIcons_Gfx[] = INCGFX_U32("graphics/roulette/grid_icons.png", ".4bpp.lz");
-static const u32 sWheelIcons_Gfx[] = INCGFX_U32("graphics/roulette/wheel_icons.4bpp", ".lz");
-static const u32 sShadow_Gfx[] = INCGFX_U32("graphics/roulette/shadow.png", ".4bpp.lz");
-static const u32 sCursor_Gfx[] = INCGFX_U32("graphics/roulette/cursor.png", ".4bpp.lz");
+static const u8 sBall_Gfx[] = INCGFX_U8("graphics/roulette/ball.png", ".4bpp.lz");
+static const u8 sBallCounter_Gfx[] = INCGFX_U8("graphics/roulette/ball_counter.png", ".4bpp.lz");
+static const u8 sShroomishTaillow_Gfx[] = INCGFX_U8("graphics/roulette/roulette_tilt.4bpp", ".lz");
+static const u8 sGridIcons_Gfx[] = INCGFX_U8("graphics/roulette/grid_icons.png", ".4bpp.lz");
+static const u8 sWheelIcons_Gfx[] = INCGFX_U8("graphics/roulette/wheel_icons.4bpp", ".lz");
+static const u8 sShadow_Gfx[] = INCGFX_U8("graphics/roulette/shadow.png", ".4bpp.lz");
+static const u8 sCursor_Gfx[] = INCGFX_U8("graphics/roulette/cursor.png", ".4bpp.lz");
 
 static const struct SpritePalette sSpritePalettes[] =
 {

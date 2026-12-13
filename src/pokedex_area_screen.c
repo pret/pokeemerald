@@ -108,7 +108,7 @@ static void ResetPokedexAreaMapBg(void);
 static void DestroyAreaScreenSprites(void);
 
 static const u32 sAreaGlow_Pal[] = INCGFX_U32("graphics/pokedex/area_glow.png", ".gbapal");
-static const u32 sAreaGlow_Gfx[] = INCGFX_U32("graphics/pokedex/area_glow.png", ".4bpp.lz");
+static const u8 sAreaGlow_Gfx[] = INCGFX_U8("graphics/pokedex/area_glow.png", ".4bpp.lz");
 
 static const u16 sSpeciesHiddenFromAreaScreen[] = { SPECIES_WYNAUT };
 

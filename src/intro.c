@@ -183,24 +183,24 @@ COMMON_DATA struct GcmbStruct gMultibootProgramStruct = {0};
 
 static const u16 sIntroDrops_Pal[]            = INCGFX_U16("graphics/intro/scene_1/drops.pal", ".gbapal");
 static const u16 sIntroLogo_Pal[]             = INCGFX_U16("graphics/intro/scene_1/logo.pal", ".gbapal");
-static const u32 sIntroDropsLogo_Gfx[]        = INCGFX_U32("graphics/intro/scene_1/drops_logo.png", ".4bpp.lz");
+static const u8 sIntroDropsLogo_Gfx[]        = INCGFX_U8("graphics/intro/scene_1/drops_logo.png", ".4bpp.lz");
 static const u16 sIntro1Bg_Pal[]              = INCGFX_U16("graphics/intro/scene_1/bg.png", ".gbapal"); // 16 x 16
-static const u32 sIntro1Bg0_Tilemap[]         = INCGFX_U32("graphics/intro/scene_1/bg0_map.bin", ".lz");
-static const u32 sIntro1Bg1_Tilemap[]         = INCGFX_U32("graphics/intro/scene_1/bg1_map.bin", ".lz");
-static const u32 sIntro1Bg2_Tilemap[]         = INCGFX_U32("graphics/intro/scene_1/bg2_map.bin", ".lz");
-static const u32 sIntro1Bg3_Tilemap[]         = INCGFX_U32("graphics/intro/scene_1/bg3_map.bin", ".lz");
-static const u32 sIntro1Bg_Gfx[]              = INCGFX_U32("graphics/intro/scene_1/bg.png", ".4bpp.lz");
+static const u8 sIntro1Bg0_Tilemap[]         = INCGFX_U8("graphics/intro/scene_1/bg0_map.bin", ".lz");
+static const u8 sIntro1Bg1_Tilemap[]         = INCGFX_U8("graphics/intro/scene_1/bg1_map.bin", ".lz");
+static const u8 sIntro1Bg2_Tilemap[]         = INCGFX_U8("graphics/intro/scene_1/bg2_map.bin", ".lz");
+static const u8 sIntro1Bg3_Tilemap[]         = INCGFX_U8("graphics/intro/scene_1/bg3_map.bin", ".lz");
+static const u8 sIntro1Bg_Gfx[]              = INCGFX_U8("graphics/intro/scene_1/bg.png", ".4bpp.lz");
 static const u16 sIntroPokeball_Pal[]         = INCGFX_U16("graphics/intro/scene_3/pokeball.png", ".gbapal");
-static const u32 sIntroPokeball_Tilemap[]     = INCGFX_U32("graphics/intro/scene_3/pokeball_map.bin", ".lz");
-static const u32 sIntroPokeball_Gfx[]         = INCGFX_U32("graphics/intro/scene_3/pokeball.png", ".8bpp.lz");
+static const u8 sIntroPokeball_Tilemap[]     = INCGFX_U8("graphics/intro/scene_3/pokeball_map.bin", ".lz");
+static const u8 sIntroPokeball_Gfx[]         = INCGFX_U8("graphics/intro/scene_3/pokeball.png", ".8bpp.lz");
 static const u16 sIntroStreaks_Pal[]          = INCGFX_U16("graphics/intro/scene_3/streaks.png", ".gbapal"); // Unused
-static const u32 sIntroStreaks_Gfx[]          = INCGFX_U32("graphics/intro/scene_3/streaks.png", ".4bpp.lz"); // Unused
-static const u32 sIntroStreaks_Tilemap[]      = INCGFX_U32("graphics/intro/scene_3/streaks_map.bin", ".lz"); // Unused
+static const u8 sIntroStreaks_Gfx[]          = INCGFX_U8("graphics/intro/scene_3/streaks.png", ".4bpp.lz"); // Unused
+static const u8 sIntroStreaks_Tilemap[]      = INCGFX_U8("graphics/intro/scene_3/streaks_map.bin", ".lz"); // Unused
 static const u16 sIntroRayquzaOrb_Pal[]       = INCGFX_U16("graphics/intro/scene_3/rayquaza_orb.pal", ".gbapal");
 static const u16 sIntroMisc_Pal[]             = INCGFX_U16("graphics/intro/scene_3/misc.pal", ".gbapal"); // Unused
-static const u32 sIntroMisc_Gfx[]             = INCGFX_U32("graphics/intro/scene_3/misc.png", ".4bpp.lz"); // Rayquza orb, and misc unused gfx
+static const u8 sIntroMisc_Gfx[]             = INCGFX_U8("graphics/intro/scene_3/misc.png", ".4bpp.lz"); // Rayquza orb, and misc unused gfx
 static const u16 sIntroFlygonSilhouette_Pal[] = INCGFX_U16("graphics/intro/scene_1/flygon.png", ".gbapal");
-static const u32 sIntroLati_Gfx[]             = INCGFX_U32("graphics/intro/scene_1/lati.png", ".4bpp.lz"); // Unused
+static const u8 sIntroLati_Gfx[]             = INCGFX_U8("graphics/intro/scene_1/lati.png", ".4bpp.lz"); // Unused
 static const u8 sUnusedData[] = {
     0x02, 0x03, 0x04, 0x05, 0x01, 0x01, 0x01, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x02, 0x0D,
     0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x02, 0x0D, 0x0E, 0x0F,

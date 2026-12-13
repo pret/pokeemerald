@@ -115,14 +115,14 @@ static u32 ExitCheckPage(s32);
 static u32 ExitMatchCall(s32);
 
 static const u16 sMatchCallUI_Pal[] = INCGFX_U16("graphics/pokenav/match_call/ui.png", ".gbapal");
-static const u32 sMatchCallUI_Gfx[] = INCGFX_U32("graphics/pokenav/match_call/ui.png", ".4bpp.lz", "-num_tiles 13 -Wnum_tiles");
-static const u32 sMatchCallUI_Tilemap[] = INCGFX_U32("graphics/pokenav/match_call/ui.bin", ".lz");
+static const u8 sMatchCallUI_Gfx[] = INCGFX_U8("graphics/pokenav/match_call/ui.png", ".4bpp.lz", "-num_tiles 13 -Wnum_tiles");
+static const u8 sMatchCallUI_Tilemap[] = INCGFX_U8("graphics/pokenav/match_call/ui.bin", ".lz");
 static const u16 sOptionsCursor_Pal[] = INCGFX_U16("graphics/pokenav/match_call/options_cursor.png", ".gbapal");
-static const u32 sOptionsCursor_Gfx[] = INCGFX_U32("graphics/pokenav/match_call/options_cursor.png", ".4bpp.lz");
+static const u8 sOptionsCursor_Gfx[] = INCGFX_U8("graphics/pokenav/match_call/options_cursor.png", ".4bpp.lz");
 static const u16 sCallWindow_Pal[] = INCGFX_U16("graphics/pokenav/match_call/call_window.pal", ".gbapal");
 static const u16 sListWindow_Pal[] = INCGFX_U16("graphics/pokenav/match_call/list_window.pal", ".gbapal");
 static const u16 sPokeball_Pal[] = INCGFX_U16("graphics/pokenav/match_call/pokeball.pal", ".gbapal");
-static const u32 sPokeball_Gfx[] = INCGFX_U32("graphics/pokenav/match_call/pokeball.png", ".4bpp.lz");
+static const u8 sPokeball_Gfx[] = INCGFX_U8("graphics/pokenav/match_call/pokeball.png", ".4bpp.lz");
 
 static const struct BgTemplate sMatchCallBgTemplates[3] =
 {

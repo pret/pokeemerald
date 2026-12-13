@@ -1114,10 +1114,10 @@ bool8 ConditionMenu_UpdateMonExit(struct ConditionGraph *graph, s16 *x)
     return (graphUpdating || monUpdating);
 }
 
-static const u32 sConditionPokeball_Gfx[] = INCGFX_U32("graphics/pokenav/condition/pokeball.png", ".4bpp");
-static const u32 sConditionPokeballPlaceholder_Gfx[] = INCGFX_U32("graphics/pokenav/condition/pokeball_placeholder.png", ".4bpp");
+static const u8 sConditionPokeball_Gfx[] = INCGFX_U8("graphics/pokenav/condition/pokeball.png", ".4bpp");
+static const u8 sConditionPokeballPlaceholder_Gfx[] = INCGFX_U8("graphics/pokenav/condition/pokeball_placeholder.png", ".4bpp");
 static const u16 sConditionSparkle_Gfx[] = INCGFX_U16("graphics/pokenav/condition/sparkle.png", ".gbapal");
-static const u32 sConditionSparkle_Pal[] = INCGFX_U32("graphics/pokenav/condition/sparkle.png", ".4bpp");
+static const u8 sConditionSparkle_Pal[] = INCGFX_U8("graphics/pokenav/condition/sparkle.png", ".4bpp");
 
 static const struct OamData sOam_ConditionMonPic =
 {

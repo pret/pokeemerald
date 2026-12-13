@@ -33,9 +33,9 @@ static void CB2_ShowTrainerHillRecords(void);
 EWRAM_DATA u8 gRecordsWindowId = 0;
 EWRAM_DATA static u8 *sTilemapBuffer = NULL;
 
-static const u32 sTrainerHillWindowTileset[] = INCGFX_U32("graphics/trainer_hill/records_window.png", ".4bpp");
+static const u8 sTrainerHillWindowTileset[] = INCGFX_U8("graphics/trainer_hill/records_window.png", ".4bpp");
 static const u16 sTrainerHillWindowPalette[] = INCGFX_U16("graphics/trainer_hill/records_window.png", ".gbapal");
-static const u32 sTrainerHillWindowTilemap[] = INCBIN_U32("graphics/trainer_hill/records_window.bin");
+static const u16 sTrainerHillWindowTilemap[] = INCBIN_U16("graphics/trainer_hill/records_window.bin");
 
 static const struct BgTemplate sTrainerHillRecordsBgTemplates[] =
 {
