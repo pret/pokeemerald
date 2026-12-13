@@ -7,6 +7,7 @@
 // This file handles the braille font.
 // For printing braille messages, see ScrCmd_braillemessage
 
+// How many pixels the text scrolls each frame at each text speed.
 ALIGNED(4)
 static const u8 sScrollDistances[] = {
     [OPTIONS_TEXT_SPEED_SLOW] = 1,
@@ -17,6 +18,8 @@ static const u16 sFont_Braille[] = INCGFX_U16("graphics/fonts/braille.png", ".fw
 
 static void DecompressGlyph_Braille(u16);
 
+// Prints braille one character per frame, like the normal fonts.
+// Some control codes are skipped rather than handled.
 u16 FontFunc_Braille(struct TextPrinter *textPrinter)
 {
     u16 char_;
@@ -55,6 +58,7 @@ u16 FontFunc_Braille(struct TextPrinter *textPrinter)
             textPrinter->printerTemplate.currentY += gFonts[textPrinter->printerTemplate.fontId].maxLetterHeight + textPrinter->printerTemplate.lineSpacing;
             return RENDER_REPEAT;
         case PLACEHOLDER_BEGIN:
+            // Not supported; the placeholder is skipped.
             textPrinter->printerTemplate.currentChar++;
             return RENDER_REPEAT;
         case EXT_CTRL_CODE_BEGIN:
@@ -82,6 +86,7 @@ u16 FontFunc_Braille(struct TextPrinter *textPrinter)
                 GenerateFontHalfRowLookupTable(textPrinter->printerTemplate.fgColor, textPrinter->printerTemplate.bgColor, textPrinter->printerTemplate.shadowColor);
                 return RENDER_REPEAT;
             case EXT_CTRL_CODE_PALETTE:
+                // Not supported.
                 textPrinter->printerTemplate.currentChar++;
                 return RENDER_REPEAT;
             case EXT_CTRL_CODE_FONT:
@@ -104,6 +109,7 @@ u16 FontFunc_Braille(struct TextPrinter *textPrinter)
                 return RENDER_UPDATE;
             case EXT_CTRL_CODE_PLAY_BGM:
             case EXT_CTRL_CODE_PLAY_SE:
+                // Not supported; the song or sound effect is skipped.
                 textPrinter->printerTemplate.currentChar += 2;
                 return RENDER_REPEAT;
             case EXT_CTRL_CODE_ESCAPE:
@@ -195,6 +201,7 @@ u16 FontFunc_Braille(struct TextPrinter *textPrinter)
     return RENDER_FINISH;
 }
 
+// Each braille glyph is 16x16, made of 4 tiles.
 static void DecompressGlyph_Braille(u16 glyph)
 {
     const u16 *glyphs = sFont_Braille + 0x100 * (glyph / 8) + 0x10 * (glyph % 8);

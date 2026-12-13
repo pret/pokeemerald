@@ -12,8 +12,11 @@
 #include "party_menu.h"
 #include "fldeff.h"
 
+// Which puzzle is being solved, since both use the same field effect.
 EWRAM_DATA static bool8 sIsRegisteelPuzzle = 0;
 
+// The spaces along the walls of Island Cave, in the order of their bits in the 3 Regice step vars.
+// If the map changes, this table and the full lap check below must be updated to match.
 static const u8 sRegicePathCoords[][2] =
 {
     {4,  21},
@@ -58,6 +61,8 @@ static void Task_SealedChamberShakingEffect(u8);
 static void DoBrailleRegirockEffect(void);
 static void DoBrailleRegisteelEffect(void);
 
+// Returns TRUE if the player used Dig in front of the braille in the Sealed Chamber.
+// There are 3 spaces to check because the braille message is 3 tiles wide.
 bool8 ShouldDoBrailleDigEffect(void)
 {
     if (!FlagGet(FLAG_SYS_BRAILLE_DIG)
@@ -75,6 +80,7 @@ bool8 ShouldDoBrailleDigEffect(void)
     return FALSE;
 }
 
+// Opens the wall in the Sealed Chamber, after the field move animation.
 void DoBrailleDigEffect(void)
 {
     MapGridSetMetatileIdAt( 9 + MAP_OFFSET, 1 + MAP_OFFSET, METATILE_Cave_SealedChamberEntrance_TopLeft);
@@ -89,9 +95,10 @@ void DoBrailleDigEffect(void)
     UnlockPlayerFieldControls();
 }
 
+// Returns TRUE if Wailord is first in the party and Relicanth is last.
+// Ruby and Sapphire check for them in the opposite order.
 bool8 CheckRelicanthWailord(void)
 {
-    // Emerald change: why did they flip it?
     // First comes Wailord
     if (GetMonData(&gPlayerParty[0], MON_DATA_SPECIES_OR_EGG, 0) == SPECIES_WAILORD)
     {
@@ -103,8 +110,9 @@ bool8 CheckRelicanthWailord(void)
     return FALSE;
 }
 
-// THEORY: this was caused by block commenting out all of the older R/S braille functions but leaving the call to it itself, which creates the nullsub.
-void ShouldDoBrailleRegirockEffectOld(void)
+// In Ruby and Sapphire, Regice's puzzle was to not press any buttons for 2 minutes.
+// Emerald replaced it, leaving this empty.
+void StartBrailleWaitPuzzle(void)
 {
 }
 
@@ -114,6 +122,7 @@ void ShouldDoBrailleRegirockEffectOld(void)
 #define tDelay         data[5]
 #define tNumShakes     data[6]
 
+// The big shake when the Sealed Chamber opens.
 void DoSealedChamberShakingEffect_Long(void)
 {
     u8 taskId = CreateTask(Task_SealedChamberShakingEffect, 9);
@@ -126,6 +135,7 @@ void DoSealedChamberShakingEffect_Long(void)
     SetCameraPanningCallback(0);
 }
 
+// The small shake when the 3 tombs open.
 void DoSealedChamberShakingEffect_Short(void)
 {
     u8 taskId = CreateTask(Task_SealedChamberShakingEffect, 9);
@@ -138,6 +148,7 @@ void DoSealedChamberShakingEffect_Short(void)
     SetCameraPanningCallback(0);
 }
 
+// Pans the camera up and down every tDelay frames, tNumShakes times, then continues the script.
 static void Task_SealedChamberShakingEffect(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
@@ -164,6 +175,8 @@ static void Task_SealedChamberShakingEffect(u8 taskId)
 #undef tDelay
 #undef tNumShakes
 
+// Returns TRUE if the player used Rock Smash in front of the braille in the Desert Ruins.
+// In Ruby and Sapphire, this puzzle used Strength.
 bool8 ShouldDoBrailleRegirockEffect(void)
 {
     if (!FlagGet(FLAG_SYS_REGIROCK_PUZZLE_COMPLETED)
@@ -190,6 +203,7 @@ bool8 ShouldDoBrailleRegirockEffect(void)
     return FALSE;
 }
 
+// Both puzzles play the same field move animation, then call back to open the wall.
 void SetUpPuzzleEffectRegirock(void)
 {
     gFieldEffectArguments[0] = GetCursorSelectionMonId();
@@ -202,6 +216,7 @@ void UseRegirockHm_Callback(void)
     DoBrailleRegirockEffect();
 }
 
+// Opens the wall in the Desert Ruins.
 static void DoBrailleRegirockEffect(void)
 {
     MapGridSetMetatileIdAt(7 + MAP_OFFSET, 19 + MAP_OFFSET, METATILE_Cave_SealedChamberEntrance_TopLeft);
@@ -216,6 +231,8 @@ static void DoBrailleRegirockEffect(void)
     UnlockPlayerFieldControls();
 }
 
+// Returns TRUE if the player used Flash in front of the braille in the Ancient Tomb.
+// In Ruby and Sapphire, this puzzle used Fly.
 bool8 ShouldDoBrailleRegisteelEffect(void)
 {
     if (!FlagGet(FLAG_SYS_REGISTEEL_PUZZLE_COMPLETED) && (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_ANCIENT_TOMB) && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ANCIENT_TOMB)))
@@ -241,6 +258,7 @@ void UseRegisteelHm_Callback(void)
     DoBrailleRegisteelEffect();
 }
 
+// Opens the wall in the Ancient Tomb.
 static void DoBrailleRegisteelEffect(void)
 {
     MapGridSetMetatileIdAt(7 + MAP_OFFSET, 19 + MAP_OFFSET, METATILE_Cave_SealedChamberEntrance_TopLeft);
@@ -255,12 +273,13 @@ static void DoBrailleRegisteelEffect(void)
     UnlockPlayerFieldControls();
 }
 
-// theory: another commented out DoBrailleWait and Task_BrailleWait.
-static void UNUSED DoBrailleWait(void)
+// Left over from Ruby and Sapphire's Fly puzzle, whose setup is now done by SetUpPuzzleEffectRegisteel.
+static void UNUSED SetUpPuzzleEffectFly(void)
 {
 }
 
-// this used to be FldEff_UseFlyAncientTomb . why did GF merge the 2 functions?
+// Originally the field effect for Ruby and Sapphire's Fly puzzle. Emerald reuses it for both
+// the Regirock and Registeel puzzles, and picks which wall to open afterwards.
 bool8 FldEff_UsePuzzleEffect(void)
 {
     u8 taskId = CreateFieldMoveTask();
