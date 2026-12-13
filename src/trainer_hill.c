@@ -59,7 +59,7 @@ static void TrainerHillSetPlayerLost(void);
 static void TrainerHillGetChallengeStatus(void);
 static void BufferChallengeTime(void);
 static void GetAllFloorsUsed(void);
-static void GetInEReaderMode(void);
+static void GetEReaderDataChanged(void);
 static void IsTrainerHillChallengeActive(void);
 static void ShowTrainerHillPostBattleText(void);
 static void SetAllTrainerFlags(void);
@@ -70,7 +70,7 @@ static void GetChallengeWon(void);
 static void TrainerHillSetMode(void);
 static void SetUpDataStruct(void);
 static void FreeDataStruct(void);
-static void TrainerHillDummy(void);
+static void CheckForNewEReaderData(void);
 static void SetTimerValue(u32 *dst, u32 val);
 static u32 GetTimerValue(u32 *src);
 static void SetTrainerHillMonLevel(struct Pokemon *mon, u8 level);
@@ -197,7 +197,9 @@ static const u16 *const *const sPrizeListSets[] =
     sPrizeLists2
 };
 
-static const u16 sEReader_Pal[] = INCGFX_U16("graphics/trainer_hill/ereader.pal", ".gbapal");
+// Loaded over BG palette 7 if the e-Reader data changed during a challenge,
+// since the roof would otherwise turn blue.
+static const u16 sBlack_Pal[] = INCGFX_U16("graphics/trainer_hill/ereader.pal", ".gbapal");
 static const u8 sRecordWinColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
 
 static const struct TrainerHillChallenge *const sChallengeData[NUM_TRAINER_HILL_MODES] =
@@ -208,7 +210,7 @@ static const struct TrainerHillChallenge *const sChallengeData[NUM_TRAINER_HILL_
     [HILL_MODE_EXPERT]  = &sChallenge_Expert,
 };
 
-// Unused.
+// Unused. Japanese versions show these on the records window.
 static const u8 *const sFloorStrings[] =
 {
     gText_TrainerHill1F,
@@ -228,7 +230,7 @@ static void (*const sHillFunctions[])(void) =
     [TRAINER_HILL_FUNC_GET_CHALLENGE_STATUS]  = TrainerHillGetChallengeStatus,
     [TRAINER_HILL_FUNC_GET_CHALLENGE_TIME]    = BufferChallengeTime,
     [TRAINER_HILL_FUNC_GET_ALL_FLOORS_USED]   = GetAllFloorsUsed,
-    [TRAINER_HILL_FUNC_GET_IN_EREADER_MODE]   = GetInEReaderMode,
+    [TRAINER_HILL_FUNC_GET_DATA_CHANGED]   = GetEReaderDataChanged,
     [TRAINER_HILL_FUNC_IN_CHALLENGE]          = IsTrainerHillChallengeActive,
     [TRAINER_HILL_FUNC_POST_BATTLE_TEXT]      = ShowTrainerHillPostBattleText,
     [TRAINER_HILL_FUNC_SET_ALL_TRAINER_FLAGS] = SetAllTrainerFlags,
@@ -277,12 +279,13 @@ void CallTrainerHillFunction(void)
     FreeDataStruct();
 }
 
+// Clears the Trainer Hill save data and records for a new game.
 void ResetTrainerHillResults(void)
 {
     s32 i;
 
     gSaveBlock2Ptr->frontier.savedGame = 0;
-    gSaveBlock2Ptr->frontier.unk_EF9 = 0;
+    gSaveBlock2Ptr->frontier.prizeId = 0;
     gSaveBlock1Ptr->trainerHill.bestTime = 0;
     for (i = 0; i < NUM_TRAINER_HILL_MODES; i++)
         SetTimerValue(&gSaveBlock1Ptr->trainerHillTimes[i], HILL_MAX_TIME);
@@ -321,6 +324,8 @@ u8 GetTrainerHillTrainerFrontSpriteId(u16 trainerId)
     return gFacilityClassToPicIndex[facilityClass];
 }
 
+// Saves the floor's trainer names and classes for the battle. Also restarts the timer,
+// so it keeps counting during the battle.
 void InitTrainerHillBattleStruct(void)
 {
     s32 i, j;
@@ -344,6 +349,8 @@ void FreeTrainerHillBattleStruct(void)
     TRY_FREE_AND_SET_NULL(sFloorTrainers);
 }
 
+// Loads the current mode's challenge data. Overseas versions always load it from the ROM
+// rather than e-Reader data.
 static void SetUpDataStruct(void)
 {
     if (sHillData == NULL)
@@ -357,7 +364,7 @@ static void SetUpDataStruct(void)
         // e.g. for HILL_MODE_NORMAL, it will copy sChallenge_Normal to sHillData->challenge and
         // it will copy sFloors_Normal to sHillData->floors
         CpuCopy32(sChallengeData[gSaveBlock1Ptr->trainerHill.mode], &sHillData->challenge, sizeof(sHillData->challenge) + sizeof(sHillData->floors));
-        TrainerHillDummy();
+        CheckForNewEReaderData();
     }
 }
 
@@ -393,25 +400,28 @@ void CopyTrainerHillTrainerText(u8 which, u16 localId)
     FreeDataStruct();
 }
 
+// Called when the player starts a challenge at the counter.
 static void TrainerHillStartChallenge(void)
 {
-    TrainerHillDummy();
+    CheckForNewEReaderData();
     if (!ReadTrainerHillAndValidate())
-        gSaveBlock1Ptr->trainerHill.field_3D6E_0f = 1;
+        gSaveBlock1Ptr->trainerHill.noEReaderData = 1;
     else
-        gSaveBlock1Ptr->trainerHill.field_3D6E_0f = 0;
+        gSaveBlock1Ptr->trainerHill.noEReaderData = 0;
 
-    gSaveBlock1Ptr->trainerHill.unk_3D6C = 0;
+    gSaveBlock1Ptr->trainerHill.challengeFloor = 0;
     SetTrainerHillVBlankCounter(&gSaveBlock1Ptr->trainerHill.timer);
     gSaveBlock1Ptr->trainerHill.timer = 0;
     gSaveBlock1Ptr->trainerHill.spokeToOwner = 0;
     gSaveBlock1Ptr->trainerHill.checkedFinalTime = 0;
-    gSaveBlock1Ptr->trainerHill.maybeECardScanDuringChallenge = 0;
+    gSaveBlock1Ptr->trainerHill.eReaderDataChanged = 0;
     gSaveBlock2Ptr->frontier.trainerFlags = 0;
     gBattleOutcome = 0;
     gSaveBlock1Ptr->trainerHill.receivedPrize = 0;
 }
 
+// Called when the player meets the owner on the roof.
+// Returns 0 the first time, 1 if they already spoke, 2 if they already got the prize and checked their time.
 static void GetOwnerState(void)
 {
     ClearTrainerHillVBlankCounter();
@@ -424,6 +434,8 @@ static void GetOwnerState(void)
     gSaveBlock1Ptr->trainerHill.spokeToOwner = TRUE;
 }
 
+// Returns 0 if the prize was given, 1 if the bag is full, 2 if there's no prize.
+// There's only a prize for challenges with all 4 floors.
 static void GiveChallengePrize(void)
 {
     u16 itemId = GetPrizeItemId();
@@ -436,7 +448,7 @@ static void GiveChallengePrize(void)
     {
         CopyItemName(itemId, gStringVar2);
         gSaveBlock1Ptr->trainerHill.receivedPrize = TRUE;
-        gSaveBlock2Ptr->frontier.unk_EF9 = 0;
+        gSaveBlock2Ptr->frontier.prizeId = 0;
         gSpecialVar_Result = 0;
     }
     else
@@ -467,6 +479,7 @@ static void CheckFinalTime(void)
     gSaveBlock1Ptr->trainerHill.checkedFinalTime = TRUE;
 }
 
+// Keeps the timer running until the player meets the owner, stopping it at the maximum time.
 static void TrainerHillResumeTimer(void)
 {
     if (!gSaveBlock1Ptr->trainerHill.spokeToOwner)
@@ -491,11 +504,11 @@ static void TrainerHillGetChallengeStatus(void)
         gSaveBlock1Ptr->trainerHill.hasLost = FALSE;
         gSpecialVar_Result = TRAINER_HILL_PLAYER_STATUS_LOST;
     }
-    else if (gSaveBlock1Ptr->trainerHill.maybeECardScanDuringChallenge)
+    else if (gSaveBlock1Ptr->trainerHill.eReaderDataChanged)
     {
-        // Unreachable code. Something relating to eCards?
-        gSaveBlock1Ptr->trainerHill.maybeECardScanDuringChallenge = 0;
-        gSpecialVar_Result = TRAINER_HILL_PLAYER_STATUS_ECARD_SCANNED;
+        // The e-Reader data changed during the challenge. Only Japanese versions set this.
+        gSaveBlock1Ptr->trainerHill.eReaderDataChanged = 0;
+        gSpecialVar_Result = TRAINER_HILL_PLAYER_STATUS_DATA_CHANGED;
     }
     else
     {
@@ -542,15 +555,17 @@ static void GetAllFloorsUsed(void)
     FreeDataStruct();
 }
 
-// May have been dummied. Every time this is called a conditional for var result occurs afterwards
-// Relation to E-Reader is an assumption, most dummied Trainer Hill code seems to be JP E-Reader mode related
-static void GetInEReaderMode(void)
+// Returns whether the e-Reader data was replaced during a challenge.
+// Overseas versions only use the challenges in the ROM, so it never changes.
+static void GetEReaderDataChanged(void)
 {
     SetUpDataStruct();
     gSpecialVar_Result = FALSE;
     FreeDataStruct();
 }
 
+// Returns TRUE if the player is on a floor or the roof during a challenge,
+// and hasn't met the owner yet.
 bool8 InTrainerHillChallenge(void)
 {
     if (VarGet(VAR_TRAINER_HILL_IS_ACTIVE) == 0)
@@ -571,12 +586,15 @@ static void IsTrainerHillChallengeActive(void)
         gSpecialVar_Result = TRUE;
 }
 
-static void UNUSED TrainerHillDummy_Unused(void)
+// Unused. Its old party setup was commented out in favor of CreateNPCTrainerHillParty.
+static void UNUSED SetTrainerHillMons(void)
 {
 
 }
 
-static void TrainerHillDummy(void)
+// In Japanese versions, resets the best time and prize if new e-Reader data was saved.
+// Overseas versions only use the challenges in the ROM, so it's empty.
+static void CheckForNewEReaderData(void)
 {
 
 }
@@ -616,8 +634,7 @@ void PrintOnTrainerHillRecordsWindow(void)
     FreeDataStruct();
 }
 
-// Leftover from Fire Red / Leaf Green as in these games,
-// the timer had to be xored by the encryption key in Sav2.
+// Meant to encrypt the times against cheating, but they're stored as is.
 static u32 GetTimerValue(u32 *src)
 {
     return *src;
@@ -633,7 +650,7 @@ void LoadTrainerHillObjectEventTemplates(void)
     u8 i, floorId;
     struct ObjectEventTemplate *eventTemplates = gSaveBlock1Ptr->objectEventTemplates;
 
-    if (!LoadTrainerHillFloorObjectEventScripts())
+    if (!CheckTrainerHillObjectEvents())
         return;
 
     SetUpDataStruct();
@@ -661,10 +678,11 @@ void LoadTrainerHillObjectEventTemplates(void)
     FreeDataStruct();
 }
 
-bool32 LoadTrainerHillFloorObjectEventScripts(void)
+// In Japanese versions, clears the object events and returns FALSE if the e-Reader data
+// changed during the challenge.
+bool32 CheckTrainerHillObjectEvents(void)
 {
     SetUpDataStruct();
-    // Something may have been dummied here
     FreeDataStruct();
     return TRUE;
 }
@@ -682,6 +700,8 @@ static u16 GetMapDataForFloor(u8 floorId, u32 x, u32 y, u32 floorWidth) // floor
     return PACK_COLLISION(impassable) | elevation | PACK_METATILE(metatileId);
 }
 
+// Builds the floor's map from the entrance rows of the map layout, then the 16x16 floor
+// from the challenge data.
 void GenerateTrainerHillFloorLayout(u16 *mapArg)
 {
     s32 y, x;
@@ -894,9 +914,8 @@ void FillHillTrainersParties(void)
     CreateNPCTrainerHillParty(gTrainerBattleOpponent_B, PARTY_SIZE / 2);
 }
 
-// This function is unused, but my best guess is
-// it was supposed to return AI scripts for trainer
-// hill trainers.
+// Returns the Trainer Hill trainers' AI. They were meant to have their own,
+// so this returns the strongest flags for now.
 u32 GetTrainerHillAIFlags(void)
 {
     return (AI_SCRIPT_CHECK_BAD_MOVE | AI_SCRIPT_TRY_TO_FAINT | AI_SCRIPT_CHECK_VIABILITY);
@@ -947,13 +966,14 @@ static void SetAllTrainerFlags(void)
     gSaveBlock2Ptr->frontier.trainerFlags = 0xFF;
 }
 
-// Palette never loaded, OnTrainerHillEReaderChallengeFloor always FALSE
-void TryLoadTrainerHillEReaderPalette(void)
+// Never loads the palette in overseas versions, since EReaderDataChangedDuringChallenge is always FALSE.
+void TryBlackOutTrainerHillPalette(void)
 {
-    if (OnTrainerHillEReaderChallengeFloor() == TRUE)
-        LoadPalette(sEReader_Pal, BG_PLTT_ID(7), PLTT_SIZE_4BPP);
+    if (EReaderDataChangedDuringChallenge() == TRUE)
+        LoadPalette(sBlack_Pal, BG_PLTT_ID(7), PLTT_SIZE_4BPP);
 }
 
+// Whether the player has saved before their first challenge.
 static void GetGameSaved(void)
 {
     gSpecialVar_Result = gSaveBlock2Ptr->frontier.savedGame;
@@ -969,13 +989,14 @@ static void ClearGameSaved(void)
     gSaveBlock2Ptr->frontier.savedGame = FALSE;
 }
 
-// Always FALSE
-bool32 OnTrainerHillEReaderChallengeFloor(void)
+// Returns TRUE if the e-Reader data changed during the challenge.
+// Always FALSE in overseas versions.
+bool32 EReaderDataChangedDuringChallenge(void)
 {
     if (!InTrainerHillChallenge() || GetCurrentTrainerHillMapId() == TRAINER_HILL_ENTRANCE)
         return FALSE;
 
-    GetInEReaderMode();
+    GetEReaderDataChanged();
     if (gSpecialVar_Result == FALSE)
         return FALSE;
     else
@@ -990,6 +1011,7 @@ static void GetChallengeWon(void)
         gSpecialVar_Result = TRUE;
 }
 
+// Sets the challenge mode and loads its best time.
 static void TrainerHillSetMode(void)
 {
     gSaveBlock1Ptr->trainerHill.mode = gSpecialVar_0x8005;
@@ -1011,6 +1033,7 @@ static u8 GetPrizeListId(bool8 allowTMs)
         prizeListId ^= sHillData->floors[i].trainerNum2 & 0x1F;
     }
 
+    // allowTMs is TRUE if the player has cleared the game and the challenge has all 8 trainers.
     // In practice, the conditional below is always true.
     // The 2nd half of the lists in both sets of lists all have a TM as the "grand prize", while the 1st half do not,
     // so taking the mod of the (total / 2) ensures that a prize list without a TM will be used.
@@ -1072,7 +1095,8 @@ static u16 GetPrizeItemId(void)
     // As an additional note, if players were allowed to enter a Trainer Hill challenge before
     // entering the Hall of Fame, there would be 1 additional prize possibility (ITEM_MAX_ETHER)
     // as Normal / Unique modes would use sPrizeListSets[0][3] / sPrizeListSets[1][3] respectively.
-    minutes = (signed)(gSaveBlock1Ptr->trainerHill.timer) / (60 * 60);
+    minutes = gSaveBlock1Ptr->trainerHill.timer;
+    minutes /= 60 * 60;
     if (minutes < 12)
         id = 0; // Depends on list
     else if (minutes < 13)
