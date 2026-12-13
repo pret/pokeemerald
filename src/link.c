@@ -55,10 +55,10 @@ struct LinkTestBGInfo
 static struct BlockTransfer sBlockSend;
 static struct BlockTransfer sBlockRecv[MAX_LINK_PLAYERS];
 static u32 sBlockSendDelayCounter;
-static bool32 sDummy1; // Never read
-static bool8 sDummy2; // Never assigned, read in unused function
+static bool32 sDummy1; // Meant for pausing the link, but never read
+static bool8 sDummy2; // Meant for pausing the link, but never assigned and only read in an unused function
 static u32 sPlayerDataExchangeStatus;
-static bool32 sDummy3; // Never read
+static bool32 sDummy3; // Only cleared by the link test screen
 static u8 sLinkTestLastBlockSendPos;
 static u8 sLinkTestLastBlockRecvPos[MAX_LINK_PLAYERS];
 static u8 sNumVBlanksWithoutSerialIntr;
@@ -80,8 +80,8 @@ COMMON_DATA u32 gLinkFiller2 = 0;
 COMMON_DATA u16 gLinkHeldKeys = 0;
 COMMON_DATA u16 ALIGNED(4) gRecvCmds[MAX_RFU_PLAYERS][CMD_LENGTH] = {0};
 COMMON_DATA u32 gLinkStatus = 0;
-COMMON_DATA bool8 gLinkDummy1 = 0; // Never read
-COMMON_DATA bool8 gLinkDummy2 = 0; // Never read
+COMMON_DATA bool8 gLinkDummy1 = 0; // Set once the link has closed, but never read
+COMMON_DATA bool8 gLinkDummy2 = 0; // Set when the player positions are exchanged, but never read
 COMMON_DATA bool8 gReadyToExitStandby[MAX_LINK_PLAYERS] = {0};
 COMMON_DATA bool8 gReadyToCloseLink[MAX_LINK_PLAYERS] = {0};
 COMMON_DATA u16 gReadyCloseLinkType = 0; // Never read
@@ -105,7 +105,7 @@ COMMON_DATA u8 gLastRecvQueueCount = 0;
 COMMON_DATA u16 gLinkSavedIme = 0;
 
 static EWRAM_DATA u8 sLinkTestDebugValuesEnabled = 0;
-static EWRAM_DATA u8 sDummyFlag = FALSE;
+static EWRAM_DATA u8 sDummyFlag = FALSE; // Used by the link test screen to send blocks continuously, but only ever cleared
 EWRAM_DATA u32 gBerryBlenderKeySendAttempts = 0;
 EWRAM_DATA u16 gBlockRecvBuffer[MAX_RFU_PLAYERS][BLOCK_BUFFER_SIZE / 2] = {};
 EWRAM_DATA u8 gBlockSendBuffer[BLOCK_BUFFER_SIZE] = {};
@@ -234,6 +234,7 @@ static const struct WindowTemplate sLinkErrorWindowTemplates[] = {
 static const u8 sTextColors[] = { TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY };
 static const u8 sUnusedData[] = {0x00, 0xFF, 0xFE, 0xFF, 0x00};
 
+// Returns whether the wireless adapter is plugged in, for choosing between cable and wireless communication.
 bool8 IsWirelessAdapterConnected(void)
 {
     SetWirelessCommType1();
@@ -316,11 +317,13 @@ static void UNUSED LinkTestScreen(void)
     SetMainCallback2(CB2_LinkTest);
 }
 
+// Sets the player's standing position: the number of the panel they stood on in the link room.
 void SetLocalLinkPlayerId(u8 playerId)
 {
     gLocalLinkPlayer.id = playerId;
 }
 
+// Fills in the player's own data that is exchanged when the link starts, to identify each player.
 static void InitLocalLinkPlayer(void)
 {
     gLocalLinkPlayer.trainerId = gSaveBlock2Ptr->playerTrainerId[0] | (gSaveBlock2Ptr->playerTrainerId[1] << 8) | (gSaveBlock2Ptr->playerTrainerId[2] << 16) | (gSaveBlock2Ptr->playerTrainerId[3] << 24);
@@ -364,6 +367,7 @@ static void Task_TriggerHandshake(u8 taskId)
     }
 }
 
+// Starts cable or wireless communication.
 void OpenLink(void)
 {
     int i;
@@ -397,6 +401,7 @@ void OpenLink(void)
     }
 }
 
+// Ends cable or wireless communication.
 void CloseLink(void)
 {
     gReceivedRemoteLinkPlayers = FALSE;
@@ -485,6 +490,7 @@ static void CB2_LinkTest(void)
     UpdatePaletteFade();
 }
 
+// Called right after LinkMain1 every frame. Handles the commands received this frame and runs the link callback.
 u16 LinkMain2(const u16 *heldKeys)
 {
     u8 i;
@@ -523,191 +529,164 @@ static void HandleReceiveRemoteLinkPlayer(u8 who)
     }
 }
 
+// Handles the commands received from each player this frame, depending on what they contain.
 static void ProcessRecvCmds(u8 unused)
 {
-    u16 i;
+    u16 i, j, *buffer;
+    struct LinkPlayerBlock *block;
+    struct LinkPlayer *linkPlayer;
 
     for (i = 0; i < MAX_LINK_PLAYERS; i++)
     {
         gLinkPartnersHeldKeys[i] = 0;
         if (gRecvCmds[i][0] == 0)
-        {
             continue;
-        }
+
         switch (gRecvCmds[i][0])
         {
-            case LINKCMD_SEND_LINK_TYPE:
+        case LINKCMD_SEND_LINK_TYPE:
+            InitLocalLinkPlayer();
+            gLocalLinkPlayerBlock.linkPlayer = gLocalLinkPlayer;
+            memcpy(gLocalLinkPlayerBlock.magic1, sASCIIGameFreakInc, sizeof(gLocalLinkPlayerBlock.magic1) - 1);
+            memcpy(gLocalLinkPlayerBlock.magic2, sASCIIGameFreakInc, sizeof(gLocalLinkPlayerBlock.magic2) - 1);
+            InitBlockSend(&gLocalLinkPlayerBlock, sizeof(gLocalLinkPlayerBlock));
+            break;
+        case LINKCMD_BLENDER_SEND_KEYS:
+            gLinkPartnersHeldKeys[i] = gRecvCmds[i][1];
+            break;
+        case LINKCMD_DUMMY_1:
+            gLinkDummy2 = TRUE;
+            break;
+        case LINKCMD_DUMMY_2:
+            gLinkDummy2 = TRUE;
+            break;
+        case LINKCMD_INIT_BLOCK:
+            sBlockRecv[i].pos = 0;
+            sBlockRecv[i].size = gRecvCmds[i][1];
+            sBlockRecv[i].multiplayerId = gRecvCmds[i][2];
+            break;
+        case LINKCMD_CONT_BLOCK:
+            // Blocks too big for the receive buffer go in the decompression buffer.
+            if (sBlockRecv[i].size > BLOCK_BUFFER_SIZE)
             {
-                struct LinkPlayerBlock *block;
-
-                InitLocalLinkPlayer();
-                block = &gLocalLinkPlayerBlock;
-                block->linkPlayer = gLocalLinkPlayer;
-                memcpy(block->magic1, sASCIIGameFreakInc, sizeof(block->magic1) - 1);
-                memcpy(block->magic2, sASCIIGameFreakInc, sizeof(block->magic2) - 1);
-                InitBlockSend(block, sizeof(*block));
-                break;
+                buffer = (u16 *)gDecompressionBuffer;
+                for (j = 0; j < CMD_LENGTH - 1; j++)
+                    buffer[sBlockRecv[i].pos / 2 + j] = gRecvCmds[i][1 + j];
             }
-            case LINKCMD_BLENDER_SEND_KEYS:
-                gLinkPartnersHeldKeys[i] = gRecvCmds[i][1];
-                break;
-            case LINKCMD_DUMMY_1:
-                gLinkDummy2 = TRUE;
-                break;
-            case LINKCMD_DUMMY_2:
-                gLinkDummy2 = TRUE;
-                break;
-            case LINKCMD_INIT_BLOCK:
+            else
             {
-                struct BlockTransfer *blockRecv;
-
-                blockRecv = &sBlockRecv[i];
-                blockRecv->pos = 0;
-                blockRecv->size = gRecvCmds[i][1];
-                blockRecv->multiplayerId = gRecvCmds[i][2];
-                break;
+                for (j = 0; j < CMD_LENGTH - 1; j++)
+                    gBlockRecvBuffer[i][sBlockRecv[i].pos / 2 + j] = gRecvCmds[i][1 + j];
             }
-            case LINKCMD_CONT_BLOCK:
+            sBlockRecv[i].pos += (CMD_LENGTH - 1) * 2;
+            if (sBlockRecv[i].pos >= sBlockRecv[i].size)
             {
-                if (sBlockRecv[i].size > BLOCK_BUFFER_SIZE)
+                // The first block from each player is their link player data.
+                if (gRemoteLinkPlayersNotReceived[i] == TRUE)
                 {
-                    u16 *buffer;
-                    u16 j;
-
-                    buffer = (u16 *)gDecompressionBuffer;
-                    for (j = 0; j < CMD_LENGTH - 1; j++)
-                    {
-                        buffer[(sBlockRecv[i].pos / 2) + j] = gRecvCmds[i][j + 1];
-                    }
+                    block = (struct LinkPlayerBlock *)&gBlockRecvBuffer[i];
+                    linkPlayer = &gLinkPlayers[i];
+                    *linkPlayer = block->linkPlayer;
+                    // Ruby and Sapphire don't have these fields, so clear them.
+                    if ((linkPlayer->version & 0xFF) == VERSION_SAPPHIRE
+                     || (linkPlayer->version & 0xFF) == VERSION_RUBY)
+                        linkPlayer->progressFlags = linkPlayer->neverRead = linkPlayer->progressFlagsCopy = 0;
+                    ConvertLinkPlayerName(linkPlayer);
+                    if (strcmp(block->magic1, sASCIIGameFreakInc) || strcmp(block->magic2, sASCIIGameFreakInc))
+                        SetMainCallback2(CB2_LinkError);
+                    else
+                        HandleReceiveRemoteLinkPlayer(i);
                 }
                 else
                 {
-                    u16 j;
-
-                    for (j = 0; j < CMD_LENGTH - 1; j++)
-                    {
-                        gBlockRecvBuffer[i][(sBlockRecv[i].pos / 2) + j] = gRecvCmds[i][j + 1];
-                    }
-                }
-
-                sBlockRecv[i].pos += (CMD_LENGTH - 1) * 2;
-
-                if (sBlockRecv[i].pos >= sBlockRecv[i].size)
-                {
-                    if (gRemoteLinkPlayersNotReceived[i] == TRUE)
-                    {
-                        struct LinkPlayerBlock *block;
-                        struct LinkPlayer *linkPlayer;
-
-                        block = (struct LinkPlayerBlock *)&gBlockRecvBuffer[i];
-                        linkPlayer = &gLinkPlayers[i];
-                        *linkPlayer = block->linkPlayer;
-                        if ((linkPlayer->version & 0xFF) == VERSION_RUBY || (linkPlayer->version & 0xFF) == VERSION_SAPPHIRE)
-                        {
-                            linkPlayer->progressFlagsCopy = 0;
-                            linkPlayer->neverRead = 0;
-                            linkPlayer->progressFlags = 0;
-                        }
-                        ConvertLinkPlayerName(linkPlayer);
-                        if (strcmp(block->magic1, sASCIIGameFreakInc) != 0
-                            || strcmp(block->magic2, sASCIIGameFreakInc) != 0)
-                        {
-                            SetMainCallback2(CB2_LinkError);
-                        }
-                        else
-                        {
-                            HandleReceiveRemoteLinkPlayer(i);
-                        }
-                    }
-                    else
-                    {
-                        SetBlockReceivedFlag(i);
-                    }
+                    SetBlockReceivedFlag(i);
                 }
             }
-                break;
-            case LINKCMD_READY_CLOSE_LINK:
-                gReadyToCloseLink[i] = TRUE;
-                break;
-            case LINKCMD_READY_EXIT_STANDBY:
-                gReadyToExitStandby[i] = TRUE;
-                break;
-            case LINKCMD_BLENDER_NO_PBLOCK_SPACE:
-                SetBerryBlenderLinkCallback();
-                break;
-            case LINKCMD_SEND_BLOCK_REQ:
-                SendBlock(0, sBlockRequests[gRecvCmds[i][1]].address, sBlockRequests[gRecvCmds[i][1]].size);
-                break;
-            case LINKCMD_SEND_HELD_KEYS:
-                gLinkPartnersHeldKeys[i] = gRecvCmds[i][1];
-                break;
+            break;
+        case LINKCMD_READY_CLOSE_LINK:
+            gReadyToCloseLink[i] = TRUE;
+            break;
+        case LINKCMD_READY_EXIT_STANDBY:
+            gReadyToExitStandby[i] = TRUE;
+            break;
+        case LINKCMD_BLENDER_NO_PBLOCK_SPACE:
+            SetBerryBlenderLinkCallback();
+            break;
+        case LINKCMD_SEND_BLOCK_REQ:
+            SendBlock(0, sBlockRequests[gRecvCmds[i][1]].address, sBlockRequests[gRecvCmds[i][1]].size);
+            break;
+        case LINKCMD_SEND_HELD_KEYS:
+            gLinkPartnersHeldKeys[i] = gRecvCmds[i][1];
+            break;
         }
     }
 }
 
+// Builds the command to send this frame.
 static void BuildSendCmd(u16 command)
 {
+    u8 i;
+
     switch (command)
     {
         case LINKCMD_SEND_LINK_TYPE:
-            gSendCmd[0] = LINKCMD_SEND_LINK_TYPE;
+            gSendCmd[0] = command;
             gSendCmd[1] = gLinkType;
             break;
         case LINKCMD_READY_EXIT_STANDBY:
-            gSendCmd[0] = LINKCMD_READY_EXIT_STANDBY;
+            gSendCmd[0] = command;
             break;
         case LINKCMD_BLENDER_SEND_KEYS:
-            gSendCmd[0] = LINKCMD_BLENDER_SEND_KEYS;
+            gSendCmd[0] = command;
             gSendCmd[1] = gMain.heldKeys;
             break;
         case LINKCMD_DUMMY_1:
-            gSendCmd[0] = LINKCMD_DUMMY_1;
+            gSendCmd[0] = command;
             break;
         case LINKCMD_SEND_EMPTY:
-            gSendCmd[0] = LINKCMD_SEND_EMPTY;
+            gSendCmd[0] = command;
             gSendCmd[1] = 0;
             break;
         case LINKCMD_SEND_0xEE:
-        {
-            u8 i;
-            gSendCmd[0] = LINKCMD_SEND_0xEE;
+            gSendCmd[0] = command;
             for (i = 0; i < 5; i++)
-                gSendCmd[i + 1] = 0xEE;
+                gSendCmd[1 + i] = 0xEE;
             break;
-        }
         case LINKCMD_INIT_BLOCK:
-            gSendCmd[0] = LINKCMD_INIT_BLOCK;
+            gSendCmd[0] = command;
             gSendCmd[1] = sBlockSend.size;
             gSendCmd[2] = sBlockSend.multiplayerId + 0x80;
             break;
         case LINKCMD_BLENDER_NO_PBLOCK_SPACE:
-            gSendCmd[0] = LINKCMD_BLENDER_NO_PBLOCK_SPACE;
+            gSendCmd[0] = command;
             break;
         case LINKCMD_SEND_ITEM:
-            gSendCmd[0] = LINKCMD_SEND_ITEM;
+            gSendCmd[0] = command;
             gSendCmd[1] = gSpecialVar_ItemId;
             break;
         case LINKCMD_SEND_BLOCK_REQ:
-            gSendCmd[0] = LINKCMD_SEND_BLOCK_REQ;
+            gSendCmd[0] = command;
             gSendCmd[1] = gBlockRequestType;
             break;
         case LINKCMD_READY_CLOSE_LINK:
-            gSendCmd[0] = LINKCMD_READY_CLOSE_LINK;
+            gSendCmd[0] = command;
             gSendCmd[1] = gReadyCloseLinkType;
             break;
         case LINKCMD_DUMMY_2:
-            gSendCmd[0] = LINKCMD_DUMMY_2;
+            gSendCmd[0] = command;
             break;
         case LINKCMD_SEND_HELD_KEYS:
-            if (gHeldKeyCodeToSend == 0 || gLinkTransferringData)
-                break;
-
-            gSendCmd[0] = LINKCMD_SEND_HELD_KEYS;
-            gSendCmd[1] = gHeldKeyCodeToSend;
+            if (gHeldKeyCodeToSend != LINK_KEY_CODE_NULL && !gLinkTransferringData)
+            {
+                gSendCmd[0] = command;
+                gSendCmd[1] = gHeldKeyCodeToSend;
+            }
             break;
     }
 }
 
+// Starts sending the held keys every frame, to keep the players in sync in the field.
+// Works out internally whether the link is wireless or cable.
 void StartSendingKeysToLink(void)
 {
     if (gWirelessCommType)
@@ -716,6 +695,7 @@ void StartSendingKeysToLink(void)
     gLinkCallback = LinkCB_SendHeldKeys;
 }
 
+// Returns whether the held keys are being sent every frame, for either kind of link.
 bool32 IsSendingKeysToLink(void)
 {
     if (gWirelessCommType)
@@ -727,12 +707,14 @@ bool32 IsSendingKeysToLink(void)
     return FALSE;
 }
 
+// Sends the held keys every frame. The command has to be sent every frame or the players fall out of sync.
 static void LinkCB_SendHeldKeys(void)
 {
     if (gReceivedRemoteLinkPlayers == TRUE)
         BuildSendCmd(LINKCMD_SEND_HELD_KEYS);
 }
 
+// Removes the link callback.
 void ClearLinkCallback(void)
 {
     if (gWirelessCommType)
@@ -741,6 +723,7 @@ void ClearLinkCallback(void)
         gLinkCallback = NULL;
 }
 
+// Removes the link callback (the Berry Blender's).
 void ClearLinkCallback_2(void)
 {
     if (gWirelessCommType)
@@ -749,6 +732,7 @@ void ClearLinkCallback_2(void)
         gLinkCallback = NULL;
 }
 
+// Returns the number of connected players. Only valid once the link players have been received.
 u8 GetLinkPlayerCount(void)
 {
     if (gWirelessCommType)
@@ -757,6 +741,8 @@ u8 GetLinkPlayerCount(void)
     return EXTRACT_PLAYER_COUNT(gLinkStatus);
 }
 
+// Returns whether any player is playing either version: -1 if not.
+// Meant to return that player's multiplayer id, but always returns 1 instead.
 static int AreAnyLinkPlayersUsingVersions(u32 version1, u32 version2)
 {
     int i;
@@ -767,46 +753,57 @@ static int AreAnyLinkPlayersUsingVersions(u32 version1, u32 version2)
     {
         if ((gLinkPlayers[i].version & 0xFF) == version1
          || (gLinkPlayers[i].version & 0xFF) == version2)
+#ifdef BUGFIX
+            return i;
+#else
             return 1;
+#endif
     }
     return -1;
 }
 
-u32 LinkDummy_Return2(void)
+// Checks whether Japanese and overseas games are linked together: 0 if every player is from the same region,
+// 1 if the player's game is Japanese and someone's isn't, 2 if the player's game is overseas and someone's is Japanese.
+// The check only exists in Japanese builds; overseas builds always return 2.
+u32 GetLinkLanguageMismatch(void)
 {
     return 2;
 }
 
+// Returns TRUE if 4 players are linked and any of them is playing Ruby or Sapphire, for contests.
+// Despite its name, Ruby and Sapphire must be present for it to return TRUE.
 static bool32 UNUSED IsFullLinkGroupWithNoRS(void)
 {
-    if (GetLinkPlayerCount() != MAX_LINK_PLAYERS || AreAnyLinkPlayersUsingVersions(VERSION_RUBY, VERSION_SAPPHIRE) < 0)
-    {
+    if (GetLinkPlayerCount() != MAX_LINK_PLAYERS)
         return FALSE;
-    }
-    return TRUE;
-}
-
-bool32 Link_AnyPartnersPlayingRubyOrSapphire(void)
-{
     if (AreAnyLinkPlayersUsingVersions(VERSION_RUBY, VERSION_SAPPHIRE) >= 0)
-    {
         return TRUE;
-    }
     return FALSE;
 }
 
+// Returns whether anyone is playing Ruby or Sapphire, for the Record Corner.
+bool32 Link_AnyPartnersPlayingRubyOrSapphire(void)
+{
+    if (AreAnyLinkPlayersUsingVersions(VERSION_RUBY, VERSION_SAPPHIRE) >= 0)
+        return TRUE;
+    return FALSE;
+}
+
+// Returns whether anyone is playing a Japanese FireRed or LeafGreen, for Union Room battles.
+// Because of the bug in AreAnyLinkPlayersUsingVersions, it checks player 1's language instead of that player's.
 bool32 Link_AnyPartnersPlayingFRLG_JP(void)
 {
     int i;
 
-    i = AreAnyLinkPlayersUsingVersions(VERSION_FIRE_RED, VERSION_LEAF_GREEN);
-    if (i >= 0 && gLinkPlayers[i].language == LANGUAGE_JAPANESE)
+    if ((i = AreAnyLinkPlayersUsingVersions(VERSION_FIRE_RED, VERSION_LEAF_GREEN)) >= 0)
     {
-        return TRUE;
+        if (gLinkPlayers[i].language == LANGUAGE_JAPANESE)
+            return TRUE;
     }
     return FALSE;
 }
 
+// Starts the link and the check that every player is in the same kind of link.
 void OpenLinkTimed(void)
 {
     sPlayerDataExchangeStatus = EXCHANGE_NOT_STARTED;
@@ -814,16 +811,14 @@ void OpenLinkTimed(void)
     OpenLink();
 }
 
+// Checks that every player is in the same kind of link, so players at different places can't link up.
+// The number of players must be between minPlayers and maxPlayers.
 u8 GetLinkPlayerDataExchangeStatusTimed(int minPlayers, int maxPlayers)
 {
-    int i;
-    int count;
-    u32 index;
-    u8 numPlayers;
-    u32 linkType1;
-    u32 linkType2;
+    int i, count, numPlayers, linkType1 = 0, linkType2 = 0;
 
     count = 0;
+    numPlayers = 0;
     if (gReceivedRemoteLinkPlayers == TRUE)
     {
         numPlayers = GetLinkPlayerCount_2();
@@ -832,64 +827,62 @@ u8 GetLinkPlayerDataExchangeStatusTimed(int minPlayers, int maxPlayers)
             sPlayerDataExchangeStatus = EXCHANGE_WRONG_NUM_PLAYERS;
             return sPlayerDataExchangeStatus;
         }
-        else
+        if (GetLinkPlayerCount() == 0)
         {
-            if (GetLinkPlayerCount() == 0)
+            gLinkErrorOccurred = TRUE;
+            CloseLink();
+        }
+        for (i = 0; i < GetLinkPlayerCount(); i++)
+        {
+            if (gLinkPlayers[i].linkType == gLinkPlayers[0].linkType)
+                count++;
+        }
+        if (count == GetLinkPlayerCount())
+        {
+            if (gLinkPlayers[0].linkType == LINKTYPE_TRADE_SETUP)
             {
-                gLinkErrorOccurred = TRUE;
-                CloseLink();
-            }
-            for (i = 0, index = 0; i < GetLinkPlayerCount(); index++, i++)
-            {
-                if (gLinkPlayers[index].linkType == gLinkPlayers[0].linkType)
+                switch (GetGameProgressForLinkTrade())
                 {
-                    count++;
-                }
-            }
-            if (count == GetLinkPlayerCount())
-            {
-                if (gLinkPlayers[0].linkType == LINKTYPE_TRADE_SETUP)
-                {
-                    switch (GetGameProgressForLinkTrade())
-                    {
-                    case TRADE_PLAYER_NOT_READY:
-                        sPlayerDataExchangeStatus = EXCHANGE_PLAYER_NOT_READY;
-                        break;
-                    case TRADE_PARTNER_NOT_READY:
-                        sPlayerDataExchangeStatus = EXCHANGE_PARTNER_NOT_READY;
-                        break;
-                    case TRADE_BOTH_PLAYERS_READY:
-                        sPlayerDataExchangeStatus = EXCHANGE_COMPLETE;
-                        break;
-                    }
-                }
-                else
-                {
+                case TRADE_PLAYER_NOT_READY:
+                    sPlayerDataExchangeStatus = EXCHANGE_PLAYER_NOT_READY;
+                    break;
+                case TRADE_PARTNER_NOT_READY:
+                    sPlayerDataExchangeStatus = EXCHANGE_PARTNER_NOT_READY;
+                    break;
+                case TRADE_BOTH_PLAYERS_READY:
                     sPlayerDataExchangeStatus = EXCHANGE_COMPLETE;
+                    break;
                 }
             }
             else
             {
-                sPlayerDataExchangeStatus = EXCHANGE_DIFF_SELECTIONS;
-                linkType1 = gLinkPlayers[GetMultiplayerId()].linkType;
-                linkType2 = gLinkPlayers[GetMultiplayerId() ^ 1].linkType;
-                if ((linkType1 == LINKTYPE_BATTLE_TOWER_50 && linkType2 == LINKTYPE_BATTLE_TOWER_OPEN)
-                 || (linkType1 == LINKTYPE_BATTLE_TOWER_OPEN && linkType2 == LINKTYPE_BATTLE_TOWER_50))
-                {
-                    // 3 below indicates partner made different level mode selection
-                    // See BattleFrontier_BattleTowerLobby_EventScript_AbortLinkDifferentSelections
-                    gSpecialVar_0x8005 = 3;
-                }
+                sPlayerDataExchangeStatus = EXCHANGE_COMPLETE;
+            }
+        }
+        else
+        {
+            sPlayerDataExchangeStatus = EXCHANGE_DIFF_SELECTIONS;
+            linkType1 = gLinkPlayers[GetMultiplayerId()].linkType;
+            linkType2 = gLinkPlayers[GetMultiplayerId() ^ 1].linkType;
+            if ((linkType1 == LINKTYPE_BATTLE_TOWER_50 && linkType2 == LINKTYPE_BATTLE_TOWER_OPEN)
+             || (linkType1 == LINKTYPE_BATTLE_TOWER_OPEN && linkType2 == LINKTYPE_BATTLE_TOWER_50))
+            {
+                // 3 below indicates partner made different level mode selection
+                // See BattleFrontier_BattleTowerLobby_EventScript_AbortLinkDifferentSelections
+                gSpecialVar_0x8005 = 3;
             }
         }
     }
-    else if (++sTimeOutCounter > 600)
+    else
     {
-        sPlayerDataExchangeStatus = EXCHANGE_TIMED_OUT;
+        // Time out after 10 seconds.
+        if (++sTimeOutCounter > 10 * 60)
+            sPlayerDataExchangeStatus = EXCHANGE_TIMED_OUT;
     }
     return sPlayerDataExchangeStatus;
 }
 
+// Returns whether the other players' link data matches.
 bool8 IsLinkPlayerDataExchangeComplete(void)
 {
     u8 i;
@@ -915,11 +908,13 @@ bool8 IsLinkPlayerDataExchangeComplete(void)
     return retval;
 }
 
+// Returns a player's trainer id, received when the link started.
 u32 GetLinkPlayerTrainerId(u8 who)
 {
     return gLinkPlayers[who].trainerId;
 }
 
+// Clears the link players received when the link started.
 void ResetLinkPlayers(void)
 {
     int i;
@@ -928,6 +923,7 @@ void ResetLinkPlayers(void)
         gLinkPlayers[i] = (struct LinkPlayer){};
 }
 
+// Resets the state for sending a block of data.
 static void ResetBlockSend(void)
 {
     sBlockSend.active = FALSE;
@@ -936,6 +932,7 @@ static void ResetBlockSend(void)
     sBlockSend.src = NULL;
 }
 
+// Starts sending a block of data, split over several frames.
 static bool32 InitBlockSend(const void *src, size_t size)
 {
     if (sBlockSend.active)
@@ -969,6 +966,7 @@ static void LinkCB_BlockSendBegin(void)
         gLinkCallback = LinkCB_BlockSend;
 }
 
+// Sends the next part of the block.
 static void LinkCB_BlockSend(void)
 {
     int i;
@@ -977,10 +975,8 @@ static void LinkCB_BlockSend(void)
     src = sBlockSend.src;
     gSendCmd[0] = LINKCMD_CONT_BLOCK;
     for (i = 0; i < CMD_LENGTH - 1; i++)
-    {
-        gSendCmd[i + 1] = (src[sBlockSend.pos + i * 2 + 1] << 8) | src[sBlockSend.pos + i * 2];
-    }
-    sBlockSend.pos += 14;
+        gSendCmd[1 + i] = (src[sBlockSend.pos + 1 + i * 2] << 8) | src[sBlockSend.pos + 0 + i * 2];
+    sBlockSend.pos += (CMD_LENGTH - 1) * 2;
     if (sBlockSend.size <= sBlockSend.pos)
     {
         sBlockSend.active = FALSE;
@@ -988,18 +984,23 @@ static void LinkCB_BlockSend(void)
     }
 }
 
+// Finishes sending the block.
 static void LinkCB_BlockSendEnd(void)
 {
     gLinkCallback = NULL;
 }
 
+// After the berries are exchanged, the Berry Blender shares the held keys every frame.
 static void LinkCB_BerryBlenderSendHeldKeys(void)
 {
-    GetMultiplayerId();
+    u8 multiplayerId;
+
+    multiplayerId = GetMultiplayerId();
     BuildSendCmd(LINKCMD_BLENDER_SEND_KEYS);
     gBerryBlenderKeySendAttempts++;
 }
 
+// Starts the Berry Blender's link callback.
 void SetBerryBlenderLinkCallback(void)
 {
     gBerryBlenderKeySendAttempts = 0;
@@ -1009,16 +1010,19 @@ void SetBerryBlenderLinkCallback(void)
         gLinkCallback = LinkCB_BerryBlenderSendHeldKeys;
 }
 
+// Returns how many frames the Berry Blender has shared the held keys for.
 static u32 UNUSED GetBerryBlenderKeySendAttempts(void)
 {
     return gBerryBlenderKeySendAttempts;
 }
 
+// Sends the Berry Blender's start command.
 static void UNUSED SendBerryBlenderNoSpaceForPokeblocks(void)
 {
     BuildSendCmd(LINKCMD_BLENDER_NO_PBLOCK_SPACE);
 }
 
+// Returns the player's id in the link.
 u8 GetMultiplayerId(void)
 {
     if (gWirelessCommType == TRUE)
@@ -1027,6 +1031,7 @@ u8 GetMultiplayerId(void)
     return SIO_MULTI_CNT->id;
 }
 
+// Returns a bitmask of every player but this one.
 u8 BitmaskAllOtherLinkPlayers(void)
 {
     u8 mpId;
@@ -1035,6 +1040,9 @@ u8 BitmaskAllOtherLinkPlayers(void)
     return ((1 << MAX_LINK_PLAYERS) - 1) ^ (1 << mpId);
 }
 
+// Starts sending size bytes (at most 256) of data to the other players.
+// Returns TRUE if it started, or FALSE if a block is already being sent and it has to be tried again.
+// The players argument isn't used.
 bool8 SendBlock(u8 unused, const void *src, u16 size)
 {
     if (gWirelessCommType == TRUE)
@@ -1043,6 +1051,8 @@ bool8 SendBlock(u8 unused, const void *src, u16 size)
     return InitBlockSend(src, size);
 }
 
+// Asks the other players to send one of the block sizes in sBlockRequests.
+// Returns TRUE if it started, or FALSE if a block is already being sent and it has to be tried again.
 bool8 SendBlockRequest(u8 blockReqType)
 {
     if (gWirelessCommType == TRUE)
@@ -1057,6 +1067,7 @@ bool8 SendBlockRequest(u8 blockReqType)
     return FALSE;
 }
 
+// Returns whether a new block can be sent.
 bool8 IsLinkTaskFinished(void)
 {
     if (gWirelessCommType == TRUE)
@@ -1065,6 +1076,7 @@ bool8 IsLinkTaskFinished(void)
     return gLinkCallback == NULL;
 }
 
+// Returns a bit for each player that has finished sending a block.
 u8 GetBlockReceivedStatus(void)
 {
     if (gWirelessCommType == TRUE)
@@ -1073,6 +1085,7 @@ u8 GetBlockReceivedStatus(void)
     return (gBlockReceivedStatus[3] << 3) | (gBlockReceivedStatus[2] << 2) | (gBlockReceivedStatus[1] << 1) | (gBlockReceivedStatus[0] << 0);
 }
 
+// Marks that a player has finished sending a block.
 static void SetBlockReceivedFlag(u8 who)
 {
     if (gWirelessCommType == TRUE)
@@ -1081,6 +1094,7 @@ static void SetBlockReceivedFlag(u8 who)
         gBlockReceivedStatus[who] = TRUE;
 }
 
+// Clears all the block received flags.
 void ResetBlockReceivedFlags(void)
 {
     int i;
@@ -1097,6 +1111,7 @@ void ResetBlockReceivedFlags(void)
     }
 }
 
+// Clears one player's block received flag.
 void ResetBlockReceivedFlag(u8 who)
 {
     if (gWirelessCommType == TRUE)
@@ -1109,12 +1124,14 @@ void ResetBlockReceivedFlag(u8 who)
     }
 }
 
+// If this is the master, tells the link to move on to the next state.
 void CheckShouldAdvanceLinkState(void)
 {
     if ((gLinkStatus & LINK_STAT_MASTER) && EXTRACT_PLAYER_COUNT(gLinkStatus) > 1)
         gShouldAdvanceLinkState = 1;
 }
 
+// Returns the sum of size u16s as a checksum.
 static u16 LinkTestCalcBlockChecksum(const u16 *src, u16 size)
 {
     u16 chksum;
@@ -1135,6 +1152,7 @@ static void LinkTest_PrintNumChar(char val, u8 x, u8 y)
     vAddr[y * 32 + x] = (gLinkTestBGInfo.paletteNum << 12) | (val + 1 + gLinkTestBGInfo.baseChar);
 }
 
+// Debug: prints one character (digits and capital letters only).
 static void LinkTest_PrintChar(char val, u8 x, u8 y)
 {
     u16 *vAddr;
@@ -1143,6 +1161,7 @@ static void LinkTest_PrintChar(char val, u8 x, u8 y)
     vAddr[y * 32 + x] = (gLinkTestBGInfo.paletteNum << 12) | (val + gLinkTestBGInfo.baseChar);
 }
 
+// Debug: prints a number in hexadecimal with the given number of digits.
 static void LinkTest_PrintHex(u32 num, u8 x, u8 y, u8 length)
 {
     char buff[16];
@@ -1160,6 +1179,7 @@ static void LinkTest_PrintHex(u32 num, u8 x, u8 y, u8 length)
     }
 }
 
+// Debug: prints a signed decimal number with the given number of digits.
 static void UNUSED LinkTest_PrintInt(int num, u8 x, u8 y, u8 length)
 {
     char buff[16];
@@ -1210,6 +1230,7 @@ static void LinkTest_PrintString(const char *str, u8 x, u8 y)
     }
 }
 
+// If this is the master, asks every player to send their link player data.
 static void LinkCB_RequestPlayerDataExchange(void)
 {
     if (gLinkStatus & LINK_STAT_MASTER)
@@ -1219,6 +1240,7 @@ static void LinkCB_RequestPlayerDataExchange(void)
     gLinkCallback = NULL;
 }
 
+// Debug: shows the link's state.
 static void Task_PrintTestData(u8 taskId)
 {
     char testTitle[32];
@@ -1245,12 +1267,14 @@ static void Task_PrintTestData(u8 taskId)
         LinkTest_PrintHex(gLinkTestBlockChecksums[i], 10, 4 + i, 4);
 }
 
+// Debug: sets the numbers shown by the link debug display.
 void SetLinkDebugValues(u32 seed, u32 flags)
 {
     gLinkDebugSeed = seed;
     gLinkDebugFlags = flags;
 }
 
+// Returns a bit for each saved player: 0x3 for 2 players, 0x7 for 3 and 0xF for 4.
 u8 GetSavedLinkPlayerCountAsBitFlags(void)
 {
     int i;
@@ -1263,6 +1287,7 @@ u8 GetSavedLinkPlayerCountAsBitFlags(void)
     return flags;
 }
 
+// Returns a bit for each connected player: 0x3 for 2 players, 0x7 for 3 and 0xF for 4.
 u8 GetLinkPlayerCountAsBitFlags(void)
 {
     int i;
@@ -1275,6 +1300,7 @@ u8 GetLinkPlayerCountAsBitFlags(void)
     return flags;
 }
 
+// Saves the number of connected players.
 void SaveLinkPlayers(u8 playerCount)
 {
     int i;
@@ -1287,16 +1313,19 @@ void SaveLinkPlayers(u8 playerCount)
 
 // The number of players when trading began. This is frequently compared against the
 // current number of connected players to check if anyone dropped out.
+// Returns the saved number of players.
 u8 GetSavedPlayerCount(void)
 {
     return gSavedLinkPlayerCount;
 }
 
+// Returns the player's saved multiplayer id.
 static u8 UNUSED GetSavedMultiplayerId(void)
 {
     return gSavedMultiplayerId;
 }
 
+// Returns whether the saved players still match after reconnecting.
 bool8 DoesLinkPlayerCountMatchSaved(void)
 {
     int i;
@@ -1327,6 +1356,7 @@ bool8 DoesLinkPlayerCountMatchSaved(void)
     return FALSE;
 }
 
+// Clears the saved players.
 void ClearSavedLinkPlayers(void)
 {
     // The CpuSet loop below is incorrectly writing to NULL
@@ -1341,6 +1371,7 @@ void ClearSavedLinkPlayers(void)
 #endif
 }
 
+// Shows the link error screen if any player's trainer id or name changed since the last link, for automatic reconnecting.
 void CheckLinkPlayersMatchSaved(void)
 {
     u8 i;
@@ -1357,17 +1388,20 @@ void CheckLinkPlayersMatchSaved(void)
     }
 }
 
+// Clears the saved number of players.
 void ResetLinkPlayerCount(void)
 {
     gSavedLinkPlayerCount = 0;
     gSavedMultiplayerId = 0;
 }
 
+// Returns the number of players connected right now.
 u8 GetLinkPlayerCount_2(void)
 {
     return EXTRACT_PLAYER_COUNT(gLinkStatus);
 }
 
+// Returns whether this is the master (parent) of the link.
 bool8 IsLinkMaster(void)
 {
     if (gWirelessCommType)
@@ -1381,6 +1415,7 @@ static u8 UNUSED GetDummy2(void)
     return sDummy2;
 }
 
+// Starts closing the link, attaching type to the close command (used by the e-Reader).
 void SetCloseLinkCallbackAndType(u16 type)
 {
     if (gWirelessCommType == TRUE)
@@ -1398,6 +1433,7 @@ void SetCloseLinkCallbackAndType(u16 type)
     }
 }
 
+// Starts closing the link.
 void SetCloseLinkCallback(void)
 {
     if (gWirelessCommType == TRUE)
@@ -1419,6 +1455,7 @@ void SetCloseLinkCallback(void)
     }
 }
 
+// Sends the close command once the receive queue is empty.
 static void LinkCB_ReadyCloseLink(void)
 {
     if (gLastRecvQueueCount == 0)
@@ -1428,6 +1465,7 @@ static void LinkCB_ReadyCloseLink(void)
     }
 }
 
+// Keeps sending the close command, and closes the link once every player has sent it.
 static void LinkCB_WaitCloseLink(void)
 {
     int i;
@@ -1515,6 +1553,7 @@ static void LinkCB_WaitCloseLinkWithJP(void)
     }
 }
 
+// Starts waiting for every player to reach the same point.
 void SetLinkStandbyCallback(void)
 {
     if (gWirelessCommType == TRUE)
@@ -1539,6 +1578,7 @@ static void LinkCB_Standby(void)
     }
 }
 
+// Waits for every player to reach the same point.
 static void LinkCB_StandbyForAll(void)
 {
     u8 i;
@@ -1559,6 +1599,7 @@ static void LinkCB_StandbyForAll(void)
     }
 }
 
+// Goes to the link error screen when a link error occurs.
 static void TrySetLinkErrorBuffer(void)
 {
     // Check if a link error has occurred
@@ -1586,6 +1627,7 @@ void SetLinkErrorBuffer(u32 status, u8 lastSendQueueCount, u8 lastRecvQueueCount
     sLinkErrorBuffer.disconnected = disconnected;
 }
 
+// Sets up the link error screen.
 void CB2_LinkError(void)
 {
     u8 *tilemapBuffer;
@@ -1637,6 +1679,7 @@ void CB2_LinkError(void)
     }
 }
 
+// Prints the error message for wireless communication.
 static void ErrorMsg_MoveCloserToPartner(void)
 {
     LoadBgTiles(0, sCommErrorBg_Gfx, 0x20, 0);
@@ -1654,6 +1697,7 @@ static void ErrorMsg_MoveCloserToPartner(void)
     CopyWindowToVram(WIN_LINK_ERROR_BOTTOM, COPYWIN_FULL);
 }
 
+// Prints the error message for cable communication.
 static void ErrorMsg_CheckConnections(void)
 {
     LoadBgTiles(0, sCommErrorBg_Gfx, 0x20, 0);
@@ -1666,6 +1710,7 @@ static void ErrorMsg_CheckConnections(void)
     CopyWindowToVram(WIN_LINK_ERROR_BOTTOM, COPYWIN_FULL);
 }
 
+// Runs the link error screen.
 static void CB2_PrintErrorMessage(void)
 {
     switch (gMain.state)
@@ -1733,38 +1778,42 @@ bool8 GetSioMultiSI(void)
     return (REG_SIOCNT & SIO_MULTI_SI) != 0;
 }
 
+// Returns whether the cable is plugged in as the master. Only checked when this is the master.
 static bool8 IsSioMultiMaster(void)
 {
     return (REG_SIOCNT & SIO_MULTI_SD) && (REG_SIOCNT & SIO_MULTI_SI) == 0;
 }
 
+// Returns whether the link is running.
 bool8 IsLinkConnectionEstablished(void)
 {
     return EXTRACT_CONN_ESTABLISHED(gLinkStatus);
 }
 
+// Sets whether a link error goes to the link error screen. When suppressed,
+// HasLinkErrorOccurred can still detect the error.
 void SetSuppressLinkErrorMessage(bool8 flag)
 {
     gSuppressLinkErrorMessage = flag;
 }
 
+// Returns whether a link error has occurred.
 bool8 HasLinkErrorOccurred(void)
 {
     return gLinkErrorOccurred;
 }
 
+// Copies the player's link data into the block send buffer.
 void LocalLinkPlayerToBlock(void)
 {
-    struct LinkPlayerBlock *block;
-
     InitLocalLinkPlayer();
-    block = &gLocalLinkPlayerBlock;
-    block->linkPlayer = gLocalLinkPlayer;
-    memcpy(block->magic1, sASCIIGameFreakInc, sizeof(block->magic1) - 1);
-    memcpy(block->magic2, sASCIIGameFreakInc, sizeof(block->magic2) - 1);
-    memcpy(gBlockSendBuffer, block, sizeof(*block));
+    gLocalLinkPlayerBlock.linkPlayer = gLocalLinkPlayer;
+    memcpy(gLocalLinkPlayerBlock.magic1, sASCIIGameFreakInc, sizeof(gLocalLinkPlayerBlock.magic1) - 1);
+    memcpy(gLocalLinkPlayerBlock.magic2, sASCIIGameFreakInc, sizeof(gLocalLinkPlayerBlock.magic2) - 1);
+    memcpy(gBlockSendBuffer, &gLocalLinkPlayerBlock, sizeof(gLocalLinkPlayerBlock));
 }
 
+// Reads a player's link data from the received block.
 void LinkPlayerFromBlock(u32 who)
 {
     u8 who_ = who;
@@ -1808,24 +1857,28 @@ bool8 HandleLinkConnection(void)
     return FALSE;
 }
 
+// Uses wireless communication.
 void SetWirelessCommType1(void)
 {
     if (gReceivedRemoteLinkPlayers == 0)
         gWirelessCommType = 1;
 }
 
+// Stops using the wireless adapter.
 static void SetWirelessCommType0_Internal(void)
 {
     if (gReceivedRemoteLinkPlayers == 0)
         gWirelessCommType = 0;
 }
 
+// Uses cable communication instead of wireless.
 void SetWirelessCommType0(void)
 {
     if (gReceivedRemoteLinkPlayers == 0)
         gWirelessCommType = 0;
 }
 
+// Returns how many commands are waiting in the receive queue, for either kind of link.
 u32 GetLinkRecvQueueLength(void)
 {
     if (gWirelessCommType != 0)
@@ -1834,6 +1887,7 @@ u32 GetLinkRecvQueueLength(void)
     return gLink.recvQueue.count;
 }
 
+// Returns whether the receive queue is too full for the field.
 bool32 IsLinkRecvQueueAtOverworldMax(void)
 {
     if (GetLinkRecvQueueLength() >= OVERWORLD_RECV_QUEUE_MAX)
@@ -1848,12 +1902,15 @@ u8 GetWirelessCommType(void)
     return gWirelessCommType;
 }
 
+// Converts a received player's name for the player's language.
 void ConvertLinkPlayerName(struct LinkPlayer *player)
 {
     player->progressFlagsCopy = player->progressFlags; // ? Perhaps relocating for a longer name field
     ConvertInternationalString(player->name, player->language);
 }
 
+// Stops serial communication. The serial port is left in multiplayer mode (per Nintendo's guidelines),
+// and the send and receive registers are cleared to avoid glitches from mashing buttons.
 static void DisableSerial(void)
 {
     DisableInterrupts(INTR_FLAG_TIMER3 | INTR_FLAG_SERIAL);
@@ -1865,6 +1922,7 @@ static void DisableSerial(void)
     CpuFill32(0, &gLink, sizeof(gLink));
 }
 
+// Sets up serial communication in multiplayer mode.
 static void EnableSerial(void)
 {
     DisableInterrupts(INTR_FLAG_TIMER3 | INTR_FLAG_SERIAL);
@@ -1883,6 +1941,7 @@ static void EnableSerial(void)
     gLastRecvQueueCount = 0;
 }
 
+// Resets serial communication for a game that supports linking.
 void ResetSerial(void)
 {
     EnableSerial();
@@ -1891,11 +1950,9 @@ void ResetSerial(void)
 
 // link_main1.c
 
+// The serial communication main function, called every frame before LinkMain2.
 u32 LinkMain1(u8 *shouldAdvanceLinkState, u16 *sendCmd, u16 (*recvCmds)[CMD_LENGTH])
 {
-    u32 retVal;
-    u32 retVal2;
-
     switch (gLink.state)
     {
         case LINK_STATE_START0:
@@ -1912,16 +1969,16 @@ u32 LinkMain1(u8 *shouldAdvanceLinkState, u16 *sendCmd, u16 (*recvCmds)[CMD_LENG
         case LINK_STATE_HANDSHAKE:
             switch (*shouldAdvanceLinkState)
             {
-                default:
-                    CheckMasterOrSlave();
-                    break;
                 case 1:
-                    if (gLink.isMaster == LINK_MASTER && gLink.playerCount > 1)
+                    if (gLink.isMaster == LINK_MASTER && gLink.playerCount >= 2)
                         gLink.handshakeAsMaster = TRUE;
                     break;
                 case 2:
                     gLink.state = LINK_STATE_START0;
                     REG_SIOMLT_SEND = 0;
+                    break;
+                default:
+                    CheckMasterOrSlave();
                     break;
             }
             break;
@@ -1935,71 +1992,33 @@ u32 LinkMain1(u8 *shouldAdvanceLinkState, u16 *sendCmd, u16 (*recvCmds)[CMD_LENG
             break;
     }
     *shouldAdvanceLinkState = 0;
-    retVal = gLink.localId;
-    retVal |= (gLink.playerCount << LINK_STAT_PLAYER_COUNT_SHIFT);
-    if (gLink.isMaster == LINK_MASTER)
-    {
-        retVal |= LINK_STAT_MASTER;
-    }
-    {
-        u32 receivedNothing = gLink.receivedNothing << LINK_STAT_RECEIVED_NOTHING_SHIFT;
-        u32 link_field_F = gLink.link_field_F << LINK_STAT_UNK_FLAG_9_SHIFT;
-        u32 hardwareError = gLink.hardwareError << LINK_STAT_ERROR_HARDWARE_SHIFT;
-        u32 badChecksum = gLink.badChecksum << LINK_STAT_ERROR_CHECKSUM_SHIFT;
-        u32 queueFull = gLink.queueFull << LINK_STAT_ERROR_QUEUE_FULL_SHIFT;
-        u32 val;
-
-        if (gLink.state == LINK_STATE_CONN_ESTABLISHED)
-        {
-            val = LINK_STAT_CONN_ESTABLISHED;
-            val |= receivedNothing;
-            val |= retVal;
-            val |= link_field_F;
-            val |= hardwareError;
-            val |= badChecksum;
-            val |= queueFull;
-        }
-        else
-        {
-            val = retVal;
-            val |= receivedNothing;
-            val |= link_field_F;
-            val |= hardwareError;
-            val |= badChecksum;
-            val |= queueFull;
-        }
-
-        retVal = val;
-    }
-
-    if (gLink.lag == LAG_MASTER)
-        retVal |= LINK_STAT_ERROR_LAG_MASTER;
-
-    if (gLink.localId >= MAX_LINK_PLAYERS)
-        retVal |= LINK_STAT_ERROR_INVALID_ID;
-
-    retVal2 = retVal;
-    if (gLink.lag == LAG_SLAVE)
-        retVal2 |= LINK_STAT_ERROR_LAG_SLAVE;
-
-    return retVal2;
+    return gLink.localId
+         | gLink.playerCount << LINK_STAT_PLAYER_COUNT_SHIFT
+         | (gLink.isMaster == LINK_MASTER) << LINK_STAT_MASTER_SHIFT
+         | (gLink.state == LINK_STATE_CONN_ESTABLISHED) << LINK_STAT_CONN_ESTABLISHED_SHIFT
+         | gLink.receivedNothing << LINK_STAT_RECEIVED_NOTHING_SHIFT
+         | gLink.link_field_F << LINK_STAT_UNK_FLAG_9_SHIFT
+         | gLink.hardwareError << LINK_STAT_ERROR_HARDWARE_SHIFT
+         | gLink.badChecksum << LINK_STAT_ERROR_CHECKSUM_SHIFT
+         | gLink.queueFull << LINK_STAT_ERROR_QUEUE_FULL_SHIFT
+         | (gLink.lag == LAG_MASTER) << LINK_STAT_ERROR_LAG_MASTER_SHIFT
+         | (gLink.localId >= MAX_LINK_PLAYERS) << LINK_STAT_ERROR_INVALID_ID_SHIFT
+         | (gLink.lag == LAG_SLAVE) << LINK_STAT_ERROR_LAG_SLAVE_SHIFT;
 }
 
+// Checks the cable connector to see if this is the master.
 static void CheckMasterOrSlave(void)
 {
-    u32 terminals;
+    struct SioMultiCnt sioCnt = *SIO_MULTI_CNT;
 
-    terminals = *(vu32 *)REG_ADDR_SIOCNT & (SIO_MULTI_SD | SIO_MULTI_SI);
-    if (terminals == SIO_MULTI_SD && gLink.localId == 0)
-    {
+    // The master is the one with SD high and SI low (and id 0).
+    if (!sioCnt.si && sioCnt.sd && !gLink.localId)
         gLink.isMaster = LINK_MASTER;
-    }
     else
-    {
         gLink.isMaster = LINK_SLAVE;
-    }
 }
 
+// Sets up the timer that starts each transfer.
 static void InitTimer(void)
 {
     if (gLink.isMaster)
@@ -2010,6 +2029,7 @@ static void InitTimer(void)
     }
 }
 
+// Adds the command to the send queue.
 static void EnqueueSendCmd(u16 *sendCmd)
 {
     u8 i;
@@ -2046,6 +2066,7 @@ static void EnqueueSendCmd(u16 *sendCmd)
 }
 
 
+// Takes the next received commands out of the receive queue.
 static void DequeueRecvCmds(u16 (*recvCmds)[CMD_LENGTH])
 {
     u8 i;
@@ -2087,6 +2108,7 @@ static void DequeueRecvCmds(u16 (*recvCmds)[CMD_LENGTH])
 
 // link_intr.c
 
+// The VBlank part of serial communication.
 void LinkVSync(void)
 {
     if (gLink.isMaster)
@@ -2094,23 +2116,22 @@ void LinkVSync(void)
         switch (gLink.state)
         {
             case LINK_STATE_CONN_ESTABLISHED:
-                if (gLink.serialIntrCounter < 9)
+                // If the last transfer hasn't finished by the next frame, the slaves are lagging.
+                if (gLink.serialIntrCounter <= CMD_LENGTH)
                 {
                     if (gLink.hardwareError != TRUE)
                     {
                         gLink.lag = LAG_MASTER;
-                    }
-                    else
-                    {
-                        StartTransfer();
+                        break;
                     }
                 }
-                else if (gLink.lag != LAG_MASTER)
+                else
                 {
+                    if (gLink.lag == LAG_MASTER)
+                        break;
                     gLink.serialIntrCounter = 0;
-                    StartTransfer();
                 }
-                break;
+                // fallthrough
             case LINK_STATE_HANDSHAKE:
                 StartTransfer();
                 break;
@@ -2133,12 +2154,14 @@ void LinkVSync(void)
     }
 }
 
+// Timer interrupt: starts the next transfer.
 void Timer3Intr(void)
 {
     StopTimer();
     StartTransfer();
 }
 
+// Serial interrupt: a transfer has finished.
 void SerialCB(void)
 {
     gLink.localId = SIO_MULTI_CNT->id;
@@ -2173,6 +2196,7 @@ void SerialCB(void)
     }
 }
 
+// Starts a transfer.
 static void StartTransfer(void)
 {
     REG_SIOCNT |= SIO_START;
