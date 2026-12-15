@@ -44,7 +44,6 @@ struct CableCar
     {
         u8 x;
         u8 y;
-        u8 unused[2]; // pads each entry to 4 bytes
     } bgScroll[4];
     u8 groundTileIdx;
     u8 groundSegmentXStart;
@@ -56,7 +55,6 @@ struct CableCar
     u8 groundXBase;
     u8 groundYBase;
     u16 groundTileBuffer[9][12];
-    u8 unused[2];
     u16 bgTilemapBuffers[4][BG_SCREEN_SIZE];
     u16 *groundTilemap;
     u16 *treesTilemap;
