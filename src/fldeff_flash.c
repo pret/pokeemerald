@@ -66,8 +66,8 @@ static const u16 sCaveTransitionPalette_Black[] = INCGFX_U16("graphics/cave_tran
 
 static const u16 sCaveTransitionPalette_Enter[] = INCGFX_U16("graphics/cave_transition/enter.pal", ".gbapal");
 
-static const u32 sCaveTransitionTilemap[] = INCGFX_U32("graphics/cave_transition/tilemap.bin", ".lz");
-static const u32 sCaveTransitionTiles[] = INCGFX_U32("graphics/cave_transition/tiles.png", ".4bpp.lz");
+static const u8 sCaveTransitionTilemap[] = INCGFX_U8("graphics/cave_transition/tilemap.bin", ".lz");
+static const u8 sCaveTransitionTiles[] = INCGFX_U8("graphics/cave_transition/tiles.png", ".4bpp.lz");
 
 bool8 SetUpFieldMove_Flash(void)
 {

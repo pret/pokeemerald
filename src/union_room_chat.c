@@ -752,10 +752,10 @@ static const struct MenuAction sKeyboardPageTitleTexts[UNION_ROOM_KB_PAGE_COUNT 
 };
 
 static const u16 sUnionRoomChatInterfacePal[] = INCGFX_U16("graphics/union_room_chat/interface.pal", ".gbapal");
-static const u32 sKeyboardCursorTiles[] = INCGFX_U32("graphics/union_room_chat/keyboard_cursor.png", ".4bpp.lz");
-static const u32 sTextEntryCursorTiles[] = INCGFX_U32("graphics/union_room_chat/text_entry_cursor.png", ".4bpp.lz");
-static const u32 sTextEntryArrowTiles[] = INCGFX_U32("graphics/union_room_chat/text_entry_arrow.png", ".4bpp.lz");
-static const u32 sRButtonGfxTiles[] = INCGFX_U32("graphics/union_room_chat/r_button.png", ".4bpp.lz");
+static const u8 sKeyboardCursorTiles[] = INCGFX_U8("graphics/union_room_chat/keyboard_cursor.png", ".4bpp.lz");
+static const u8 sTextEntryCursorTiles[] = INCGFX_U8("graphics/union_room_chat/text_entry_cursor.png", ".4bpp.lz");
+static const u8 sTextEntryArrowTiles[] = INCGFX_U8("graphics/union_room_chat/text_entry_arrow.png", ".4bpp.lz");
+static const u8 sRButtonGfxTiles[] = INCGFX_U8("graphics/union_room_chat/r_button.png", ".4bpp.lz");
 
 static const struct CompressedSpriteSheet sSpriteSheets[] = {
     {.data = sKeyboardCursorTiles,         .size = 0x1000, .tag = GFXTAG_KEYBOARD_CURSOR},

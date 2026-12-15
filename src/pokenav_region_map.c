@@ -43,7 +43,7 @@ struct CityMapEntry
 {
     mapsec_u16_t mapSecId;
     u16 index;
-    const u32 *tilemap;
+    const u8 *tilemap;
 };
 
 static u32 HandleRegionMapInput(struct Pokenav_RegionMapMenu *);
@@ -75,10 +75,10 @@ static u32 LoopedTask_RegionMapZoomIn(s32);
 static u32 LoopedTask_ExitRegionMap(s32);
 
 extern const u16 gRegionMapCityZoomTiles_Pal[];
-extern const u32 gRegionMapCityZoomText_Gfx[];
+extern const u8 gRegionMapCityZoomText_Gfx[];
 
 static const u16 sMapSecInfoWindow_Pal[] = INCGFX_U16("graphics/pokenav/region_map/info_window.pal", ".gbapal");
-static const u32 sRegionMapCityZoomTiles_Gfx[] = INCGFX_U32("graphics/pokenav/region_map/zoom_tiles.png", ".4bpp.lz");
+static const u8 sRegionMapCityZoomTiles_Gfx[] = INCGFX_U8("graphics/pokenav/region_map/zoom_tiles.png", ".4bpp.lz");
 
 #include "data/region_map/city_map_tilemaps.h"
 

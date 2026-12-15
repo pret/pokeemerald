@@ -679,7 +679,7 @@ static const struct WindowTemplate sUnusedWinTemplate =
 };
 
 static const u16 sLevelUpBanner_Pal[] = INCGFX_U16("graphics/battle_interface/level_up_banner.png", ".gbapal");
-static const u32 sLevelUpBanner_Gfx[] = INCGFX_U32("graphics/battle_interface/level_up_banner.png", ".4bpp.lz");
+static const u8 sLevelUpBanner_Gfx[] = INCGFX_U8("graphics/battle_interface/level_up_banner.png", ".4bpp.lz");
 
 // unused
 static const u8 sRubyLevelUpStatBoxStats[] =

@@ -287,9 +287,9 @@ static const struct SpriteTemplate sSpriteTemplate_RedArrowCursor =
 };
 
 static const u16 sRedInterface_Pal[]    = INCGFX_U16("graphics/interface/red.pal", ".gbapal"); // Shared by all of the below gfx
-static const u32 sScrollIndicator_Gfx[] = INCGFX_U32("graphics/interface/scroll_indicator.png", ".4bpp.lz");
-static const u32 sOutlineCursor_Gfx[]   = INCGFX_U32("graphics/interface/outline_cursor.png", ".4bpp.lz", "-num_tiles 8 -Wnum_tiles");
-static const u32 sArrowCursor_Gfx[]     = INCGFX_U32("graphics/interface/arrow_cursor.png", ".4bpp.lz");
+static const u8 sScrollIndicator_Gfx[] = INCGFX_U8("graphics/interface/scroll_indicator.png", ".4bpp.lz");
+static const u8 sOutlineCursor_Gfx[]   = INCGFX_U8("graphics/interface/outline_cursor.png", ".4bpp.lz", "-num_tiles 8 -Wnum_tiles");
+static const u8 sArrowCursor_Gfx[]     = INCGFX_U8("graphics/interface/arrow_cursor.png", ".4bpp.lz");
 
 // code
 static void ListMenuDummyTask(u8 taskId)

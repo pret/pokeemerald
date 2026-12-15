@@ -2369,12 +2369,12 @@ void IsPokemonJumpSpeciesInParty(void)
 static const u16 sPokeJumpPal1[] = INCGFX_U16("graphics/pokemon_jump/pal1.pal", ".gbapal");
 static const u16 sPokeJumpPal2[] = INCGFX_U16("graphics/pokemon_jump/pal2.pal", ".gbapal");
 
-static const u32 sVine1_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine1.png", ".4bpp.lz");
-static const u32 sVine2_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine2.png", ".4bpp.lz");
-static const u32 sVine3_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine3.png", ".4bpp.lz");
-static const u32 sVine4_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine4.png", ".4bpp.lz");
+static const u8 sVine1_Gfx[] = INCGFX_U8("graphics/pokemon_jump/vine1.png", ".4bpp.lz");
+static const u8 sVine2_Gfx[] = INCGFX_U8("graphics/pokemon_jump/vine2.png", ".4bpp.lz");
+static const u8 sVine3_Gfx[] = INCGFX_U8("graphics/pokemon_jump/vine3.png", ".4bpp.lz");
+static const u8 sVine4_Gfx[] = INCGFX_U8("graphics/pokemon_jump/vine4.png", ".4bpp.lz");
 
-static const u32 sStar_Gfx[] = INCGFX_U32("graphics/pokemon_jump/star.png", ".4bpp.lz");
+static const u8 sStar_Gfx[] = INCGFX_U8("graphics/pokemon_jump/star.png", ".4bpp.lz");
 
 static const struct CompressedSpriteSheet sCompressedSpriteSheets[] =
 {
@@ -3046,16 +3046,16 @@ static void InitPokeJumpGfx(struct PokemonJumpGfx *jumpGfx)
 static const u16 sInterface_Pal[] = INCGFX_U16("graphics/pokemon_jump/interface.pal", ".gbapal");
 
 static const u16 sBg_Pal[] = INCGFX_U16("graphics/pokemon_jump/bg.png", ".gbapal");
-static const u32 sBg_Gfx[] = INCGFX_U32("graphics/pokemon_jump/bg.png", ".4bpp.lz", "-num_tiles 63 -Wnum_tiles");
-static const u32 sBg_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/bg.bin", ".lz");
+static const u8 sBg_Gfx[] = INCGFX_U8("graphics/pokemon_jump/bg.png", ".4bpp.lz", "-num_tiles 63 -Wnum_tiles");
+static const u8 sBg_Tilemap[] = INCGFX_U8("graphics/pokemon_jump/bg.bin", ".lz");
 
 static const u16 sVenusaur_Pal[] = INCGFX_U16("graphics/pokemon_jump/venusaur.png", ".gbapal");
-static const u32 sVenusaur_Gfx[] = INCGFX_U32("graphics/pokemon_jump/venusaur.png", ".4bpp.lz");
-static const u32 sVenusaur_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/venusaur.bin", ".lz");
+static const u8 sVenusaur_Gfx[] = INCGFX_U8("graphics/pokemon_jump/venusaur.png", ".4bpp.lz");
+static const u8 sVenusaur_Tilemap[] = INCGFX_U8("graphics/pokemon_jump/venusaur.bin", ".lz");
 
 static const u16 sBonuses_Pal[] = INCGFX_U16("graphics/pokemon_jump/bonuses.png", ".gbapal");
-static const u32 sBonuses_Gfx[] = INCGFX_U32("graphics/pokemon_jump/bonuses.png", ".4bpp.lz");
-static const u32 sBonuses_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/bonuses.bin", ".lz");
+static const u8 sBonuses_Gfx[] = INCGFX_U8("graphics/pokemon_jump/bonuses.png", ".4bpp.lz");
+static const u8 sBonuses_Tilemap[] = INCGFX_U8("graphics/pokemon_jump/bonuses.bin", ".lz");
 
 static const struct BgTemplate sBgTemplates[] =
 {

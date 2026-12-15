@@ -31,7 +31,7 @@ struct Pokenav_MainMenu
 // Needed to match LoadLeftHeaderGfxForSubMenu.
 struct CompressedSpriteSheetNoSize
 {
-    const u32 *data;  // LZ77 compressed palette data
+    const u8 *data;  // LZ77 compressed pixel data
     u32 tag;
 };
 
@@ -54,8 +54,8 @@ static void SpriteCB_SpinningPokenav(struct Sprite *);
 static u32 LoopedTask_InitPokenavMenu(s32);
 
 static const u16 sSpinningPokenav_Pal[] = INCGFX_U16("graphics/pokenav/nav_icon.png", ".gbapal");
-static const u32 sSpinningPokenav_Gfx[] = INCGFX_U32("graphics/pokenav/nav_icon.png", ".4bpp.lz");
-static const u32 sBlueLightCopy[] = INCGFX_U32("graphics/pokenav/blue_light.png", ".4bpp.lz"); // Unused copy of sMatchCallBlueLightTiles
+static const u8 sSpinningPokenav_Gfx[] = INCGFX_U8("graphics/pokenav/nav_icon.png", ".4bpp.lz");
+static const u8 sBlueLightCopy[] = INCGFX_U8("graphics/pokenav/blue_light.png", ".4bpp.lz"); // Unused copy of sMatchCallBlueLightTiles
 
 const struct BgTemplate gPokenavMainMenuBgTemplates[] =
 {

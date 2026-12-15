@@ -551,7 +551,7 @@ static const u8 sUnsharedColumns[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
 };
 
 // Duplicate and unused gfx. Feel free to remove.
-static const u32 sDuplicateGfx[] = INCBIN_U32("graphics/dodrio_berry_picking/tree_border.gbapal",
+static const u16 sDuplicateGfx[] = INCBIN_U16("graphics/dodrio_berry_picking/tree_border.gbapal",
                                      "graphics/dodrio_berry_picking/bg.gbapal",
                                      "graphics/dodrio_berry_picking/dodrio.gbapal",
                                      "graphics/dodrio_berry_picking/shiny.gbapal",
@@ -3597,16 +3597,16 @@ static const u16 sDodrioNormal_Pal[]        = INCGFX_U16("graphics/dodrio_berry_
 static const u16 sDodrioShiny_Pal[]         = INCGFX_U16("graphics/dodrio_berry_picking/shiny.pal", ".gbapal");
 static const u16 sStatus_Pal[]              = INCGFX_U16("graphics/dodrio_berry_picking/status.png", ".gbapal");
 static const u16 sBerries_Pal[]             = INCGFX_U16("graphics/dodrio_berry_picking/berries.png", ".gbapal");
-static const u32 sBerries_Gfx[]             = INCGFX_U32("graphics/dodrio_berry_picking/berries.png", ".4bpp.lz");
+static const u8 sBerries_Gfx[]             = INCGFX_U8("graphics/dodrio_berry_picking/berries.png", ".4bpp.lz");
 static const u16 sCloud_Pal[]               = INCGFX_U16("graphics/dodrio_berry_picking/cloud.png", ".gbapal");
-static const u32 sBg_Gfx[]                  = INCGFX_U32("graphics/dodrio_berry_picking/bg.png", ".4bpp.lz");
-static const u32 sTreeBorder_Gfx[]          = INCGFX_U32("graphics/dodrio_berry_picking/tree_border.png", ".4bpp.lz");
-static const u32 sStatus_Gfx[]              = INCGFX_U32("graphics/dodrio_berry_picking/status.png", ".4bpp.lz");
-static const u32 sCloud_Gfx[]               = INCGFX_U32("graphics/dodrio_berry_picking/cloud.png", ".4bpp.lz");
-static const u32 sDodrio_Gfx[]              = INCGFX_U32("graphics/dodrio_berry_picking/dodrio.png", ".4bpp.lz");
-static const u32 sBg_Tilemap[]              = INCGFX_U32("graphics/dodrio_berry_picking/bg.bin", ".lz");
-static const u32 sTreeBorderRight_Tilemap[] = INCGFX_U32("graphics/dodrio_berry_picking/tree_border_right.bin", ".lz");
-static const u32 sTreeBorderLeft_Tilemap[]  = INCGFX_U32("graphics/dodrio_berry_picking/tree_border_left.bin", ".lz");
+static const u8 sBg_Gfx[]                  = INCGFX_U8("graphics/dodrio_berry_picking/bg.png", ".4bpp.lz");
+static const u8 sTreeBorder_Gfx[]          = INCGFX_U8("graphics/dodrio_berry_picking/tree_border.png", ".4bpp.lz");
+static const u8 sStatus_Gfx[]              = INCGFX_U8("graphics/dodrio_berry_picking/status.png", ".4bpp.lz");
+static const u8 sCloud_Gfx[]               = INCGFX_U8("graphics/dodrio_berry_picking/cloud.png", ".4bpp.lz");
+static const u8 sDodrio_Gfx[]              = INCGFX_U8("graphics/dodrio_berry_picking/dodrio.png", ".4bpp.lz");
+static const u8 sBg_Tilemap[]              = INCGFX_U8("graphics/dodrio_berry_picking/bg.bin", ".lz");
+static const u8 sTreeBorderRight_Tilemap[] = INCGFX_U8("graphics/dodrio_berry_picking/tree_border_right.bin", ".lz");
+static const u8 sTreeBorderLeft_Tilemap[]  = INCGFX_U8("graphics/dodrio_berry_picking/tree_border_left.bin", ".lz");
 
 static const struct OamData sOamData_Dodrio =
 {

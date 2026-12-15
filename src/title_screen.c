@@ -60,10 +60,10 @@ static void SpriteCB_PokemonLogoShine(struct Sprite *sprite);
 // const rom data
 static const u16 sUnusedUnknownPal[] = INCGFX_U16("graphics/title_screen/unused.pal", ".gbapal");
 
-static const u32 sTitleScreenRayquazaGfx[] = INCGFX_U32("graphics/title_screen/rayquaza.png", ".4bpp.lz");
-static const u32 sTitleScreenRayquazaTilemap[] = INCGFX_U32("graphics/title_screen/rayquaza.bin", ".lz");
-static const u32 sTitleScreenLogoShineGfx[] = INCGFX_U32("graphics/title_screen/logo_shine.png", ".4bpp.lz");
-static const u32 sTitleScreenCloudsGfx[] = INCGFX_U32("graphics/title_screen/clouds.png", ".4bpp.lz");
+static const u8 sTitleScreenRayquazaGfx[] = INCGFX_U8("graphics/title_screen/rayquaza.png", ".4bpp.lz");
+static const u8 sTitleScreenRayquazaTilemap[] = INCGFX_U8("graphics/title_screen/rayquaza.bin", ".lz");
+static const u8 sTitleScreenLogoShineGfx[] = INCGFX_U8("graphics/title_screen/logo_shine.png", ".4bpp.lz");
+static const u8 sTitleScreenCloudsGfx[] = INCGFX_U8("graphics/title_screen/clouds.png", ".4bpp.lz");
 
 
 

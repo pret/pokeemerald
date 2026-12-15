@@ -178,15 +178,15 @@ static void SpriteCB_PlayerHead(struct Sprite *);
 
 static const u16 sMaleHead_Pal[]                 = INCGFX_U16("graphics/frontier_pass/map_heads.png", ".gbapal");
 static const u16 sFemaleHead_Pal[]               = INCGFX_U16("graphics/frontier_pass/map_heads_female.pal", ".gbapal");
-static const u32 sMapScreen_Gfx[]                = INCGFX_U32("graphics/frontier_pass/map_screen.png", ".4bpp.lz");
-static const u32 sCursor_Gfx[]                   = INCGFX_U32("graphics/frontier_pass/cursor.png", ".4bpp.lz");
-static const u32 sHeads_Gfx[]                    = INCGFX_U32("graphics/frontier_pass/map_heads.png", ".4bpp.lz");
-static const u32 sMapCursor_Gfx[]                = INCGFX_U32("graphics/frontier_pass/map_cursor.png", ".4bpp.lz");
-static const u32 sMapScreen_Tilemap[]            = INCGFX_U32("graphics/frontier_pass/map_screen.bin", ".lz");
-static const u32 sMapAndCard_ZoomedOut_Tilemap[] = INCGFX_U32("graphics/frontier_pass/small_map_and_card.bin", ".lz");
-static const u32 sCardBall_Filled_Tilemap[]      = INCBIN_U32("graphics/frontier_pass/card_ball_filled.bin"); // Unused
-static const u32 sBattleRecord_Tilemap[]         = INCGFX_U32("graphics/frontier_pass/record_frame.bin", ".lz");
-static const u32 sMapAndCard_Zooming_Tilemap[]   = INCGFX_U32("graphics/frontier_pass/small_map_and_card_affine.bin", ".lz");
+static const u8 sMapScreen_Gfx[]                = INCGFX_U8("graphics/frontier_pass/map_screen.png", ".4bpp.lz");
+static const u8 sCursor_Gfx[]                   = INCGFX_U8("graphics/frontier_pass/cursor.png", ".4bpp.lz");
+static const u8 sHeads_Gfx[]                    = INCGFX_U8("graphics/frontier_pass/map_heads.png", ".4bpp.lz");
+static const u8 sMapCursor_Gfx[]                = INCGFX_U8("graphics/frontier_pass/map_cursor.png", ".4bpp.lz");
+static const u8 sMapScreen_Tilemap[]            = INCGFX_U8("graphics/frontier_pass/map_screen.bin", ".lz");
+static const u8 sMapAndCard_ZoomedOut_Tilemap[] = INCGFX_U8("graphics/frontier_pass/small_map_and_card.bin", ".lz");
+static const u16 sCardBall_Filled_Tilemap[]      = INCBIN_U16("graphics/frontier_pass/card_ball_filled.bin"); // Unused
+static const u8 sBattleRecord_Tilemap[]         = INCGFX_U8("graphics/frontier_pass/record_frame.bin", ".lz");
+static const u8 sMapAndCard_Zooming_Tilemap[]   = INCGFX_U8("graphics/frontier_pass/small_map_and_card_affine.bin", ".lz");
 
 static const s16 sBgAffineCoords[][2] =
 {

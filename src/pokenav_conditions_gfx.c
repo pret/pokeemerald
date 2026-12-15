@@ -26,8 +26,8 @@ static u8 sInitialLoadId; // Never read
 
 const u16 gConditionGraphData_Pal[] = INCGFX_U16("graphics/pokenav/condition/graph_data.pal", ".gbapal");
 const u16 gConditionText_Pal[] = INCGFX_U16("graphics/pokenav/condition/text.pal", ".gbapal");
-static const u32 sConditionGraphData_Gfx[] = INCGFX_U32("graphics/pokenav/condition/graph_data.png", ".4bpp.lz");
-static const u32 sConditionGraphData_Tilemap[] = INCGFX_U32("graphics/pokenav/condition/graph_data.bin", ".lz");
+static const u8 sConditionGraphData_Gfx[] = INCGFX_U8("graphics/pokenav/condition/graph_data.png", ".4bpp.lz");
+static const u8 sConditionGraphData_Tilemap[] = INCGFX_U8("graphics/pokenav/condition/graph_data.bin", ".lz");
 static const u16 sMonMarkings_Pal[] = INCGFX_U16("graphics/pokenav/condition/mon_markings.pal", ".gbapal");
 
 static const struct BgTemplate sMenuBgTemplates[3] =

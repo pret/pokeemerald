@@ -252,8 +252,8 @@ static const u16 sBirchSpeechBgPals[][16] = {
     INCGFX_U16("graphics/birch_speech/bg1.pal", ".gbapal")
 };
 
-static const u32 sBirchSpeechShadowGfx[] = INCGFX_U32("graphics/birch_speech/shadow.png", ".4bpp.lz");
-static const u32 sBirchSpeechBgMap[] = INCGFX_U32("graphics/birch_speech/map.bin", ".lz");
+static const u8 sBirchSpeechShadowGfx[] = INCGFX_U8("graphics/birch_speech/shadow.png", ".4bpp.lz");
+static const u8 sBirchSpeechBgMap[] = INCGFX_U8("graphics/birch_speech/map.bin", ".lz");
 static const u16 sBirchSpeechBgGradientPal[] = INCGFX_U16("graphics/birch_speech/bg2.pal", ".gbapal");
 
 #define MENU_LEFT 2

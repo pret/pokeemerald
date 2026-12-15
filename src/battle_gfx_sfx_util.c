@@ -938,7 +938,7 @@ void HandleSpeciesGfxDataChange(u8 battlerAtk, u8 battlerDef, bool8 castform)
     u32 personalityValue;
     u32 otId;
     u8 position;
-    const u32 *lzPaletteData;
+    const u8 *lzPaletteData;
 
     if (castform)
     {
