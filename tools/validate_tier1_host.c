@@ -1,11 +1,10 @@
-// Actual vanilla Pokémon functions, with only the known Magmar compile
-// blocker removed in a temporary header by validate_tier1.py.
+// Actual integrated Pokémon functions, including the unmodified corrected TM/HM header.
 // Day Care selection, compatibility and reverse lineage functions are copied
 // verbatim into the test fixture to exercise real newly-added table rows.
 #include <assert.h>
 #include <stdio.h>
 #include "constants/daycare.h"
-#include "tier1_pokemon_fixture.c"
+#include "pokemon.c"
 #include "tier1_daycare_fixture.h"
 
 u32 gBattleTypeFlags;
@@ -83,6 +82,8 @@ static void CheckVariant(u16 source, u16 expected, u16 base, u8 level, u8 spark,
 int main(void)
 {
     struct Pokemon mon;
+    #include "magmar_checks.h"
+    puts("All 58 real Magmar TM/HM compatibility checks passed.");
     #include "tier1_test_cases.h"
     MakeTestMon(&mon,SPECIES_GROVYLE,0,1);mon.level=36;
     assert(GetEvolutionTargetSpecies(&mon,EVO_MODE_NORMAL,0)==SPECIES_SCEPTILE);

@@ -6,7 +6,7 @@ Run from any directory; host-only, never edits tracked game source.
 from pathlib import Path
 import json, re, struct, subprocess, tempfile
 from collections import Counter
-from validate_tier1 import ROOT, read, old, rows, bst, evo_rows, check, run, main as variants_main
+from validate_tier1 import ROOT, read, old, rows, bst, evo_rows, check, run, main as variants_main, STADIUM, verify_integrated_tmhm
 from validate_archetype_breeding import GROUP_MAP
 
 STACK = "20d3197f77789e2489523b1588bd9d3f883c59af"
@@ -72,7 +72,7 @@ def audits():
     check("gEvolutionTable[NUM_SPECIES][EVOS_PER_MON]" in read("src/data/pokemon/evolution.h"),"table shape")
     # Exact preservation of master data underlying original balance patches.
     for path in ("src/data/pokemon/egg_moves.h","include/constants/moves.h","include/constants/daycare.h",
-                 "src/data/battle_moves.h","src/battle_script_commands.c","src/item.c","include/constants/items.h",
+                 "src/data/battle_moves.h","src/item.c","include/constants/items.h",
                  "src/data/items.h","src/data/wild_encounters.json","data/maps/OldaleTown_Mart/scripts.inc",
                  "data/maps/LavaridgeTown/scripts.inc","data/maps/Route117_PokemonDayCare/scripts.inc",
                  "data/maps/Route117_PokemonDayCare/map.json","data/maps/Route111/scripts.inc",
@@ -82,11 +82,18 @@ def audits():
     check(read("data/scripts/day_care.inc").replace("\tmsgbox gStringVar4, MSGBOX_DEFAULT\n","",1)==old("data/scripts/day_care.inc",MASTER),"original Day Care gift script regression")
     check("EGG_MOVES_ARRAY_COUNT           32" in read("include/constants/daycare.h"),"egg move limit")
     check("MOVE_U_TURN 360" in read("include/constants/moves.h") and "MOVE_TOXIC_SPIKES 391" in read("include/constants/moves.h"),"move ID regression")
-    # No changing canonical TM/HM or tutor entries (including the inherited malformed lines).
-    for p in ("src/data/pokemon/tmhm_learnsets.h","src/data/pokemon/tutor_learnsets.h","src/data/pokemon/level_up_learnset_pointers.h"):
+    # Stadium must retain every approved file (combined battle_main below).
+    stadium_files=subprocess.check_output(["git","diff","--name-only",MASTER,STADIUM],cwd=ROOT,text=True).splitlines()
+    for path in stadium_files:
+        if path!="src/battle_main.c":
+            check(read(path)==old(path,STADIUM),"Stadium merge changed "+path)
+    expected=old("src/battle_main.c",STADIUM).replace("unownSpecies = NUM_SPECIES + unownForm;", "unownSpecies = SPECIES_EGG + unownForm;").replace("else if (species > NUM_SPECIES)", "else if (!IS_VALID_MON_PIC_SPECIES(species))")
+    check(read("src/battle_main.c")==expected,"Stadium + lineage battle_main merge")
+    # Corrected canonical TM/HM plus exact approved variants; original tutor entries.
+    verify_integrated_tmhm()
+    for p in ("src/data/pokemon/tutor_learnsets.h","src/data/pokemon/level_up_learnset_pointers.h"):
         prev=old(p,STACK);check(read(p).startswith(prev[:prev.rfind("};")]),"modified Tier 1 prefix "+p)
     check(read("src/data/pokemon/level_up_learnsets.h").startswith(old("src/data/pokemon/level_up_learnsets.h",STACK)),"original level-up data")
-    check(read("src/data/pokemon/tmhm_learnsets.h").splitlines()[3231:3238]==old("src/data/pokemon/tmhm_learnsets.h",MASTER).splitlines()[3231:3238],"Magmar malformed initializer altered")
     # Level and egg move list boundaries, including canonical records.
     learn=read("src/data/pokemon/level_up_learnsets.h")
     for body in re.findall(r"\w+Learnset\[\]\s*=\s*\{(.*?)\}",learn,re.S):

@@ -1,0 +1,58 @@
+# Full overhaul integration — test branch
+
+Base: master after PR #12 (merge 2dde850ea233b7b59232be88c65aae23df92de2a). Master differs from PR #6 by exactly the seven invalid Magmar lines. Only this correction was merged into master; integration remains a draft until actual emulator verification. Do not merge the integration branch or close the original drafts yet.
+
+## Integration inputs / merge sequence
+
+- Breeding PR #8: 57342c4.
+- Save-safe lineage PR #9: 2942824, descendant of #8.
+- Tier 1 PR #10: 20d3197, descendant of #9.
+- Tier 2 PR #11: 9d0be44, descendant of #10. Merged its tip once with both parents retained (updated master and #11).
+- Stadium PR #7: 1057730daf8c505337d06a6a11bb1be035307572, merged into the result as a second merge commit with both parents retained.
+
+No merge conflicts. Git automatically merged the learnset header (fixed legacy prefix + variant entries) and battle_main.c (Stadium intro/shake/palette hooks + variant-aware Unown ID and sprite bounds). All other PR #7 files are exact matches to its tip. Integration verification checks this exact composition rather than discarding approved Stadium changes as legacy-file mismatches. Original PR #7–#11 branches were not modified.
+
+## Reproducible host verification
+
+From the repository root with full Git history and host GCC:
+
+    PYTHONDONTWRITEBYTECODE=1 python3 tools/validate_tier2.py
+    python3 tools/validate_rebalance.py
+    git diff --check
+
+The cross-phase suite directly includes real integrated src/pokemon.c and corrected TM/HM header for variant and Phase 2 crypto/hatching tests. No Magmar exclusion, copy or rewrite of the learnset is compiled. The host-only Day Care and hatch mocks remain; target runtime not represented. Older isolated Phase 1/2 scripts and original PR notes describe historical revisions rather than this integration run.
+
+Results: 26 valid Magmar assignments, all 58 actual compatibility checks, unchanged separate tutor data including Thunder Punch; 43 new species IDs 440–482, 86 distinct RGB555 palettes converted/compressed and round-tripped through repository C routines; 8 evolution slots; all 43 variant paths, parent-slot orders, reverse roots, aliases, Everstone/default/item alternate methods; legacy Day Care timer, inheritance and 24 encryption permutations, real hatch transfer with mock creation. Host syntax of actual Pokémon, Day Care, all changed battle units (main/anim/anim_mons/message/script commands/util), graphics/data and related modules passed (existing host-only text/asset placeholder warnings). Host script charmap preprocessing and battle script dependency scanning succeeded: Stadium reaction string ID 383, 12-frame hold. Rebalance validator passed. No claims of actual battle behavior, linker or ROM success.
+
+Host layout vs PR #6:
+
+| Structure | Before | Integrated |
+|---|---:|---:|
+| SaveBlock1 | 15952 | 15952 |
+| SaveBlock2 | 3848 | 3848 |
+| BoxPokemon | 80 | 80 |
+| PokemonSubstruct0 | 12 | 12 |
+| DayCare | 288 | 288 |
+| Dex flag bytes | 52 | 52 |
+
+Offsets: DayCare 12520, linkBattleRecords 12808 (unchanged). Host ABI measurements only; verify GBA target saves in emulator.
+
+## Build on Debian (reference Chromebook)
+
+No ARM compiler/assembler/linker, installed agbcc, libpng development package or emulator was found here. No ROM was built. Use the repository's Linux instructions in INSTALL.md on your machine. A fresh normal clone with history is recommended:
+
+    sudo apt update
+    sudo apt install build-essential binutils-arm-none-eabi git libpng-dev pkg-config
+    git clone --branch test/full-overhaul https://github.com/79cbd8hmgj-wq/pokeemerald.git pokeemerald
+    git clone https://github.com/pret/agbcc.git agbcc
+    cd agbcc
+    ./build.sh
+    ./install.sh ../pokeemerald
+    cd ../pokeemerald
+    make -j2
+    ls -lh pokeemerald.gba
+    sha256sum pokeemerald.gba
+
+If devkitARM with arm-none-eabi-gcc, binutils and target libraries is already installed, an alternative is make modern -j2 (output pokeemerald_modern.gba). The normal modded ROM is not expected to match retail SHA1; don't use make compare as the success criterion. Use a lower job count if the Chromebook runs out of memory.
+
+Open the resulting ROM in an emulator such as mGBA, with a **copy** of a prior save, not your only save. Run the combined checklist in [Tier 2 documentation](tier2_variants.md) including PR #7 on the now integrated branch. Current branch includes PR #7; its earlier note describing an independent integration gate is historical. Test clean new game and previous save, save/reload, trainer reactions and impact effects, all breeding and evolution paths, Dex, Hall of Fame, moves and economy. Keep master on its correction-only state until this passes. No .gba is delivered or claimed playable yet.

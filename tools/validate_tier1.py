@@ -5,6 +5,10 @@ import json,re,subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 BASE="29428249f8ec476b8d06244e2ba959cd53080d07"
 MASTER6="a81cfacbe53bcc229fc4d93cb10b56a58e77a15f"
+FIXED_MASTER="2dde850ea233b7b59232be88c65aae23df92de2a"
+STADIUM="1057730daf8c505337d06a6a11bb1be035307572"
+TIER2="9d0be44d735b759911d8d3d55054417d66e18394"
+TMHM="src/data/pokemon/tmhm_learnsets.h"
 def read(p): return (ROOT/p).read_text()
 def old(p,ref=BASE):return subprocess.check_output(["git","show",f"{ref}:{p}"],cwd=ROOT,text=True)
 def check(ok,msg):
@@ -13,6 +17,24 @@ def run(*args):subprocess.run(args,cwd=ROOT,check=True)
 def rows(s):return dict(re.findall(r"\[SPECIES_(\w+)\]\s*=\s*\{\s*\n(.*?)^    \},?",s,re.M|re.S))
 def bst(r):return sum(int(re.search(r"\.base"+x+r"\s*=\s*(\d+)",r)[1]) for x in ("HP","Attack","Defense","Speed","SpAttack","SpDefense"))
 def evo_rows(s):return {m[1]:m[2] for m in re.finditer(r"\[SPECIES_(\w+)\]\s*=\s*\{(.*?)\},\s*(?=\[SPECIES_|\};)",s,re.S)}
+def verify_integrated_tmhm():
+    # Combine the exact corrected master prefix with the approved Tier 2 suffix.
+    # No test compilation rewrites or filters the real learnset.
+    legacy=old(TMHM,MASTER6)
+    fixed=old(TMHM,FIXED_MASTER)
+    stacked=old(TMHM,TIER2)
+    legacy_prefix=legacy[:legacy.rfind("};")]
+    check(stacked.startswith(legacy_prefix),"pre-integration TM/HM legacy data changed")
+    check(fixed==old(TMHM,"5e686d1fb4c57d33bcac0cfadeebcae49ca6797a"),"Magmar fix on master diverged")
+    check(read(TMHM)==fixed[:fixed.rfind("};")]+stacked[len(legacy_prefix):],"integrated TM/HM table differs from approved fix and variants")
+    body=re.search(r"\[SPECIES_MAGMAR\] = \{ \.learnset = \{(.*?)\} \},",read(TMHM),re.S)[1]
+    moves=re.findall(r"\.(\w+) = TRUE,",body)
+    check(len(moves)==len(set(moves))==26,"Magmar valid TM/HM assignments")
+    tutor=read("src/data/pokemon/tutor_learnsets.h")
+    magmar=re.search(r"\[SPECIES_MAGMAR\].*?\),\n",tutor,re.S)[0]
+    check("TUTOR(MOVE_THUNDER_PUNCH)" in magmar and "TUTOR(MOVE_FIRE_PUNCH)" in magmar,"Magmar tutor compatibility")
+    check("VE_TUTOR_MOVES" not in read(TMHM),"malformed Magmar entry")
+    print("Magmar: exact corrected master + approved variant suffix; 26 TM/HM assignments; tutor compatibility preserved.")
 def main():
     vs=json.loads(read("docs/tier1_variants.json"))
     check(len(vs)==23,"Tier 1 count")
@@ -37,11 +59,13 @@ def main():
     check(read("include/global.h").replace("ROUND_BITS_TO_BYTES(SPECIES_EGG) // freeze vanilla save allocation","ROUND_BITS_TO_BYTES(NUM_SPECIES)")==old("include/global.h"),"unexpected save layout edits")
     check(read("include/pokemon.h")==old("include/pokemon.h"),"Pokemon structure/API edited")
     for p in ["include/constants/pokedex.h","src/data/pokemon/pokedex_orders.h","src/data/pokemon/pokedex_entries.h",
-              "src/data/pokemon/egg_moves.h","include/constants/moves.h","src/battle_script_commands.c","src/item.c",
+              "src/data/pokemon/egg_moves.h","include/constants/moves.h","src/item.c",
               "src/data/wild_encounters.json","data/maps/LavaridgeTown/scripts.inc"]:
         check(read(p)==old(p),"regression: "+p)
-    # Existing TMHM and tutor data are literal unchanged prefixes, including broken Magmar.
-    for p in ["src/data/pokemon/tmhm_learnsets.h","src/data/pokemon/tutor_learnsets.h","src/data/pokemon/level_up_learnset_pointers.h"]:
+    check(read("src/battle_script_commands.c")==old("src/battle_script_commands.c",STADIUM),"unexpected battle command changes")
+    verify_integrated_tmhm()
+    # Existing tutor and pointer data are literal unchanged prefixes.
+    for p in ["src/data/pokemon/tutor_learnsets.h","src/data/pokemon/level_up_learnset_pointers.h"]:
         previous=old(p);check(read(p).startswith(previous[:previous.rfind("};")]),"modified existing data: "+p)
     check(read("src/data/pokemon/level_up_learnsets.h").startswith(old("src/data/pokemon/level_up_learnsets.h")),"modified legacy level sets")
     current=rows(read("src/data/pokemon/species_info.h"));prev=rows(old("src/data/pokemon/species_info.h"))
@@ -105,17 +129,20 @@ def main():
         else:
             mother=mothers.get(source,roots[source]);father=v["parents"].split()[0].upper()
         cases.append(f"    CheckVariant(SPECIES_{source}, SPECIES_{n}, SPECIES_{base}, {v['level']}, TYPE_{spark}, SPECIES_{roots[source]}, SPECIES_{mother}, SPECIES_{father});")
-    print(f"Data audit: {len(vs)} variants, {len(vs)*2} palettes, 8/8 maximum slots, original IDs/data and Magmar prefix preserved.",flush=True)
+    print(f"Data audit: {len(vs)} variants, {len(vs)*2} palettes, 8/8 maximum slots, original IDs/data and corrected Magmar preserved.",flush=True)
     with tempfile.TemporaryDirectory(prefix="tier1-") as d:
         tmp=Path(d)
-        tm=read("src/data/pokemon/tmhm_learnsets.h").splitlines(True)
-        check(".VE_TUTOR_MOVES" in tm[3231] and ".EMERALD:" in tm[3237],"baseline Magmar blocker changed")
-        (tmp/"tmhm.h").write_text("".join(tm[:3231]+tm[3238:]))
-        (tmp/"tier1_pokemon_fixture.c").write_text(read("src/pokemon.c").replace('"data/pokemon/tmhm_learnsets.h"','"tmhm.h"'))
         dc=read("src/daycare.c")
         extract=lambda a,b:dc[dc.index(a):dc.index(b,dc.index(a))]
         (tmp/"tier1_daycare_fixture.h").write_text(extract("static u16 GetEggSpecies(","static s32 GetParentToInheritNature(")+extract("static u8 GetDaycareLineageType(","static const u8 sLineageHintNormal")+extract("static bool8 EggGroupsOverlap(","static u8 GetDaycareCompatibilityScoreFromSave("))
         (tmp/"tier1_test_cases.h").write_text("\n".join(cases))
+        magmar=re.search(r"\[SPECIES_MAGMAR\] = \{ \.learnset = \{(.*?)\} \},",old(TMHM,FIXED_MASTER),re.S)[1]
+        expected=set(re.findall(r"\.(\w+) = TRUE,",magmar))
+        tmhm_order=re.findall(r"F\((\w+)\)",read("include/constants/tms_hms.h"))
+        check(len(tmhm_order)==58,"TM/HM field count")
+        (tmp/"magmar_checks.h").write_text("\n".join(
+            f"assert(!!CanSpeciesLearnTMHM(SPECIES_MAGMAR, {i}) == {int(move in expected)});"
+            for i,move in enumerate(tmhm_order)))
         flags=["gcc","-O1","-std=gnu89","-DMODERN=1","-D__INTELLISENSE__","-DINCGFX_U8(...)={0}","-DINCGFX_U16(...)={0}","-DINCGFX_U32(...)={0}","-iquote","include","-iquote","src","-iquote",str(tmp),"-Wno-attributes","-Wno-attribute-alias","-Wno-pointer-to-int-cast","-Wno-int-to-pointer-cast","-Werror=implicit-function-declaration","-ffunction-sections","-fdata-sections","-Wl,--gc-sections"]
         run(*flags,"tools/validate_tier1_host.c","-o",str(tmp/"test"));run(str(tmp/"test"))
         if tier2.exists():
@@ -124,10 +151,9 @@ def main():
             run(str(tmp/"daycare"))
             # Exercise the original Phase 2 crypto/hatch tests with the actual Tier 1
             # Snorlax branches in place of the Phase 2 temporary synthetic row.
-            (tmp/"lineage_pokemon_fixture.c").write_text((tmp/"tier1_pokemon_fixture.c").read_text())
             hatch=read("src/egg_hatch.c")
             (tmp/"hatch_fixture.h").write_text(hatch[hatch.index("static void CreateHatchedMon(struct Pokemon *egg, struct Pokemon *temp)\n{"):hatch.index("\nstatic void AddHatchedMonToParty",hatch.index("static void CreateHatchedMon(struct Pokemon *egg, struct Pokemon *temp)\n{"))])
-            lineage=read("tools/validate_lineage_host.c")
+            lineage=read("tools/validate_lineage_host.c").replace('"lineage_pokemon_fixture.c"','"pokemon.c"')
             start=lineage.index("    MakeTestMon(&mon, 9, SPECIES_SNORLAX, 0);")
             stop=lineage.index("    MakeTestMon(&mon,12,SPECIES_EGG,0);",start)
             lineage=lineage[:start]+"""    MakeTestMon(&mon, 9, SPECIES_SNORLAX, 0);
@@ -150,7 +176,7 @@ def main():
             (tmp/"lineage_test.c").write_text(lineage)
             run(*flags,str(tmp/"lineage_test.c"),"-o",str(tmp/"lineage"))
             run(str(tmp/"lineage"))
-        for p in ("src/daycare.c","src/battle_anim_mons.c","src/battle_main.c","src/contest.c","src/data.c","src/decompress.c","src/graphics.c","src/mail.c","src/mystery_gift.c","src/pokedex.c","src/pokemon_icon.c","src/tv.c","src/party_menu.c","src/evolution_scene.c","src/egg_hatch.c","src/pokemon_summary_screen.c"):
+        for p in ("src/pokemon.c","src/daycare.c","src/battle_anim_mons.c","src/battle_main.c","src/battle_anim.c","src/battle_script_commands.c","src/battle_message.c","src/battle_util.c","src/contest.c","src/data.c","src/decompress.c","src/graphics.c","src/mail.c","src/mystery_gift.c","src/pokedex.c","src/pokemon_icon.c","src/tv.c","src/party_menu.c","src/evolution_scene.c","src/egg_hatch.c","src/pokemon_summary_screen.c"):
             run(*flags,"-fsyntax-only",p)
         # Explicit layout comparison of baseline and updated headers, including original constants.
         prevdir=tmp/"baseline";(prevdir/"constants").mkdir(parents=True)
