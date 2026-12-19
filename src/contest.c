@@ -5299,7 +5299,7 @@ static u16 SanitizeMove(u16 move)
 
 static u16 SanitizeSpecies(u16 species)
 {
-    if (species >= NUM_SPECIES)
+    if (!IS_VALID_MON_SPECIES(species))
         species = SPECIES_NONE;
     return species;
 }

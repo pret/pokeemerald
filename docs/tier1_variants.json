@@ -1,0 +1,416 @@
+[
+  {
+    "id": 440,
+    "species": "VENOMSCEPT",
+    "source": "GROVYLE",
+    "base": "SCEPTILE",
+    "spark": "POISON",
+    "types": [
+      "GRASS",
+      "POISON"
+    ],
+    "level": 36,
+    "signature": [
+      "CROSS_POISON",
+      "TOXIC_SPIKES",
+      "LEAF_BLADE"
+    ],
+    "parents": "Ekans"
+  },
+  {
+    "id": 441,
+    "species": "IRONSCEPT",
+    "source": "GROVYLE",
+    "base": "SCEPTILE",
+    "spark": "STEEL",
+    "types": [
+      "GRASS",
+      "STEEL"
+    ],
+    "level": 36,
+    "signature": [
+      "IRON_HEAD",
+      "U_TURN",
+      "LEAF_BLADE"
+    ],
+    "parents": "Aron"
+  },
+  {
+    "id": 442,
+    "species": "VOLTBLAZE",
+    "source": "COMBUSKEN",
+    "base": "BLAZIKEN",
+    "spark": "ELECTRIC",
+    "types": [
+      "FIRE",
+      "ELECTRIC"
+    ],
+    "level": 36,
+    "signature": [
+      "DISCHARGE",
+      "BLAZE_KICK",
+      "VOLT_SWITCH"
+    ],
+    "parents": "Pikachu"
+  },
+  {
+    "id": 443,
+    "species": "WYRMBLAZE",
+    "source": "COMBUSKEN",
+    "base": "BLAZIKEN",
+    "spark": "DRAGON",
+    "types": [
+      "FIRE",
+      "DRAGON"
+    ],
+    "level": 36,
+    "signature": [
+      "DRAGON_CLAW",
+      "DRAGON_PULSE",
+      "BLAZE_KICK"
+    ],
+    "parents": "Dratini"
+  },
+  {
+    "id": 444,
+    "species": "FROSTPERT",
+    "source": "MARSHTOMP",
+    "base": "SWAMPERT",
+    "spark": "ICE",
+    "types": [
+      "WATER",
+      "ICE"
+    ],
+    "level": 36,
+    "signature": [
+      "ICICLE_CRASH",
+      "ICE_SHARD",
+      "WATER_PULSE"
+    ],
+    "parents": "Swinub"
+  },
+  {
+    "id": 445,
+    "species": "TOXIPERT",
+    "source": "MARSHTOMP",
+    "base": "SWAMPERT",
+    "spark": "POISON",
+    "types": [
+      "WATER",
+      "POISON"
+    ],
+    "level": 36,
+    "signature": [
+      "POISON_JAB",
+      "TOXIC_SPIKES",
+      "WATER_PULSE"
+    ],
+    "parents": "Ekans"
+  },
+  {
+    "id": 446,
+    "species": "FROSTVEON",
+    "source": "EEVEE",
+    "base": "VAPOREON",
+    "spark": "ICE",
+    "types": [
+      "ICE",
+      "ICE"
+    ],
+    "level": 30,
+    "signature": [
+      "ICE_BEAM",
+      "ICE_SHARD",
+      "FROST_BREATH"
+    ],
+    "parents": "Swinub"
+  },
+  {
+    "id": 447,
+    "species": "VERDVEON",
+    "source": "EEVEE",
+    "base": "ESPEON",
+    "spark": "GRASS",
+    "types": [
+      "GRASS",
+      "GRASS"
+    ],
+    "level": 30,
+    "signature": [
+      "LEAF_BLADE",
+      "GIGA_DRAIN",
+      "U_TURN"
+    ],
+    "parents": "Bulbasaur"
+  },
+  {
+    "id": 448,
+    "species": "DRAKEVEON",
+    "source": "EEVEE",
+    "base": "UMBREON",
+    "spark": "DRAGON",
+    "types": [
+      "DRAGON",
+      "DRAGON"
+    ],
+    "level": 30,
+    "signature": [
+      "DRAGON_PULSE",
+      "DRAGON_CLAW",
+      "DUAL_CHOP"
+    ],
+    "parents": "Dratini"
+  },
+  {
+    "id": 449,
+    "species": "METASPECTR",
+    "source": "METANG",
+    "base": "METAGROSS",
+    "spark": "PSYCHIC",
+    "types": [
+      "PSYCHIC",
+      "GHOST"
+    ],
+    "level": 45,
+    "signature": [
+      "SHADOW_BALL",
+      "HEX",
+      "PSYCHIC"
+    ],
+    "parents": "Ditto + Beldum"
+  },
+  {
+    "id": 450,
+    "species": "PHANTGROSS",
+    "source": "METANG",
+    "base": "METAGROSS",
+    "spark": "GHOST",
+    "types": [
+      "STEEL",
+      "GHOST"
+    ],
+    "level": 45,
+    "signature": [
+      "SHADOW_CLAW",
+      "SHADOW_SNEAK",
+      "IRON_HEAD"
+    ],
+    "parents": "Ditto + Metaspectr (second generation)"
+  },
+  {
+    "id": 451,
+    "species": "TERRAWOOD",
+    "source": "SUDOWOODO",
+    "base": "SUDOWOODO",
+    "spark": "GROUND",
+    "types": [
+      "ROCK",
+      "GROUND"
+    ],
+    "level": 32,
+    "signature": [
+      "BULLDOZE",
+      "ROCK_BLAST",
+      "EARTHQUAKE"
+    ],
+    "parents": "Geodude"
+  },
+  {
+    "id": 452,
+    "species": "IRONWOOD",
+    "source": "SUDOWOODO",
+    "base": "SUDOWOODO",
+    "spark": "STEEL",
+    "types": [
+      "ROCK",
+      "STEEL"
+    ],
+    "level": 32,
+    "signature": [
+      "IRON_HEAD",
+      "ROCK_BLAST",
+      "IRON_DEFENSE"
+    ],
+    "parents": "Skarmory"
+  },
+  {
+    "id": 453,
+    "species": "BRAWLAX",
+    "source": "SNORLAX",
+    "base": "SNORLAX",
+    "spark": "FIGHTING",
+    "types": [
+      "NORMAL",
+      "FIGHTING"
+    ],
+    "level": 40,
+    "signature": [
+      "BRICK_BREAK",
+      "BODY_SLAM",
+      "COUNTER"
+    ],
+    "parents": "Mankey"
+  },
+  {
+    "id": 454,
+    "species": "FROSTLAX",
+    "source": "SNORLAX",
+    "base": "SNORLAX",
+    "spark": "ICE",
+    "types": [
+      "NORMAL",
+      "ICE"
+    ],
+    "level": 40,
+    "signature": [
+      "ICE_FANG",
+      "BODY_SLAM",
+      "AVALANCHE"
+    ],
+    "parents": "Swinub"
+  },
+  {
+    "id": 455,
+    "species": "WOBBHAUNT",
+    "source": "WYNAUT",
+    "base": "WOBBUFFET",
+    "spark": "GHOST",
+    "types": [
+      "PSYCHIC",
+      "GHOST"
+    ],
+    "level": 15,
+    "signature": [
+      "HEX",
+      "MIRROR_COAT",
+      "SHADOW_BALL"
+    ],
+    "parents": "Gastly + Lax Incense"
+  },
+  {
+    "id": 456,
+    "species": "WOBBTIDE",
+    "source": "WYNAUT",
+    "base": "WOBBUFFET",
+    "spark": "WATER",
+    "types": [
+      "PSYCHIC",
+      "WATER"
+    ],
+    "level": 15,
+    "signature": [
+      "WATER_PULSE",
+      "MIRROR_COAT",
+      "WIDE_GUARD"
+    ],
+    "parents": "Squirtle + Lax Incense"
+  },
+  {
+    "id": 457,
+    "species": "JYNXDUSK",
+    "source": "SMOOCHUM",
+    "base": "JYNX",
+    "spark": "DARK",
+    "types": [
+      "ICE",
+      "DARK"
+    ],
+    "level": 30,
+    "signature": [
+      "CRUNCH",
+      "ICE_BEAM",
+      "OMINOUS_WIND"
+    ],
+    "parents": "Sableye"
+  },
+  {
+    "id": 458,
+    "species": "JYNXVOLT",
+    "source": "SMOOCHUM",
+    "base": "JYNX",
+    "spark": "ELECTRIC",
+    "types": [
+      "ICE",
+      "ELECTRIC"
+    ],
+    "level": 30,
+    "signature": [
+      "DISCHARGE",
+      "ICE_BEAM",
+      "THUNDER_WAVE"
+    ],
+    "parents": "Pikachu"
+  },
+  {
+    "id": 459,
+    "species": "ELECTROFLR",
+    "source": "ELEKID",
+    "base": "ELECTABUZZ",
+    "spark": "FIRE",
+    "types": [
+      "ELECTRIC",
+      "FIRE"
+    ],
+    "level": 30,
+    "signature": [
+      "FIRE_PUNCH",
+      "DISCHARGE",
+      "VOLT_SWITCH"
+    ],
+    "parents": "Vulpix"
+  },
+  {
+    "id": 460,
+    "species": "ELECTRIRON",
+    "source": "ELEKID",
+    "base": "ELECTABUZZ",
+    "spark": "STEEL",
+    "types": [
+      "ELECTRIC",
+      "STEEL"
+    ],
+    "level": 30,
+    "signature": [
+      "FLASH_CANNON",
+      "THUNDER_PUNCH",
+      "MAGNET_BOMB"
+    ],
+    "parents": "Mawile"
+  },
+  {
+    "id": 461,
+    "species": "MAGMAROOT",
+    "source": "MAGBY",
+    "base": "MAGMAR",
+    "spark": "GRASS",
+    "types": [
+      "FIRE",
+      "GRASS"
+    ],
+    "level": 30,
+    "signature": [
+      "GIGA_DRAIN",
+      "FLAMETHROWER",
+      "LEAF_BLADE"
+    ],
+    "parents": "Bulbasaur"
+  },
+  {
+    "id": 462,
+    "species": "MAGMADUSK",
+    "source": "MAGBY",
+    "base": "MAGMAR",
+    "spark": "DARK",
+    "types": [
+      "FIRE",
+      "DARK"
+    ],
+    "level": 30,
+    "signature": [
+      "CRUNCH",
+      "FLAMETHROWER",
+      "SHADOW_CLAW"
+    ],
+    "parents": "Sableye"
+  }
+]

@@ -473,7 +473,7 @@ void ReadMail(struct Mail *mail, MainCallback exitCallback, bool8 hasText)
         break;
     }
     species = MailSpeciesToSpecies(mail->species, buffer);
-    if (species > SPECIES_NONE && species < NUM_SPECIES)
+    if (IS_VALID_MON_SPECIES(species))
     {
         switch (sMailRead->mailType)
         {

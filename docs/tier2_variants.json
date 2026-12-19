@@ -1,0 +1,442 @@
+[
+  {
+    "id": 463,
+    "species": "EMBERWAK",
+    "source": "CUBONE",
+    "root": "CUBONE",
+    "base": "MAROWAK",
+    "spark": "FIRE",
+    "types": [
+      "GROUND",
+      "FIRE"
+    ],
+    "level": 28,
+    "signature": [
+      "FIRE_PUNCH",
+      "BONEMERANG",
+      "BULLDOZE"
+    ],
+    "mother": "CUBONE",
+    "father": "VULPIX",
+    "parents": "Vulpix",
+    "bst": 425
+  },
+  {
+    "id": 464,
+    "species": "DUSKWAK",
+    "source": "CUBONE",
+    "root": "CUBONE",
+    "base": "MAROWAK",
+    "spark": "DARK",
+    "types": [
+      "GROUND",
+      "DARK"
+    ],
+    "level": 28,
+    "signature": [
+      "CRUNCH",
+      "BONEMERANG",
+      "SHADOW_CLAW"
+    ],
+    "mother": "CUBONE",
+    "father": "HOUNDOUR",
+    "parents": "Houndour",
+    "bst": 425
+  },
+  {
+    "id": 465,
+    "species": "VOLTBRO",
+    "source": "SLOWPOKE",
+    "root": "SLOWPOKE",
+    "base": "SLOWBRO",
+    "spark": "ELECTRIC",
+    "types": [
+      "WATER",
+      "ELECTRIC"
+    ],
+    "level": 37,
+    "signature": [
+      "DISCHARGE",
+      "WATER_PULSE",
+      "CHARGE_BEAM"
+    ],
+    "mother": "SLOWPOKE",
+    "father": "PIKACHU",
+    "parents": "Pikachu",
+    "bst": 490
+  },
+  {
+    "id": 466,
+    "species": "MOSSBRO",
+    "source": "SLOWPOKE",
+    "root": "SLOWPOKE",
+    "base": "SLOWBRO",
+    "spark": "GRASS",
+    "types": [
+      "WATER",
+      "GRASS"
+    ],
+    "level": 37,
+    "signature": [
+      "GIGA_DRAIN",
+      "WATER_PULSE",
+      "LEECH_SEED"
+    ],
+    "mother": "SLOWPOKE",
+    "father": "BULBASAUR",
+    "parents": "Bulbasaur",
+    "bst": 490
+  },
+  {
+    "id": 467,
+    "species": "POLIFROST",
+    "source": "POLIWHIRL",
+    "root": "POLIWAG",
+    "base": "POLIWRATH",
+    "spark": "ICE",
+    "types": [
+      "WATER",
+      "ICE"
+    ],
+    "level": 37,
+    "signature": [
+      "ICE_PUNCH",
+      "WATER_PULSE",
+      "AVALANCHE"
+    ],
+    "mother": "POLIWAG",
+    "father": "SWINUB",
+    "parents": "Swinub",
+    "bst": 500
+  },
+  {
+    "id": 468,
+    "species": "POLIVENOM",
+    "source": "POLIWHIRL",
+    "root": "POLIWAG",
+    "base": "POLIWRATH",
+    "spark": "POISON",
+    "types": [
+      "WATER",
+      "POISON"
+    ],
+    "level": 37,
+    "signature": [
+      "POISON_JAB",
+      "WATER_PULSE",
+      "TOXIC_SPIKES"
+    ],
+    "mother": "POLIWAG",
+    "father": "EKANS",
+    "parents": "Ekans",
+    "bst": 500
+  },
+  {
+    "id": 469,
+    "species": "SCIZORN",
+    "source": "SCYTHER",
+    "root": "SCYTHER",
+    "base": "SCIZOR",
+    "spark": "FIGHTING",
+    "types": [
+      "BUG",
+      "FIGHTING"
+    ],
+    "level": 40,
+    "signature": [
+      "BRICK_BREAK",
+      "X_SCISSOR",
+      "U_TURN"
+    ],
+    "mother": "SCYTHER",
+    "father": "HERACROSS",
+    "parents": "Heracross",
+    "bst": 500
+  },
+  {
+    "id": 470,
+    "species": "SCIZUSK",
+    "source": "SCYTHER",
+    "root": "SCYTHER",
+    "base": "SCIZOR",
+    "spark": "DARK",
+    "types": [
+      "BUG",
+      "DARK"
+    ],
+    "level": 40,
+    "signature": [
+      "CRUNCH",
+      "X_SCISSOR",
+      "U_TURN"
+    ],
+    "mother": "SCYTHER",
+    "father": "MURKROW",
+    "parents": "Murkrow",
+    "bst": 500
+  },
+  {
+    "id": 471,
+    "species": "VOLTCANE",
+    "source": "GROWLITHE",
+    "root": "GROWLITHE",
+    "base": "ARCANINE",
+    "spark": "ELECTRIC",
+    "types": [
+      "FIRE",
+      "ELECTRIC"
+    ],
+    "level": 36,
+    "signature": [
+      "THUNDER_FANG",
+      "FLAMETHROWER",
+      "WILD_CHARGE"
+    ],
+    "mother": "GROWLITHE",
+    "father": "PIKACHU",
+    "parents": "Pikachu",
+    "bst": 555
+  },
+  {
+    "id": 472,
+    "species": "DRACANE",
+    "source": "GROWLITHE",
+    "root": "GROWLITHE",
+    "base": "ARCANINE",
+    "spark": "DRAGON",
+    "types": [
+      "FIRE",
+      "DRAGON"
+    ],
+    "level": 36,
+    "signature": [
+      "DRAGON_CLAW",
+      "FLAMETHROWER",
+      "DRAGON_PULSE"
+    ],
+    "mother": "GROWLITHE",
+    "father": "DRATINI",
+    "parents": "Dratini",
+    "bst": 555
+  },
+  {
+    "id": 473,
+    "species": "TERRACANE",
+    "source": "GROWLITHE",
+    "root": "GROWLITHE",
+    "base": "ARCANINE",
+    "spark": "GROUND",
+    "types": [
+      "FIRE",
+      "GROUND"
+    ],
+    "level": 36,
+    "signature": [
+      "DRILL_RUN",
+      "FLAMETHROWER",
+      "BULLDOZE"
+    ],
+    "mother": "GROWLITHE",
+    "father": "DIGLETT",
+    "parents": "Diglett",
+    "bst": 555
+  },
+  {
+    "id": 474,
+    "species": "GARDUSK",
+    "source": "KIRLIA",
+    "root": "RALTS",
+    "base": "GARDEVOIR",
+    "spark": "GHOST",
+    "types": [
+      "PSYCHIC",
+      "GHOST"
+    ],
+    "level": 30,
+    "signature": [
+      "SHADOW_BALL",
+      "PSYCHIC",
+      "HEX"
+    ],
+    "mother": "RALTS",
+    "father": "GASTLY",
+    "parents": "Gastly",
+    "bst": 518
+  },
+  {
+    "id": 475,
+    "species": "GARDTIDE",
+    "source": "KIRLIA",
+    "root": "RALTS",
+    "base": "GARDEVOIR",
+    "spark": "WATER",
+    "types": [
+      "PSYCHIC",
+      "WATER"
+    ],
+    "level": 30,
+    "signature": [
+      "WATER_PULSE",
+      "PSYCHIC",
+      "HYDRO_PUMP"
+    ],
+    "mother": "RALTS",
+    "father": "SQUIRTLE",
+    "parents": "Squirtle",
+    "bst": 518
+  },
+  {
+    "id": 476,
+    "species": "GARDFLARE",
+    "source": "KIRLIA",
+    "root": "RALTS",
+    "base": "GARDEVOIR",
+    "spark": "FIRE",
+    "types": [
+      "PSYCHIC",
+      "FIRE"
+    ],
+    "level": 30,
+    "signature": [
+      "FLAMETHROWER",
+      "PSYCHIC",
+      "WILL_O_WISP"
+    ],
+    "mother": "RALTS",
+    "father": "SLUGMA",
+    "parents": "Slugma",
+    "bst": 518
+  },
+  {
+    "id": 477,
+    "species": "MINDGAR",
+    "source": "HAUNTER",
+    "root": "GASTLY",
+    "base": "GENGAR",
+    "spark": "PSYCHIC",
+    "types": [
+      "GHOST",
+      "PSYCHIC"
+    ],
+    "level": 38,
+    "signature": [
+      "PSYCHIC",
+      "SHADOW_BALL",
+      "CALM_MIND"
+    ],
+    "mother": "GASTLY",
+    "father": "RALTS",
+    "parents": "Ralts",
+    "bst": 500
+  },
+  {
+    "id": 478,
+    "species": "TIDEGAR",
+    "source": "HAUNTER",
+    "root": "GASTLY",
+    "base": "GENGAR",
+    "spark": "WATER",
+    "types": [
+      "GHOST",
+      "WATER"
+    ],
+    "level": 38,
+    "signature": [
+      "WATER_PULSE",
+      "SHADOW_BALL",
+      "HEX"
+    ],
+    "mother": "GASTLY",
+    "father": "SQUIRTLE",
+    "parents": "Squirtle",
+    "bst": 500
+  },
+  {
+    "id": 479,
+    "species": "IRONLEM",
+    "source": "GRAVELER",
+    "root": "GEODUDE",
+    "base": "GOLEM",
+    "spark": "STEEL",
+    "types": [
+      "ROCK",
+      "STEEL"
+    ],
+    "level": 38,
+    "signature": [
+      "IRON_HEAD",
+      "ROCK_BLAST",
+      "HEAVY_SLAM"
+    ],
+    "mother": "GEODUDE",
+    "father": "SKARMORY",
+    "parents": "Skarmory",
+    "bst": 485
+  },
+  {
+    "id": 480,
+    "species": "FROSTLEM",
+    "source": "GRAVELER",
+    "root": "GEODUDE",
+    "base": "GOLEM",
+    "spark": "ICE",
+    "types": [
+      "ROCK",
+      "ICE"
+    ],
+    "level": 38,
+    "signature": [
+      "ICE_PUNCH",
+      "ROCK_BLAST",
+      "ICICLE_CRASH"
+    ],
+    "mother": "GEODUDE",
+    "father": "SNORUNT",
+    "parents": "Snorunt",
+    "bst": 485
+  },
+  {
+    "id": 481,
+    "species": "DUSKFLY",
+    "source": "VIBRAVA",
+    "root": "TRAPINCH",
+    "base": "FLYGON",
+    "spark": "DARK",
+    "types": [
+      "GROUND",
+      "DARK"
+    ],
+    "level": 45,
+    "signature": [
+      "CRUNCH",
+      "EARTHQUAKE",
+      "U_TURN"
+    ],
+    "mother": "TRAPINCH",
+    "father": "MURKROW",
+    "parents": "Murkrow",
+    "bst": 520
+  },
+  {
+    "id": 482,
+    "species": "TIDEFLY",
+    "source": "VIBRAVA",
+    "root": "TRAPINCH",
+    "base": "FLYGON",
+    "spark": "WATER",
+    "types": [
+      "GROUND",
+      "WATER"
+    ],
+    "level": 45,
+    "signature": [
+      "WATER_PULSE",
+      "EARTH_POWER",
+      "RAIN_DANCE"
+    ],
+    "mother": "TRAPINCH",
+    "father": "WINGULL",
+    "parents": "Wingull",
+    "bst": 520
+  }
+]

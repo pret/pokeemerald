@@ -105,7 +105,7 @@ static const struct CombinedMove sCombinedMoves[2] =
 #define HOENN_TO_NATIONAL(name)     [HOENN_DEX_##name - 1] = NATIONAL_DEX_##name
 
 // Assigns all species to the Hoenn Dex Index (Summary No. for Hoenn Dex)
-static const u16 sSpeciesToHoennPokedexNum[NUM_SPECIES - 1] =
+static const u16 sSpeciesToHoennPokedexNum[SPECIES_EGG - 1] =
 {
     SPECIES_TO_HOENN(BULBASAUR),
     SPECIES_TO_HOENN(IVYSAUR),
@@ -521,7 +521,7 @@ static const u16 sSpeciesToHoennPokedexNum[NUM_SPECIES - 1] =
 };
 
 // Assigns all species to the National Dex Index (Summary No. for National Dex)
-static const u16 sSpeciesToNationalPokedexNum[NUM_SPECIES - 1] =
+static const u16 sSpeciesToNationalPokedexNum[SPECIES_EGG - 1] =
 {
     SPECIES_TO_NATIONAL(BULBASAUR),
     SPECIES_TO_NATIONAL(IVYSAUR),
@@ -937,7 +937,7 @@ static const u16 sSpeciesToNationalPokedexNum[NUM_SPECIES - 1] =
 };
 
 // Assigns all Hoenn Dex Indexes to a National Dex Index
-static const u16 sHoennToNationalOrder[NUM_SPECIES - 1] =
+static const u16 sHoennToNationalOrder[SPECIES_EGG - 1] =
 {
     HOENN_TO_NATIONAL(TREECKO),
     HOENN_TO_NATIONAL(GROVYLE),
@@ -1790,6 +1790,49 @@ static const u8 sMonFrontAnimIdsTable[NUM_SPECIES - 1] =
     [SPECIES_JIRACHI - 1]     = ANIM_SWING_CONVEX,
     [SPECIES_DEOXYS - 1]      = ANIM_H_PIVOT,
     [SPECIES_CHIMECHO - 1]    = ANIM_H_SLIDE_WOBBLE,
+    [SPECIES_VENOMSCEPT - 1] = ANIM_V_SHAKE,
+    [SPECIES_IRONSCEPT - 1] = ANIM_V_SHAKE,
+    [SPECIES_VOLTBLAZE - 1] = ANIM_H_SHAKE,
+    [SPECIES_WYRMBLAZE - 1] = ANIM_H_SHAKE,
+    [SPECIES_FROSTPERT - 1] = ANIM_V_JUMPS_BIG,
+    [SPECIES_TOXIPERT - 1] = ANIM_V_JUMPS_BIG,
+    [SPECIES_FROSTVEON - 1] = ANIM_V_STRETCH,
+    [SPECIES_VERDVEON - 1] = ANIM_GROW_VIBRATE,
+    [SPECIES_DRAKEVEON - 1] = ANIM_V_SHAKE,
+    [SPECIES_METASPECTR - 1] = ANIM_V_SHAKE,
+    [SPECIES_PHANTGROSS - 1] = ANIM_V_SHAKE,
+    [SPECIES_TERRAWOOD - 1] = ANIM_H_SLIDE_SLOW,
+    [SPECIES_IRONWOOD - 1] = ANIM_H_SLIDE_SLOW,
+    [SPECIES_BRAWLAX - 1] = ANIM_SWING_CONCAVE,
+    [SPECIES_FROSTLAX - 1] = ANIM_SWING_CONCAVE,
+    [SPECIES_WOBBHAUNT - 1] = ANIM_DEEP_V_SQUISH_AND_BOUNCE,
+    [SPECIES_WOBBTIDE - 1] = ANIM_DEEP_V_SQUISH_AND_BOUNCE,
+    [SPECIES_JYNXDUSK - 1] = ANIM_V_STRETCH,
+    [SPECIES_JYNXVOLT - 1] = ANIM_V_STRETCH,
+    [SPECIES_ELECTROFLR - 1] = ANIM_FLASH_YELLOW,
+    [SPECIES_ELECTRIRON - 1] = ANIM_FLASH_YELLOW,
+    [SPECIES_MAGMAROOT - 1] = ANIM_H_SHAKE,
+    [SPECIES_MAGMADUSK - 1] = ANIM_H_SHAKE,
+    [SPECIES_EMBERWAK - 1]     = ANIM_BOUNCE_ROTATE_TO_SIDES,
+    [SPECIES_DUSKWAK - 1]     = ANIM_BOUNCE_ROTATE_TO_SIDES,
+    [SPECIES_VOLTBRO - 1]     = ANIM_SWING_CONCAVE,
+    [SPECIES_MOSSBRO - 1]     = ANIM_SWING_CONCAVE,
+    [SPECIES_POLIFROST - 1]   = ANIM_V_SHAKE_TWICE,
+    [SPECIES_POLIVENOM - 1]   = ANIM_V_SHAKE_TWICE,
+    [SPECIES_SCIZORN - 1]      = ANIM_H_VIBRATE,
+    [SPECIES_SCIZUSK - 1]      = ANIM_H_VIBRATE,
+    [SPECIES_VOLTCANE - 1]    = ANIM_H_VIBRATE,
+    [SPECIES_DRACANE - 1]    = ANIM_H_VIBRATE,
+    [SPECIES_TERRACANE - 1]    = ANIM_H_VIBRATE,
+    [SPECIES_GARDUSK - 1]   = ANIM_V_SQUISH_AND_BOUNCE,
+    [SPECIES_GARDTIDE - 1]   = ANIM_V_SQUISH_AND_BOUNCE,
+    [SPECIES_GARDFLARE - 1]   = ANIM_V_SQUISH_AND_BOUNCE,
+    [SPECIES_MINDGAR - 1]      = ANIM_GROW_IN_STAGES,
+    [SPECIES_TIDEGAR - 1]      = ANIM_GROW_IN_STAGES,
+    [SPECIES_IRONLEM - 1]       = ANIM_ROTATE_UP_SLAM_DOWN,
+    [SPECIES_FROSTLEM - 1]       = ANIM_ROTATE_UP_SLAM_DOWN,
+    [SPECIES_DUSKFLY - 1]      = ANIM_ZIGZAG_SLOW,
+    [SPECIES_TIDEFLY - 1]      = ANIM_ZIGZAG_SLOW,
 };
 
 static const u8 sMonAnimationDelayTable[NUM_SPECIES - 1] =
@@ -1849,6 +1892,11 @@ static const u8 sMonAnimationDelayTable[NUM_SPECIES - 1] =
     [SPECIES_SALAMENCE - 1]  = 70,
     [SPECIES_KYOGRE - 1]     = 60,
     [SPECIES_RAYQUAZA - 1]   = 60,
+    [SPECIES_SCIZORN - 1]     = 19,
+    [SPECIES_SCIZUSK - 1]     = 19,
+    [SPECIES_VOLTCANE - 1]   = 40,
+    [SPECIES_DRACANE - 1]   = 40,
+    [SPECIES_TERRACANE - 1]   = 40,
 };
 
 #define PP_UP_SHIFTS(val)           val,        (val) << 2,        (val) << 4,        (val) << 6
@@ -3713,6 +3761,47 @@ u32 GetMonData2(struct Pokemon *mon, s32 field) __attribute__((alias("GetMonData
  * safety we have a GetBoxMonData macro (in include/pokemon.h) which
  * dispatches to either GetBoxMonData2 or GetBoxMonData3 based on the
  * number of arguments. */
+// Eleven tag bits and five payload bits. Zero is untagged/neutral;
+// encoded real types are type + 1 (including Normal, but not Mystery).
+#define LINEAGE_TAG       0xA960
+#define LINEAGE_TAG_MASK  0xFFE0
+#define LINEAGE_CODE_MASK 0x001F
+
+STATIC_ASSERT(sizeof(struct PokemonSubstruct0) == 12, LineageGrowthSize);
+STATIC_ASSERT(offsetof(struct PokemonSubstruct0, filler) == 10, LineageGrowthOffset);
+STATIC_ASSERT(sizeof(struct BoxPokemon) == 80, LineageBoxSize);
+STATIC_ASSERT(NUM_DEX_FLAG_BYTES == 52, LegacyDexFlagAllocation);
+STATIC_ASSERT(ARRAY_COUNT(gSpeciesInfo) == NUM_SPECIES, SpeciesInfoCoverage);
+STATIC_ASSERT(ARRAY_COUNT(gEvolutionTable) == NUM_SPECIES, EvolutionSpeciesCoverage);
+STATIC_ASSERT(ARRAY_COUNT(gEvolutionTable[0]) == EVOS_PER_MON, EvolutionSlotCoverage);
+STATIC_ASSERT(NUM_SPECIES <= 512, SpeciesFitHallOfFameNineBits);
+STATIC_ASSERT(NUM_SPECIES <= SPECIES_SHINY_TAG, SpeciesBelowShinyPaletteTags);
+
+bool8 IsValidLineageType(u8 type)
+{
+    return type < NUMBER_OF_MON_TYPES && type != TYPE_MYSTERY;
+}
+
+static u8 DecodeLineageType(u16 value)
+{
+    u8 code = value & LINEAGE_CODE_MASK;
+    if ((value & LINEAGE_TAG_MASK) != LINEAGE_TAG || code == 0
+        || !IsValidLineageType(code - 1))
+        return TYPE_NONE;
+    return code - 1;
+}
+
+u8 GetMonLineageType(struct Pokemon *mon)
+{
+    return GetMonData(mon, MON_DATA_LINEAGE_TYPE);
+}
+
+void SetMonLineageType(struct Pokemon *mon, u8 type)
+{
+    if (type == TYPE_NONE || IsValidLineageType(type))
+        SetMonData(mon, MON_DATA_LINEAGE_TYPE, &type);
+}
+
 u32 GetBoxMonData3(struct BoxPokemon *boxMon, s32 field, u8 *data)
 {
     s32 i;
@@ -3834,6 +3923,9 @@ u32 GetBoxMonData3(struct BoxPokemon *boxMon, s32 field, u8 *data)
         break;
     case MON_DATA_FRIENDSHIP:
         retVal = substruct0->friendship;
+        break;
+    case MON_DATA_LINEAGE_TYPE:
+        retVal = boxMon->isBadEgg || !IS_VALID_MON_SPECIES(substruct0->species) ? TYPE_NONE : DecodeLineageType(substruct0->filler);
         break;
     case MON_DATA_MOVE1:
     case MON_DATA_MOVE2:
@@ -4223,6 +4315,15 @@ void SetBoxMonData(struct BoxPokemon *boxMon, s32 field, const void *dataArg)
         break;
     case MON_DATA_FRIENDSHIP:
         SET8(substruct0->friendship);
+        break;
+    case MON_DATA_LINEAGE_TYPE:
+        if (!boxMon->isBadEgg && IS_VALID_MON_SPECIES(substruct0->species))
+        {
+            if (*data == TYPE_NONE)
+                substruct0->filler = 0;
+            else if (IsValidLineageType(*data))
+                substruct0->filler = LINEAGE_TAG | (*data + 1);
+        }
         break;
     case MON_DATA_MOVE1:
     case MON_DATA_MOVE2:
@@ -4621,7 +4722,7 @@ void GetSpeciesName(u8 *name, u16 species)
 
     for (i = 0; i <= POKEMON_NAME_LENGTH; i++)
     {
-        if (species > NUM_SPECIES)
+        if (!IS_VALID_MON_PIC_SPECIES(species))
             name[i] = gSpeciesNames[SPECIES_NONE][i];
         else
             name[i] = gSpeciesNames[species][i];
@@ -5498,6 +5599,13 @@ u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 mode, u16 evolutionItem)
     u8 beauty = GetMonData(mon, MON_DATA_BEAUTY, 0);
     u16 upperPersonality = personality >> 16;
     u8 holdEffect;
+    u8 lineageType;
+    bool8 hasMatchingLineage = FALSE;
+
+    if (!IS_VALID_MON_SPECIES(species)
+        || GetMonData(mon, MON_DATA_SANITY_IS_BAD_EGG)
+        || GetMonData(mon, MON_DATA_IS_EGG))
+        return SPECIES_NONE;
 
     if (heldItem == ITEM_ENIGMA_BERRY)
         holdEffect = gSaveBlock1Ptr->enigmaBerry.holdEffect;
@@ -5513,6 +5621,32 @@ u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 mode, u16 evolutionItem)
     case EVO_MODE_NORMAL:
         level = GetMonData(mon, MON_DATA_LEVEL, 0);
         friendship = GetMonData(mon, MON_DATA_FRIENDSHIP, 0);
+        lineageType = GetMonLineageType(mon);
+
+        // Matching lineage branches take priority regardless of table order.
+        // A configured but not-yet-ready spark prevents the explicit default
+        // branch from stealing the evolution before its required level.
+        if (IsValidLineageType(lineageType))
+        {
+            for (i = 0; i < EVOS_PER_MON; i++)
+            {
+                const struct Evolution *evo = &gEvolutionTable[species][i];
+                if (evo->method != EVO_LEVEL_LINEAGE_TYPE
+                    || EVO_LINEAGE_TYPE(evo->param) != lineageType
+                    || EVO_LINEAGE_LEVEL(evo->param) == 0
+                    || EVO_LINEAGE_LEVEL(evo->param) > MAX_LEVEL
+                    || !IS_VALID_MON_SPECIES(evo->targetSpecies))
+                    continue;
+                hasMatchingLineage = TRUE;
+                if (level >= EVO_LINEAGE_LEVEL(evo->param))
+                    return evo->targetSpecies;
+            }
+        }
+
+        // A matching spark reserves automatic level evolution until its branch is ready.
+        // Item-use evolutions remain an explicit player choice.
+        if (hasMatchingLineage)
+            return SPECIES_NONE;
 
         for (i = 0; i < EVOS_PER_MON; i++)
         {
@@ -5530,6 +5664,13 @@ u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 mode, u16 evolutionItem)
             case EVO_FRIENDSHIP_NIGHT:
                 RtcCalcLocalTime();
                 if (gLocalTime.hours >= NIGHT_EVO_HOUR_BEGIN && gLocalTime.hours < NIGHT_EVO_HOUR_END && friendship >= FRIENDSHIP_EVO_THRESHOLD)
+                    targetSpecies = gEvolutionTable[species][i].targetSpecies;
+                break;
+            case EVO_LEVEL_DEFAULT:
+                if (!hasMatchingLineage
+                    && gEvolutionTable[species][i].param > 0
+                    && gEvolutionTable[species][i].param <= level
+                    && IS_VALID_MON_SPECIES(gEvolutionTable[species][i].targetSpecies))
                     targetSpecies = gEvolutionTable[species][i].targetSpecies;
                 break;
             case EVO_LEVEL:
@@ -5606,6 +5747,58 @@ u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 mode, u16 evolutionItem)
     return targetSpecies;
 }
 
+// Alias variant dex numbers and cries to the original species, not new save flags.
+static u16 GetVariantBaseSpecies(u16 species)
+{
+    switch (species)
+    {
+    case SPECIES_VENOMSCEPT: return SPECIES_SCEPTILE;
+    case SPECIES_IRONSCEPT: return SPECIES_SCEPTILE;
+    case SPECIES_VOLTBLAZE: return SPECIES_BLAZIKEN;
+    case SPECIES_WYRMBLAZE: return SPECIES_BLAZIKEN;
+    case SPECIES_FROSTPERT: return SPECIES_SWAMPERT;
+    case SPECIES_TOXIPERT: return SPECIES_SWAMPERT;
+    case SPECIES_FROSTVEON: return SPECIES_VAPOREON;
+    case SPECIES_VERDVEON: return SPECIES_ESPEON;
+    case SPECIES_DRAKEVEON: return SPECIES_UMBREON;
+    case SPECIES_METASPECTR: return SPECIES_METAGROSS;
+    case SPECIES_PHANTGROSS: return SPECIES_METAGROSS;
+    case SPECIES_TERRAWOOD: return SPECIES_SUDOWOODO;
+    case SPECIES_IRONWOOD: return SPECIES_SUDOWOODO;
+    case SPECIES_BRAWLAX: return SPECIES_SNORLAX;
+    case SPECIES_FROSTLAX: return SPECIES_SNORLAX;
+    case SPECIES_WOBBHAUNT: return SPECIES_WOBBUFFET;
+    case SPECIES_WOBBTIDE: return SPECIES_WOBBUFFET;
+    case SPECIES_JYNXDUSK: return SPECIES_JYNX;
+    case SPECIES_JYNXVOLT: return SPECIES_JYNX;
+    case SPECIES_ELECTROFLR: return SPECIES_ELECTABUZZ;
+    case SPECIES_ELECTRIRON: return SPECIES_ELECTABUZZ;
+    case SPECIES_MAGMAROOT: return SPECIES_MAGMAR;
+    case SPECIES_MAGMADUSK: return SPECIES_MAGMAR;
+    case SPECIES_EMBERWAK: return SPECIES_MAROWAK;
+    case SPECIES_DUSKWAK: return SPECIES_MAROWAK;
+    case SPECIES_VOLTBRO: return SPECIES_SLOWBRO;
+    case SPECIES_MOSSBRO: return SPECIES_SLOWBRO;
+    case SPECIES_POLIFROST: return SPECIES_POLIWRATH;
+    case SPECIES_POLIVENOM: return SPECIES_POLIWRATH;
+    case SPECIES_SCIZORN: return SPECIES_SCIZOR;
+    case SPECIES_SCIZUSK: return SPECIES_SCIZOR;
+    case SPECIES_VOLTCANE: return SPECIES_ARCANINE;
+    case SPECIES_DRACANE: return SPECIES_ARCANINE;
+    case SPECIES_TERRACANE: return SPECIES_ARCANINE;
+    case SPECIES_GARDUSK: return SPECIES_GARDEVOIR;
+    case SPECIES_GARDTIDE: return SPECIES_GARDEVOIR;
+    case SPECIES_GARDFLARE: return SPECIES_GARDEVOIR;
+    case SPECIES_MINDGAR: return SPECIES_GENGAR;
+    case SPECIES_TIDEGAR: return SPECIES_GENGAR;
+    case SPECIES_IRONLEM: return SPECIES_GOLEM;
+    case SPECIES_FROSTLEM: return SPECIES_GOLEM;
+    case SPECIES_DUSKFLY: return SPECIES_FLYGON;
+    case SPECIES_TIDEFLY: return SPECIES_FLYGON;
+    default: return species;
+    }
+}
+
 u16 HoennPokedexNumToSpecies(u16 hoennNum)
 {
     u16 species;
@@ -5615,10 +5808,10 @@ u16 HoennPokedexNumToSpecies(u16 hoennNum)
 
     species = 0;
 
-    while (species < (NUM_SPECIES - 1) && sSpeciesToHoennPokedexNum[species] != hoennNum)
+    while (species < (SPECIES_EGG - 1) && sSpeciesToHoennPokedexNum[species] != hoennNum)
         species++;
 
-    if (species == NUM_SPECIES - 1)
+    if (species == SPECIES_EGG - 1)
         return 0;
 
     return species + 1;
@@ -5633,10 +5826,10 @@ u16 NationalPokedexNumToSpecies(u16 nationalNum)
 
     species = 0;
 
-    while (species < (NUM_SPECIES - 1) && sSpeciesToNationalPokedexNum[species] != nationalNum)
+    while (species < (SPECIES_EGG - 1) && sSpeciesToNationalPokedexNum[species] != nationalNum)
         species++;
 
-    if (species == NUM_SPECIES - 1)
+    if (species == SPECIES_EGG - 1)
         return 0;
 
     return species + 1;
@@ -5651,10 +5844,10 @@ u16 NationalToHoennOrder(u16 nationalNum)
 
     hoennNum = 0;
 
-    while (hoennNum < (NUM_SPECIES - 1) && sHoennToNationalOrder[hoennNum] != nationalNum)
+    while (hoennNum < (SPECIES_EGG - 1) && sHoennToNationalOrder[hoennNum] != nationalNum)
         hoennNum++;
 
-    if (hoennNum == NUM_SPECIES - 1)
+    if (hoennNum == SPECIES_EGG - 1)
         return 0;
 
     return hoennNum + 1;
@@ -5662,7 +5855,8 @@ u16 NationalToHoennOrder(u16 nationalNum)
 
 u16 SpeciesToNationalPokedexNum(u16 species)
 {
-    if (!species)
+    species = GetVariantBaseSpecies(species);
+    if (!species || species >= SPECIES_EGG)
         return 0;
 
     return sSpeciesToNationalPokedexNum[species - 1];
@@ -5670,7 +5864,8 @@ u16 SpeciesToNationalPokedexNum(u16 species)
 
 u16 SpeciesToHoennPokedexNum(u16 species)
 {
-    if (!species)
+    species = GetVariantBaseSpecies(species);
+    if (!species || species >= SPECIES_EGG)
         return 0;
 
     return sSpeciesToHoennPokedexNum[species - 1];
@@ -5678,7 +5873,7 @@ u16 SpeciesToHoennPokedexNum(u16 species)
 
 u16 HoennToNationalOrder(u16 hoennNum)
 {
-    if (!hoennNum)
+    if (!hoennNum || hoennNum >= SPECIES_EGG)
         return 0;
 
     return sHoennToNationalOrder[hoennNum - 1];
@@ -5686,6 +5881,9 @@ u16 HoennToNationalOrder(u16 hoennNum)
 
 u16 SpeciesToCryId(u16 species)
 {
+    species = GetVariantBaseSpecies(species);
+    if (species >= SPECIES_EGG)
+        return 0;
     if (species <= SPECIES_CELEBI - 1)
         return species;
 
@@ -6231,10 +6429,8 @@ bool8 TryIncrementMonLevel(struct Pokemon *mon)
 u32 CanMonLearnTMHM(struct Pokemon *mon, u8 tm)
 {
     u16 species = GetMonData(mon, MON_DATA_SPECIES_OR_EGG, 0);
-    if (species == SPECIES_EGG)
-    {
+    if (!IS_VALID_MON_SPECIES(species) || tm >= NUM_TECHNICAL_MACHINES + NUM_HIDDEN_MACHINES)
         return 0;
-    }
 
     // Fewer than 64 moves, use GF's method (for matching).
     if (sizeof(struct TMHMLearnset) <= 8)
@@ -6260,10 +6456,8 @@ u32 CanMonLearnTMHM(struct Pokemon *mon, u8 tm)
 
 u32 CanSpeciesLearnTMHM(u16 species, u8 tm)
 {
-    if (species == SPECIES_EGG)
-    {
+    if (!IS_VALID_MON_SPECIES(species) || tm >= NUM_TECHNICAL_MACHINES + NUM_HIDDEN_MACHINES)
         return 0;
-    }
     // Fewer than 64 moves, use GF's method (for matching).
     if (sizeof(struct TMHMLearnset) <= 8)
     {
@@ -6330,6 +6524,8 @@ u8 GetLevelUpMovesBySpecies(u16 species, u16 *moves)
     u8 numMoves = 0;
     int i;
 
+    if (!IS_VALID_MON_SPECIES(species))
+        return 0;
     for (i = 0; i < MAX_LEVEL_UP_MOVES && gLevelUpLearnsets[species][i] != LEVEL_UP_END; i++)
          moves[numMoves++] = gLevelUpLearnsets[species][i] & LEVEL_UP_MOVE_ID;
 
@@ -6528,7 +6724,7 @@ const u32 *GetMonSpritePalFromSpeciesAndPersonality(u16 species, u32 otId, u32 p
 {
     u32 shinyValue;
 
-    if (species > NUM_SPECIES)
+    if (!IS_VALID_MON_PIC_SPECIES(species))
         return gMonPaletteTable[SPECIES_NONE].data;
 
     shinyValue = GET_SHINY_VALUE(otId, personality);

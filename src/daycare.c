@@ -1,4 +1,5 @@
 #include "global.h"
+#include <stddef.h>
 #include "pokemon.h"
 #include "battle.h"
 #include "daycare.h"
@@ -24,6 +25,24 @@
 #include "constants/region_map_sections.h"
 
 extern const struct Evolution gEvolutionTable[][EVOS_PER_MON];
+
+// Persist the egg timer in the three formerly unused DayCare tail bytes.
+// Old saves have no valid tag and start a fresh generation timer.
+#define DAYCARE_EGG_GENERATION_TAG 0xB7E1
+#define DAYCARE_EGG_STEPS_FAST 128
+#define DAYCARE_EGG_STEPS_MEDIUM 192
+
+STATIC_ASSERT(sizeof(struct DayCare) == 0x120, DayCareSizeUnchanged);
+STATIC_ASSERT(offsetof(struct DayCare, stepCounter) == 0x11C, DayCareHatchClockUnchanged);
+STATIC_ASSERT(offsetof(struct DayCare, eggGenerationSteps) == 0x11D, DayCareEggTimerOffset);
+STATIC_ASSERT(offsetof(struct DayCare, eggGenerationTag) == 0x11E, DayCareEggTagOffset);
+STATIC_ASSERT(sizeof(struct BoxPokemon) == 80, BoxPokemonSizeUnchanged);
+
+static void ResetEggGenerationTimer(struct DayCare *daycare)
+{
+    daycare->eggGenerationSteps = 0;
+    daycare->eggGenerationTag = DAYCARE_EGG_GENERATION_TAG;
+}
 
 static void ClearDaycareMonMail(struct DaycareMail *mail);
 static void SetInitialEggData(struct Pokemon *mon, u16 species, struct DayCare *daycare);
@@ -184,7 +203,10 @@ static void StorePokemonInDaycare(struct Pokemon *mon, struct DaycareMon *daycar
 static void StorePokemonInEmptyDaycareSlot(struct Pokemon *mon, struct DayCare *daycare)
 {
     s8 slotId = Daycare_FindEmptySpot(daycare);
+    if (slotId < 0)
+        return;
     StorePokemonInDaycare(mon, &daycare->mons[slotId]);
+    ResetEggGenerationTimer(daycare);
 }
 
 void StoreSelectedPokemonInDaycare(void)
@@ -275,6 +297,7 @@ static u16 TakeSelectedPokemonMonFromDaycareShiftSlots(struct DayCare *daycare, 
 {
     u16 species = TakeSelectedPokemonFromDaycare(&daycare->mons[slotId]);
     ShiftDaycareSlots(daycare);
+    ResetEggGenerationTimer(daycare);
     return species;
 }
 
@@ -373,6 +396,7 @@ static void UNUSED ClearAllDaycareData(struct DayCare *daycare)
 
     daycare->offspringPersonality = 0;
     daycare->stepCounter = 0;
+    ResetEggGenerationTimer(daycare);
 }
 
 // Determines what the species of an Egg would be based on the given species.
@@ -383,8 +407,12 @@ static u16 GetEggSpecies(u16 species)
     int i, j, k;
     bool8 found;
 
-    // Working backwards up to 5 times seems arbitrary, since the maximum number
-    // of times would only be 3 for 3-stage evolutions.
+    // Every real evolution chain is acyclic and at most eight links deep.
+    // Invalid species must not match empty evolution slots.
+    if (!IS_VALID_MON_SPECIES(species))
+        return SPECIES_NONE;
+
+    // Bound the reverse search defensively.
     for (i = 0; i < EVOS_PER_MON; i++)
     {
         found = FALSE;
@@ -443,7 +471,8 @@ static s32 GetParentToInheritNature(struct DayCare *daycare)
     }
 
     // Don't inherit nature if not holding Everstone
-    if (GetBoxMonData(&daycare->mons[parent].mon, MON_DATA_HELD_ITEM) != ITEM_EVERSTONE
+    if (parent < 0
+        || GetBoxMonData(&daycare->mons[parent].mon, MON_DATA_HELD_ITEM) != ITEM_EVERSTONE
         || Random() >= USHRT_MAX / 2)
     {
         return -1;
@@ -480,7 +509,8 @@ static void _TriggerPendingDaycareEgg(struct DayCare *daycare)
             natureTries++;
         } while (natureTries <= 2400);
 
-        daycare->offspringPersonality = personality;
+        // Zero is reserved for "no pending egg".
+        daycare->offspringPersonality = personality != 0 ? personality : 1;
     }
 
     FlagSet(FLAG_PENDING_DAYCARE_EGG);
@@ -600,30 +630,27 @@ static void InheritIVs(struct Pokemon *egg, struct DayCare *daycare)
 // the given array.
 static u8 GetEggMoves(struct Pokemon *pokemon, u16 *eggMoves)
 {
-    u16 eggMoveIdx;
-    u16 numEggMoves;
-    u16 species;
-    u16 i;
+    u32 i;
+    u8 numEggMoves = 0;
+    u16 species = GetMonData(pokemon, MON_DATA_SPECIES);
 
-    numEggMoves = 0;
-    eggMoveIdx = 0;
-    species = GetMonData(pokemon, MON_DATA_SPECIES);
-    for (i = 0; i < ARRAY_COUNT(gEggMoves) - 1; i++)
+    if (!IS_VALID_MON_SPECIES(species))
+        return 0;
+
+    for (i = 0; i < ARRAY_COUNT(gEggMoves); i++)
     {
+        if (gEggMoves[i] == EGG_MOVES_TERMINATOR)
+            return 0;
         if (gEggMoves[i] == species + EGG_MOVES_SPECIES_OFFSET)
-        {
-            eggMoveIdx = i + 1;
             break;
-        }
     }
 
-    for (i = 0; i < EGG_MOVES_ARRAY_COUNT; i++)
+    // Missing lists return zero; never read beyond the table or the buffer.
+    for (i++; i < ARRAY_COUNT(gEggMoves) && numEggMoves < EGG_MOVES_ARRAY_COUNT; i++)
     {
-        if (gEggMoves[eggMoveIdx + i] > EGG_MOVES_SPECIES_OFFSET)
+        if (gEggMoves[i] >= EGG_MOVES_SPECIES_OFFSET)
             break;
-
-        eggMoves[i] = gEggMoves[eggMoveIdx + i];
-        numEggMoves++;
+        eggMoves[numEggMoves++] = gEggMoves[i];
     }
 
     return numEggMoves;
@@ -696,8 +723,13 @@ static void BuildEggMoveset(struct Pokemon *egg, struct BoxPokemon *father, stru
             break;
         for (j = 0; j < MAX_MON_MOVES; j++)
         {
-            if (sHatchedEggFatherMoves[i] == sHatchedEggMotherMoves[j] && sHatchedEggFatherMoves[i] != MOVE_NONE)
-                sHatchedEggFinalMoves[numSharedParentMoves++] = sHatchedEggFatherMoves[i];
+            if (sHatchedEggFatherMoves[i] == sHatchedEggMotherMoves[j])
+            {
+                // Each father's move contributes at most one shared move.
+                if (numSharedParentMoves < ARRAY_COUNT(sHatchedEggFinalMoves))
+                    sHatchedEggFinalMoves[numSharedParentMoves++] = sHatchedEggFatherMoves[i];
+                break;
+            }
         }
     }
 
@@ -720,7 +752,7 @@ static void BuildEggMoveset(struct Pokemon *egg, struct BoxPokemon *father, stru
 static void RemoveEggFromDayCare(struct DayCare *daycare)
 {
     daycare->offspringPersonality = 0;
-    daycare->stepCounter = 0;
+    ResetEggGenerationTimer(daycare);
 }
 
 void RejectEggFromDayCare(void)
@@ -801,6 +833,91 @@ static u16 DetermineEggSpeciesAndParentSlots(struct DayCare *daycare, u8 *parent
     return eggSpecies;
 }
 
+// Use the actual parents' current species, not the baby's type or an
+// inherited spark from a previous generation. Ditto never contributes a type.
+static u8 GetDaycareLineageType(struct DayCare *daycare)
+{
+    u16 species[DAYCARE_MON_COUNT];
+    u8 i, mother, father, primary, secondary;
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        species[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES);
+        if (!IS_VALID_MON_SPECIES(species[i])
+            || GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SANITY_IS_BAD_EGG)
+            || GetBoxMonData(&daycare->mons[i].mon, MON_DATA_IS_EGG))
+            return TYPE_NONE;
+    }
+
+    if (species[0] == SPECIES_DITTO || species[1] == SPECIES_DITTO)
+    {
+        i = species[0] == SPECIES_DITTO ? 1 : 0;
+        if (species[i] == SPECIES_DITTO)
+            return TYPE_NONE;
+        primary = gSpeciesInfo[species[i]].types[0];
+        secondary = gSpeciesInfo[species[i]].types[1];
+        return secondary != primary && IsValidLineageType(secondary) ? secondary : TYPE_NONE;
+    }
+
+    mother = GetBoxMonGender(&daycare->mons[0].mon) == MON_FEMALE ? 0 : 1;
+    father = mother ^ 1;
+    if (GetBoxMonGender(&daycare->mons[mother].mon) != MON_FEMALE
+        || GetBoxMonGender(&daycare->mons[father].mon) != MON_MALE)
+        return TYPE_NONE;
+    primary = gSpeciesInfo[species[father]].types[0];
+    secondary = gSpeciesInfo[species[father]].types[1];
+    if ((primary == gSpeciesInfo[species[mother]].types[0]
+        || primary == gSpeciesInfo[species[mother]].types[1])
+        && secondary != primary && IsValidLineageType(secondary))
+        return secondary;
+    return IsValidLineageType(primary) ? primary : TYPE_NONE;
+}
+
+static const u8 sLineageHintNormal[] = _("It has a gentle pulse.");
+static const u8 sLineageHintFighting[] = _("It gives a spirited jolt!");
+static const u8 sLineageHintFlying[] = _("It feels light as a feather.");
+static const u8 sLineageHintPoison[] = _("It has a strange tingle.");
+static const u8 sLineageHintGround[] = _("It feels solid and steady.");
+static const u8 sLineageHintRock[] = _("Its shell feels like stone.");
+static const u8 sLineageHintBug[] = _("It has a tiny twitch.");
+static const u8 sLineageHintGhost[] = _("A chill runs down my spine.");
+static const u8 sLineageHintSteel[] = _("Its shell has a metallic sheen.");
+static const u8 sLineageHintFire[] = _("The Egg radiates warmth.");
+static const u8 sLineageHintWater[] = _("It feels cool and refreshing.");
+static const u8 sLineageHintGrass[] = _("It smells faintly of leaves.");
+static const u8 sLineageHintElectric[] = _("A faint static crackle!");
+static const u8 sLineageHintPsychic[] = _("I sense a strange presence.");
+static const u8 sLineageHintIce[] = _("A faint frost chills the shell.");
+static const u8 sLineageHintDragon[] = _("It has a powerful pulse!");
+static const u8 sLineageHintDark[] = _("Its energy feels mysterious.");
+static const u8 sLineageHintNeutral[] = _("It feels like an ordinary Egg.");
+
+static const u8 *const sLineageHints[NUMBER_OF_MON_TYPES] =
+{
+    [TYPE_NORMAL] = sLineageHintNormal,
+    [TYPE_FIGHTING] = sLineageHintFighting,
+    [TYPE_FLYING] = sLineageHintFlying,
+    [TYPE_POISON] = sLineageHintPoison,
+    [TYPE_GROUND] = sLineageHintGround,
+    [TYPE_ROCK] = sLineageHintRock,
+    [TYPE_BUG] = sLineageHintBug,
+    [TYPE_GHOST] = sLineageHintGhost,
+    [TYPE_STEEL] = sLineageHintSteel,
+    [TYPE_FIRE] = sLineageHintFire,
+    [TYPE_WATER] = sLineageHintWater,
+    [TYPE_GRASS] = sLineageHintGrass,
+    [TYPE_ELECTRIC] = sLineageHintElectric,
+    [TYPE_PSYCHIC] = sLineageHintPsychic,
+    [TYPE_ICE] = sLineageHintIce,
+    [TYPE_DRAGON] = sLineageHintDragon,
+    [TYPE_DARK] = sLineageHintDark,
+};
+
+static void BufferEggLineageHint(struct Pokemon *egg)
+{
+    u8 type = GetMonLineageType(egg);
+    StringCopy(gStringVar4, IsValidLineageType(type) ? sLineageHints[type] : sLineageHintNeutral);
+}
+
 static void _GiveEggFromDaycare(struct DayCare *daycare)
 {
     struct Pokemon egg;
@@ -823,6 +940,7 @@ static void _GiveEggFromDaycare(struct DayCare *daycare)
     CompactPartySlots();
     CalculatePlayerPartyCount();
     RemoveEggFromDayCare(daycare);
+    BufferEggLineageHint(&egg);
 }
 
 void CreateEgg(struct Pokemon *mon, u16 species, bool8 setHotSpringsLocation)
@@ -834,6 +952,8 @@ void CreateEgg(struct Pokemon *mon, u16 species, bool8 setHotSpringsLocation)
     u8 isEgg;
 
     CreateMon(mon, species, EGG_HATCH_LEVEL, USE_RANDOM_IVS, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    // Gift eggs have no actual parents; never infer a spark.
+    SetMonLineageType(mon, TYPE_NONE);
     metLevel = 0;
     ball = ITEM_POKE_BALL;
     language = LANGUAGE_JAPANESE;
@@ -861,6 +981,7 @@ static void SetInitialEggData(struct Pokemon *mon, u16 species, struct DayCare *
 
     personality = daycare->offspringPersonality;
     CreateMon(mon, species, EGG_HATCH_LEVEL, USE_RANDOM_IVS, TRUE, personality, OT_ID_PLAYER_ID, 0);
+    SetMonLineageType(mon, GetDaycareLineageType(daycare));
     metLevel = 0;
     ball = ITEM_POKE_BALL;
     language = LANGUAGE_JAPANESE;
@@ -876,55 +997,78 @@ void GiveEggFromDaycare(void)
     _GiveEggFromDaycare(&gSaveBlock1Ptr->daycare);
 }
 
+// Generation is independent of each parent's accumulated experience and
+// the party's hatch clock. Compatibility controls the deterministic interval.
+static void TryProduceDaycareEgg(struct DayCare *daycare)
+{
+    u8 steps, compatibility;
+
+    if (daycare->eggGenerationTag != DAYCARE_EGG_GENERATION_TAG)
+        ResetEggGenerationTimer(daycare);
+    if (daycare->offspringPersonality != 0)
+        return;
+
+    steps = ++daycare->eggGenerationSteps;
+    if (steps != DAYCARE_EGG_STEPS_FAST && steps != DAYCARE_EGG_STEPS_MEDIUM && steps != 0)
+        return;
+
+    compatibility = GetDaycareCompatibilityScore(daycare);
+    if ((steps == DAYCARE_EGG_STEPS_FAST && compatibility == PARENTS_MAX_COMPATIBILITY)
+        || (steps == DAYCARE_EGG_STEPS_MEDIUM && compatibility >= PARENTS_MED_COMPATIBILITY)
+        || (steps == 0 && compatibility > PARENTS_INCOMPATIBLE))
+        _TriggerPendingDaycareEgg(daycare);
+}
+
 static bool8 TryProduceOrHatchEgg(struct DayCare *daycare)
 {
-    u32 i, validEggs = 0;
+    u32 i, depositedMons = 0;
+    u8 readySlot = PARTY_SIZE;
+    bool8 hatchTick;
+    u8 toSub;
 
     for (i = 0; i < DAYCARE_MON_COUNT; i++)
     {
         if (GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SANITY_HAS_SPECIES))
-            daycare->mons[i].steps++, validEggs++;
+            daycare->mons[i].steps++, depositedMons++;
     }
 
-    // Check if an egg should be produced
-    if (daycare->offspringPersonality == 0 && validEggs == DAYCARE_MON_COUNT && (daycare->mons[1].steps & 0xFF) == 0xFF)
-    {
-        u8 compatibility = GetDaycareCompatibilityScore(daycare);
-        if (compatibility > (Random() * 100u) / USHRT_MAX)
-            TriggerPendingDaycareEgg();
-    }
+    if (depositedMons == DAYCARE_MON_COUNT)
+        TryProduceDaycareEgg(daycare);
+    else
+        ResetEggGenerationTimer(daycare);
 
-    // Try to hatch Egg
-    if (++daycare->stepCounter == 255)
+    // The u8 clock wraps every 256 walking steps. Apply hatch progress to
+    // all eggs before selecting one to hatch, including simultaneous eggs.
+    hatchTick = (++daycare->stepCounter == 0);
+    toSub = hatchTick ? GetEggCyclesToSubtract() : 0;
+    for (i = 0; i < gPlayerPartyCount && i < PARTY_SIZE; i++)
     {
-        u32 eggCycles;
-        u8 toSub = GetEggCyclesToSubtract();
+        u8 eggCycles, decrement;
+        if (!GetMonData(&gPlayerParty[i], MON_DATA_SANITY_IS_EGG))
+            continue;
+        if (!GetMonData(&gPlayerParty[i], MON_DATA_IS_EGG)
+            || GetMonData(&gPlayerParty[i], MON_DATA_SANITY_IS_BAD_EGG))
+            continue;
 
-        for (i = 0; i < gPlayerPartyCount; i++)
+        eggCycles = GetMonData(&gPlayerParty[i], MON_DATA_FRIENDSHIP);
+        if (hatchTick && eggCycles != 0)
         {
-            if (!GetMonData(&gPlayerParty[i], MON_DATA_IS_EGG))
-                continue;
-            if (GetMonData(&gPlayerParty[i], MON_DATA_SANITY_IS_BAD_EGG))
-                continue;
-
-            eggCycles = GetMonData(&gPlayerParty[i], MON_DATA_FRIENDSHIP);
-            if (eggCycles != 0)
-            {
-                if (eggCycles >= toSub)
-                    eggCycles -= toSub;
-                else
-                    eggCycles -= 1;
-
-                SetMonData(&gPlayerParty[i], MON_DATA_FRIENDSHIP, &eggCycles);
-            }
-            else
-            {
-                gSpecialVar_0x8004 = i;
-                return TRUE;
-            }
+            // Eggs already saved before the patch may have the old, larger
+            // friendship counter. Retain the previous 3/6 rate above four.
+            decrement = eggCycles > 4 ? toSub * 3 : toSub;
+            eggCycles = eggCycles > decrement ? eggCycles - decrement : 0;
+            SetMonData(&gPlayerParty[i], MON_DATA_FRIENDSHIP, &eggCycles);
         }
+
+        if (eggCycles == 0 && readySlot == PARTY_SIZE)
+            readySlot = i;
     }
 
+    if (readySlot != PARTY_SIZE)
+    {
+        gSpecialVar_0x8004 = readySlot;
+        return TRUE;
+    }
     return FALSE;
 }
 
@@ -1004,7 +1148,9 @@ static bool8 EggGroupsOverlap(u16 *eggGroups1, u16 *eggGroups2)
     {
         for (j = 0; j < EGG_GROUPS_PER_MON; j++)
         {
-            if (eggGroups1[i] == eggGroups2[j])
+            if (eggGroups1[i] >= EGG_GROUP_BEAST
+                && eggGroups1[i] <= EGG_GROUP_SKY_SHELL
+                && eggGroups1[i] == eggGroups2[j])
                 return TRUE;
         }
     }
@@ -1025,6 +1171,10 @@ static u8 GetDaycareCompatibilityScore(struct DayCare *daycare)
         u32 personality;
 
         species[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES);
+        if (!IS_VALID_MON_SPECIES(species[i])
+            || GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SANITY_IS_BAD_EGG)
+            || GetBoxMonData(&daycare->mons[i].mon, MON_DATA_IS_EGG))
+            return PARENTS_INCOMPATIBLE;
         trainerIds[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_OT_ID);
         personality = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_PERSONALITY);
         genders[i] = GetGenderFromSpeciesAndPersonality(species[i], personality);
@@ -1033,7 +1183,7 @@ static u8 GetDaycareCompatibilityScore(struct DayCare *daycare)
     }
 
     // check unbreedable egg group
-    if (eggGroups[0][0] == EGG_GROUP_NO_EGGS_DISCOVERED || eggGroups[1][0] == EGG_GROUP_NO_EGGS_DISCOVERED)
+    if (eggGroups[0][0] == EGG_GROUP_UNDISCOVERED || eggGroups[1][0] == EGG_GROUP_UNDISCOVERED)
         return PARENTS_INCOMPATIBLE;
     // two Ditto can't breed
     if (eggGroups[0][0] == EGG_GROUP_DITTO && eggGroups[1][0] == EGG_GROUP_DITTO)
