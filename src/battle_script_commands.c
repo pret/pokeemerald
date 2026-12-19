@@ -1779,6 +1779,84 @@ static bool8 IsStadiumSignatureMove(void)
     }
 }
 
+static u16 GetStadiumPinchBGM(u16 trainerId)
+{
+    switch (trainerId)
+    {
+    case TRAINER_WALLACE:
+        return MUS_VS_RAYQUAZA;
+    case TRAINER_SIDNEY:
+    case TRAINER_PHOEBE:
+    case TRAINER_GLACIA:
+    case TRAINER_DRAKE:
+    case TRAINER_ARCHIE:
+    case TRAINER_MAXIE_MAGMA_HIDEOUT:
+    case TRAINER_MAXIE_MT_CHIMNEY:
+    case TRAINER_MAXIE_MOSSDEEP:
+        return MUS_VS_CHAMPION;
+    default:
+        return MUS_VS_FRONTIER_BRAIN;
+    }
+}
+
+static bool8 IsQuadResistMove(u16 move, u8 battlerTarget)
+{
+    u8 moveType = gBattleMoves[move].type;
+    u8 type1 = gBattleMons[battlerTarget].types[0];
+    u8 type2 = gBattleMons[battlerTarget].types[1];
+    u8 notVeryCount = 0;
+    s32 i = 0;
+
+    if (type1 == type2)
+        return FALSE;
+
+    while (TYPE_EFFECT_ATK_TYPE(i) != TYPE_ENDTABLE)
+    {
+        if (TYPE_EFFECT_ATK_TYPE(i) == TYPE_FORESIGHT)
+            break;
+        if (TYPE_EFFECT_ATK_TYPE(i) == moveType)
+        {
+            u8 defType = TYPE_EFFECT_DEF_TYPE(i);
+            u8 mult = TYPE_EFFECT_MULTIPLIER(i);
+
+            if (defType == type1 || defType == type2)
+            {
+                if (mult == TYPE_MUL_SUPER_EFFECTIVE || mult == TYPE_MUL_NO_EFFECT)
+                    return FALSE;
+                if (mult == TYPE_MUL_NOT_EFFECTIVE)
+                    notVeryCount++;
+            }
+        }
+        i += 3;
+    }
+    return notVeryCount >= 2;
+}
+
+static void PlayStadiumSignatureStinger(u16 move)
+{
+    if (!StadiumPresentationEnabled() || (gHitMarker & HITMARKER_NO_ANIMATIONS))
+        return;
+
+    switch (move)
+    {
+    case MOVE_U_TURN:
+    case MOVE_TOXIC_SPIKES:
+        PlaySE(SE_RG_CARD_FLIP);
+        break;
+    case MOVE_LEAF_BLADE:
+    case MOVE_BLAZE_KICK:
+    case MOVE_MUDDY_WATER:
+    case MOVE_METEOR_MASH:
+    case MOVE_PSYCHO_BOOST:
+    case MOVE_X_SCISSOR:
+    case MOVE_DRAGON_PULSE:
+    case MOVE_SHADOW_CLAW:
+    case MOVE_ICICLE_CRASH:
+        PlaySE(SE_SUCCESS);
+        break;
+    }
+}
+
 static bool8 QueueStadiumReaction(u8 reaction)
 {
     // A reaction must never overflow the existing script stack.
@@ -1837,6 +1915,7 @@ static void Cmd_attackanimation(void)
             }
 
             BtlController_EmitMoveAnimation(B_COMM_TO_CONTROLLER, gCurrentMove, gBattleScripting.animTurn, gBattleMovePower, gBattleMoveDamage, gBattleMons[gBattlerAttacker].friendship, &gDisableStructs[gBattlerAttacker], multihit);
+            PlayStadiumSignatureStinger(gCurrentMove);
             gBattleScripting.animTurn++;
             gBattleScripting.animTargetsHit++;
             MarkBattlerForControllerExec(gBattlerAttacker);
@@ -2048,9 +2127,23 @@ static void Cmd_datahpupdate(void)
          && QueueStadiumReaction(STADIUM_REACTION_BIG_HIT))
             return;
 
+        if ((StadiumCountOpponentMons() == 1 || gBattlerPartyIndexes[gActiveBattler] == StadiumCountTotalOpponentMons() - 1)
+         && oldHp * 2 > gBattleMons[gActiveBattler].maxHP
+         && gBattleMons[gActiveBattler].hp * 2 <= gBattleMons[gActiveBattler].maxHP
+         && QueueStadiumReaction(STADIUM_REACTION_MID_BATTLE))
+            return;
+
         if (oldHp * 4 > gBattleMons[gActiveBattler].maxHP
          && gBattleMons[gActiveBattler].hp * 4 <= gBattleMons[gActiveBattler].maxHP)
             QueueStadiumReaction(STADIUM_REACTION_LOW_HP);
+    }
+    else if (directHit && GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER
+          && oldHp > 0 && gBattleMons[gActiveBattler].hp > 0
+          && gBattleMons[gActiveBattler].hp * 10 <= gBattleMons[gActiveBattler].maxHP
+          && GetBattlerSide(gBattlerAttacker) == B_SIDE_OPPONENT
+          && IsStadiumBossBattle())
+    {
+        QueueStadiumReaction(STADIUM_REACTION_MOMENTUM);
     }
 }
 
@@ -2222,6 +2315,15 @@ static void Cmd_resultmessage(void)
         PrepareStringBattle(stringId, gBattlerAttacker);
 
     gBattlescriptCurrInstr++;
+
+    if (IsStadiumBossBattle()
+     && GetBattlerSide(gBattlerAttacker) == B_SIDE_OPPONENT
+     && GetBattlerSide(gBattlerTarget) == B_SIDE_PLAYER)
+    {
+        if ((gMoveResultFlags & MOVE_RESULT_DOESNT_AFFECT_FOE)
+         || ((gMoveResultFlags & MOVE_RESULT_NOT_VERY_EFFECTIVE) && IsQuadResistMove(gCurrentMove, gBattlerTarget)))
+            QueueStadiumReaction(STADIUM_REACTION_WALL_RESIST);
+    }
 }
 
 static void Cmd_printstring(void)
@@ -2237,6 +2339,22 @@ static void Cmd_printstring(void)
          && QueueStadiumReaction(STADIUM_REACTION_LAST_MON))
             return;
 
+        if (var == STRINGID_SWITCHINMON
+         && GetBattlerSide(gBattleScripting.battler) == B_SIDE_PLAYER
+         && IsStadiumBossBattle()
+         && IsLineageVariantSpecies(gBattleMons[gBattleScripting.battler].species)
+         && QueueStadiumReaction(STADIUM_REACTION_VARIANT_REVEAL))
+        {
+            PlaySE(SE_SHINY);
+            return;
+        }
+
+        if ((var == STRINGID_TOXICSPIKESSCATTERED || (gCurrentMove == MOVE_U_TURN && var == STRINGID_SWITCHINMON))
+         && GetBattlerSide(gBattlerAttacker) == B_SIDE_PLAYER
+         && IsStadiumBossBattle()
+         && QueueStadiumReaction(STADIUM_REACTION_MOMENTUM))
+            return;
+
         if ((var == STRINGID_ATTACKERFAINTED && GetBattlerSide(gBattlerAttacker) == B_SIDE_OPPONENT)
          || (var == STRINGID_TARGETFAINTED && GetBattlerSide(gBattlerTarget) == B_SIDE_OPPONENT))
         {
@@ -2247,6 +2365,10 @@ static void Cmd_printstring(void)
                 return;
 
             if (gBattleResults.opponentFaintCounter == 1 && QueueStadiumReaction(STADIUM_REACTION_BIG_HIT))
+                return;
+
+            if (StadiumCountTotalOpponentMons() >= 4 && StadiumCountOpponentMons() == 2
+             && QueueStadiumReaction(STADIUM_REACTION_MID_BATTLE))
                 return;
         }
 
@@ -4852,6 +4974,11 @@ static void Cmd_switchinanim(void)
     {
         PlaySE(SE_PIN);
         gBattleStruct->stadiumLastMonSound = TRUE;
+        if (IsStadiumBossBattle() && !gBattleStruct->stadiumPinchBgmPlayed)
+        {
+            gBattleStruct->stadiumPinchBgmPlayed = TRUE;
+            PlayBGM(GetStadiumPinchBGM(gTrainerBattleOpponent_A));
+        }
     }
 
     BtlController_EmitSwitchInAnim(B_COMM_TO_CONTROLLER, gBattlerPartyIndexes[gActiveBattler], gBattlescriptCurrInstr[2]);

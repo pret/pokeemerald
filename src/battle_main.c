@@ -3765,7 +3765,27 @@ static void BattleIntroPrintPlayerSendsOut(void)
         }
 
         if (!(gBattleTypeFlags & BATTLE_TYPE_SAFARI))
-            PrepareStringBattle(STRINGID_INTROSENDOUT, GetBattlerAtPosition(position));
+        {
+            u8 playerBattler = GetBattlerAtPosition(position);
+            u8 partnerBattler = (gBattleTypeFlags & BATTLE_TYPE_DOUBLE) ? GetBattlerAtPosition(B_POSITION_PLAYER_RIGHT) : playerBattler;
+
+            if ((IsLineageVariantSpecies(gBattleMons[playerBattler].species)
+              || IsLineageVariantSpecies(gBattleMons[partnerBattler].species))
+             && !(gBattleStruct->stadiumReactionMask & (1 << STADIUM_REACTION_VARIANT_REVEAL))
+             && TryStadiumTrainerReaction(STADIUM_REACTION_VARIANT_REVEAL))
+            {
+                PlaySE(SE_SHINY);
+                PrepareStringBattle(STRINGID_STADIUM_REACTION, GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT));
+                gBattleStruct->stadiumIntroDelay = STADIUM_REACTION_HOLD_FRAMES;
+                return;
+            }
+            if (gBattleStruct->stadiumIntroDelay != 0)
+            {
+                gBattleStruct->stadiumIntroDelay--;
+                return;
+            }
+            PrepareStringBattle(STRINGID_INTROSENDOUT, playerBattler);
+        }
 
         gBattleMainFunc = BattleIntroPlayer1SendsOutMonAnimation;
     }

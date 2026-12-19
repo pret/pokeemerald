@@ -72,9 +72,19 @@ static const u8 sStadiumWallace[] = _("Let the show begin!");
 static const u8 sStadiumWally[] = _("I won't hold back!");
 static const u8 sStadiumArchie[] = _("Make some waves!");
 static const u8 sStadiumMaxie[] = _("Show our strength!");
+static const u8 sStadiumBrendan[] = _("Let's see how strong you got!");
+static const u8 sStadiumMay[] = _("Show me what you've learned!");
 static const u8 sStadiumLast[] = _("One last chance!");
 static const u8 sStadiumBigHit[] = _("What a hit!");
 static const u8 sStadiumLowHP[] = _("Hang in there!");
+static const u8 sStadiumVariantReveal[] = _("What kind of POKéMON is that?!");
+static const u8 sStadiumVariantRevealPro[] = _("A rare lineage...! Stay focused!");
+static const u8 sStadiumMidBattle[] = _("Alright, I'm done holding back!");
+static const u8 sStadiumMidBattleNorman[] = _("Now the real match begins!");
+static const u8 sStadiumMidBattleWallace[] = _("Watch the tide turn!");
+static const u8 sStadiumMidBattleRival[] = _("I'm giving it everything now!");
+static const u8 sStadiumWallResist[] = _("What?! It didn't even flinch!");
+static const u8 sStadiumMomentum[] = _("It's still standing?!");
 static const u8 sStadiumEmpty[] = _("");
 static const u8 sText_ItemsProhibitedInOfficialMatches[] = _("Items are prohibited in\nofficial matches!\p");
 static const u8 sText_StadiumPostBattleHeal[] = _("Your POKéMON were restored\nto full health!\p");
@@ -86,28 +96,31 @@ struct StadiumTrainerReactions
     const u8 *lines[STADIUM_REACTION_COUNT];
 };
 
-#define REACTIONS(id, intro) { id, { intro, sStadiumLast, sStadiumBigHit, sStadiumLowHP } }
+#define REACTIONS(id, intro, variantLine, midLine) \
+    { id, { intro, sStadiumLast, sStadiumBigHit, sStadiumLowHP, variantLine, midLine, sStadiumWallResist, sStadiumMomentum } }
 static const struct StadiumTrainerReactions sStadiumTrainerReactions[] =
 {
-    REACTIONS(TRAINER_ROXANNE_1, sStadiumRoxanne),
-    REACTIONS(TRAINER_BRAWLY_1, sStadiumBrawly),
-    REACTIONS(TRAINER_WATTSON_1, sStadiumWattson),
-    REACTIONS(TRAINER_FLANNERY_1, sStadiumFlannery),
-    REACTIONS(TRAINER_NORMAN_1, sStadiumNorman),
-    REACTIONS(TRAINER_WINONA_1, sStadiumWinona),
-    REACTIONS(TRAINER_TATE_AND_LIZA_1, sStadiumTwins),
-    REACTIONS(TRAINER_JUAN_1, sStadiumJuan),
-    REACTIONS(TRAINER_SIDNEY, sStadiumSidney),
-    REACTIONS(TRAINER_PHOEBE, sStadiumPhoebe),
-    REACTIONS(TRAINER_GLACIA, sStadiumGlacia),
-    REACTIONS(TRAINER_DRAKE, sStadiumDrake),
-    REACTIONS(TRAINER_WALLACE, sStadiumWallace),
-    REACTIONS(TRAINER_WALLY_MAUVILLE, sStadiumWally),
-    REACTIONS(TRAINER_WALLY_VR_1, sStadiumWally),
-    REACTIONS(TRAINER_ARCHIE, sStadiumArchie),
-    REACTIONS(TRAINER_MAXIE_MAGMA_HIDEOUT, sStadiumMaxie),
-    REACTIONS(TRAINER_MAXIE_MT_CHIMNEY, sStadiumMaxie),
-    REACTIONS(TRAINER_MAXIE_MOSSDEEP, sStadiumMaxie),
+    REACTIONS(TRAINER_ROXANNE_1, sStadiumRoxanne, sStadiumVariantReveal, sStadiumMidBattle),
+    REACTIONS(TRAINER_BRAWLY_1, sStadiumBrawly, sStadiumVariantReveal, sStadiumMidBattle),
+    REACTIONS(TRAINER_WATTSON_1, sStadiumWattson, sStadiumVariantReveal, sStadiumMidBattle),
+    REACTIONS(TRAINER_FLANNERY_1, sStadiumFlannery, sStadiumVariantReveal, sStadiumMidBattle),
+    REACTIONS(TRAINER_NORMAN_1, sStadiumNorman, sStadiumVariantRevealPro, sStadiumMidBattleNorman),
+    REACTIONS(TRAINER_WINONA_1, sStadiumWinona, sStadiumVariantRevealPro, sStadiumMidBattle),
+    REACTIONS(TRAINER_TATE_AND_LIZA_1, sStadiumTwins, sStadiumVariantRevealPro, sStadiumMidBattle),
+    REACTIONS(TRAINER_JUAN_1, sStadiumJuan, sStadiumVariantRevealPro, sStadiumMidBattle),
+    REACTIONS(TRAINER_SIDNEY, sStadiumSidney, sStadiumVariantRevealPro, sStadiumMidBattle),
+    REACTIONS(TRAINER_PHOEBE, sStadiumPhoebe, sStadiumVariantRevealPro, sStadiumMidBattle),
+    REACTIONS(TRAINER_GLACIA, sStadiumGlacia, sStadiumVariantRevealPro, sStadiumMidBattle),
+    REACTIONS(TRAINER_DRAKE, sStadiumDrake, sStadiumVariantRevealPro, sStadiumMidBattle),
+    REACTIONS(TRAINER_WALLACE, sStadiumWallace, sStadiumVariantRevealPro, sStadiumMidBattleWallace),
+    REACTIONS(TRAINER_WALLY_MAUVILLE, sStadiumWally, sStadiumVariantReveal, sStadiumMidBattleRival),
+    REACTIONS(TRAINER_WALLY_VR_1, sStadiumWally, sStadiumVariantRevealPro, sStadiumMidBattleRival),
+    REACTIONS(TRAINER_BRENDAN_ROUTE_103_MUDKIP, sStadiumBrendan, sStadiumVariantReveal, sStadiumMidBattleRival),
+    REACTIONS(TRAINER_MAY_ROUTE_103_MUDKIP, sStadiumMay, sStadiumVariantReveal, sStadiumMidBattleRival),
+    REACTIONS(TRAINER_ARCHIE, sStadiumArchie, sStadiumVariantRevealPro, sStadiumMidBattle),
+    REACTIONS(TRAINER_MAXIE_MAGMA_HIDEOUT, sStadiumMaxie, sStadiumVariantRevealPro, sStadiumMidBattle),
+    REACTIONS(TRAINER_MAXIE_MT_CHIMNEY, sStadiumMaxie, sStadiumVariantRevealPro, sStadiumMidBattle),
+    REACTIONS(TRAINER_MAXIE_MOSSDEEP, sStadiumMaxie, sStadiumVariantRevealPro, sStadiumMidBattle),
 };
 #undef REACTIONS
 
@@ -125,6 +138,44 @@ static const struct StadiumTrainerReactions *GetStadiumTrainerReactions(void)
     if (trainerId >= TRAINER_WALLY_VR_2 && trainerId <= TRAINER_WALLY_VR_5)
         trainerId = TRAINER_WALLY_VR_1;
 
+    switch (trainerId)
+    {
+    case TRAINER_BRENDAN_ROUTE_103_MUDKIP:
+    case TRAINER_BRENDAN_ROUTE_110_MUDKIP:
+    case TRAINER_BRENDAN_ROUTE_119_MUDKIP:
+    case TRAINER_BRENDAN_ROUTE_103_TREECKO:
+    case TRAINER_BRENDAN_ROUTE_110_TREECKO:
+    case TRAINER_BRENDAN_ROUTE_119_TREECKO:
+    case TRAINER_BRENDAN_ROUTE_103_TORCHIC:
+    case TRAINER_BRENDAN_ROUTE_110_TORCHIC:
+    case TRAINER_BRENDAN_ROUTE_119_TORCHIC:
+    case TRAINER_BRENDAN_RUSTBORO_TREECKO:
+    case TRAINER_BRENDAN_RUSTBORO_MUDKIP:
+    case TRAINER_BRENDAN_RUSTBORO_TORCHIC:
+    case TRAINER_BRENDAN_LILYCOVE_MUDKIP:
+    case TRAINER_BRENDAN_LILYCOVE_TREECKO:
+    case TRAINER_BRENDAN_LILYCOVE_TORCHIC:
+        trainerId = TRAINER_BRENDAN_ROUTE_103_MUDKIP;
+        break;
+    case TRAINER_MAY_ROUTE_103_MUDKIP:
+    case TRAINER_MAY_ROUTE_110_MUDKIP:
+    case TRAINER_MAY_ROUTE_119_MUDKIP:
+    case TRAINER_MAY_ROUTE_103_TREECKO:
+    case TRAINER_MAY_ROUTE_110_TREECKO:
+    case TRAINER_MAY_ROUTE_119_TREECKO:
+    case TRAINER_MAY_ROUTE_103_TORCHIC:
+    case TRAINER_MAY_ROUTE_110_TORCHIC:
+    case TRAINER_MAY_ROUTE_119_TORCHIC:
+    case TRAINER_MAY_RUSTBORO_MUDKIP:
+    case TRAINER_MAY_RUSTBORO_TREECKO:
+    case TRAINER_MAY_RUSTBORO_TORCHIC:
+    case TRAINER_MAY_LILYCOVE_MUDKIP:
+    case TRAINER_MAY_LILYCOVE_TREECKO:
+    case TRAINER_MAY_LILYCOVE_TORCHIC:
+        trainerId = TRAINER_MAY_ROUTE_103_MUDKIP;
+        break;
+    }
+
     for (i = 0; i < ARRAY_COUNT(sStadiumTrainerReactions); i++)
     {
         if (sStadiumTrainerReactions[i].trainerId == trainerId)
@@ -136,8 +187,12 @@ static const struct StadiumTrainerReactions *GetStadiumTrainerReactions(void)
 bool8 TryStadiumTrainerReaction(u8 reaction)
 {
     const struct StadiumTrainerReactions *trainer;
+    u16 turnTag = (u16)(gBattleResults.battleTurnCounter + 1);
 
     if (reaction >= STADIUM_REACTION_COUNT || (gBattleStruct->stadiumReactionMask & (1 << reaction)))
+        return FALSE;
+
+    if (reaction != STADIUM_REACTION_INTRO && gBattleStruct->stadiumReactionTurn == turnTag)
         return FALSE;
 
     trainer = GetStadiumTrainerReactions();
@@ -146,6 +201,8 @@ bool8 TryStadiumTrainerReaction(u8 reaction)
 
     gBattleStruct->stadiumReactionMask |= 1 << reaction;
     gBattleStruct->stadiumReaction = reaction;
+    if (reaction != STADIUM_REACTION_INTRO)
+        gBattleStruct->stadiumReactionTurn = turnTag;
     return TRUE;
 }
 

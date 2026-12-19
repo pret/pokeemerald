@@ -986,6 +986,25 @@ u8 StadiumCountOpponentMons(void)
     return count;
 }
 
+u8 StadiumCountTotalOpponentMons(void)
+{
+    u8 count = 0;
+    u8 i;
+
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        if (GetMonData(&gEnemyParty[i], MON_DATA_SPECIES) != SPECIES_NONE
+         && !GetMonData(&gEnemyParty[i], MON_DATA_IS_EGG))
+            count++;
+    }
+    return count;
+}
+
+bool8 IsLineageVariantSpecies(u16 species)
+{
+    return species >= SPECIES_VENOMSCEPT && species <= SPECIES_TIDEFLY;
+}
+
 static u16 NormalizeStadiumTrainerId(u16 trainerId)
 {
     if (trainerId >= TRAINER_ROXANNE_2 && trainerId <= TRAINER_JUAN_5)

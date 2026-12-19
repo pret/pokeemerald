@@ -2,6 +2,7 @@
 #include "malloc.h"
 #include "battle.h"
 #include "battle_message.h"
+#include "battle_util.h"
 #include "bg.h"
 #include "data.h"
 #include "decompress.h"
@@ -759,7 +760,16 @@ static void Task_EvolutionScene(u8 taskId)
     case EVOSTATE_SET_MON_EVOLVED:
         if (IsCryFinished())
         {
-            StringExpandPlaceholders(gStringVar4, gText_CongratsPkmnEvolved);
+            static const u8 sText_LineageVariantEvolved[] = _("Your {STR_VAR_1}'s lineage spark\nawakened as {STR_VAR_2}!{WAIT_SE}\p");
+            if (IsLineageVariantSpecies(gTasks[taskId].tPostEvoSpecies))
+            {
+                PlaySE(SE_SHINY);
+                StringExpandPlaceholders(gStringVar4, sText_LineageVariantEvolved);
+            }
+            else
+            {
+                StringExpandPlaceholders(gStringVar4, gText_CongratsPkmnEvolved);
+            }
             BattlePutTextOnWindow(gStringVar4, B_WIN_MSG);
             PlayBGM(MUS_EVOLVED);
             gTasks[taskId].tState++;
@@ -1178,7 +1188,16 @@ static void Task_TradeEvolutionScene(u8 taskId)
     case T_EVOSTATE_SET_MON_EVOLVED:
         if (IsCryFinished())
         {
-            StringExpandPlaceholders(gStringVar4, gText_CongratsPkmnEvolved);
+            static const u8 sText_TradeLineageVariantEvolved[] = _("Your {STR_VAR_1}'s lineage spark\nawakened as {STR_VAR_2}!{WAIT_SE}\p");
+            if (IsLineageVariantSpecies(gTasks[taskId].tPostEvoSpecies))
+            {
+                PlaySE(SE_SHINY);
+                StringExpandPlaceholders(gStringVar4, sText_TradeLineageVariantEvolved);
+            }
+            else
+            {
+                StringExpandPlaceholders(gStringVar4, gText_CongratsPkmnEvolved);
+            }
             DrawTextOnTradeWindow(0, gStringVar4, 1);
             PlayFanfare(MUS_EVOLVED);
             gTasks[taskId].tState++;
