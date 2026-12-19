@@ -20,6 +20,7 @@
 #include "constants/game_stat.h"
 #include "constants/items.h"
 #include "constants/layouts.h"
+#include "constants/maps.h"
 #include "constants/weather.h"
 
 extern const u8 EventScript_RepelWoreOff[];
@@ -415,6 +416,145 @@ static void CreateWildMon(u16 species, u8 level)
 
     CreateMonWithNature(&gEnemyParty[0], species, level, USE_RANDOM_IVS, PickWildMonNature());
 }
+
+static u8 GetWildBiomeSparkType(u8 area)
+{
+    u16 mapId = (gSaveBlock1Ptr->location.mapGroup << 8) | gSaveBlock1Ptr->location.mapNum;
+
+    if (area == WILD_AREA_ROCKS)
+        return (Random() & 1) ? TYPE_STEEL : TYPE_ROCK;
+
+    if (area == WILD_AREA_WATER || area == WILD_AREA_FISHING)
+    {
+        switch (mapId)
+        {
+        case MAP_SHOAL_CAVE_LOW_TIDE_ENTRANCE_ROOM:
+        case MAP_SHOAL_CAVE_LOW_TIDE_INNER_ROOM:
+        case MAP_SHOAL_CAVE_LOW_TIDE_STAIRS_ROOM:
+        case MAP_SHOAL_CAVE_LOW_TIDE_LOWER_ROOM:
+        case MAP_SHOAL_CAVE_HIGH_TIDE_ENTRANCE_ROOM:
+        case MAP_SHOAL_CAVE_HIGH_TIDE_INNER_ROOM:
+        case MAP_SHOAL_CAVE_LOW_TIDE_ICE_ROOM:
+            return TYPE_ICE;
+        case MAP_METEOR_FALLS_1F_1R:
+        case MAP_METEOR_FALLS_1F_2R:
+        case MAP_METEOR_FALLS_B1F_1R:
+        case MAP_METEOR_FALLS_B1F_2R:
+        case MAP_METEOR_FALLS_STEVENS_CAVE:
+            return TYPE_DRAGON;
+        default:
+            return TYPE_WATER;
+        }
+    }
+
+    switch (mapId)
+    {
+    case MAP_FIERY_PATH:
+    case MAP_JAGGED_PASS:
+    case MAP_ROUTE112:
+    case MAP_MAGMA_HIDEOUT_1F:
+    case MAP_MAGMA_HIDEOUT_2F_1R:
+    case MAP_MAGMA_HIDEOUT_2F_2R:
+    case MAP_MAGMA_HIDEOUT_3F_1R:
+    case MAP_MAGMA_HIDEOUT_3F_2R:
+    case MAP_MAGMA_HIDEOUT_4F:
+    case MAP_MAGMA_HIDEOUT_3F_3R:
+    case MAP_MAGMA_HIDEOUT_2F_3R:
+        return TYPE_FIRE;
+    case MAP_MT_PYRE_1F:
+    case MAP_MT_PYRE_2F:
+    case MAP_MT_PYRE_3F:
+    case MAP_MT_PYRE_4F:
+    case MAP_MT_PYRE_5F:
+    case MAP_MT_PYRE_6F:
+    case MAP_MT_PYRE_EXTERIOR:
+    case MAP_MT_PYRE_SUMMIT:
+        return TYPE_GHOST;
+    case MAP_SHOAL_CAVE_LOW_TIDE_ENTRANCE_ROOM:
+    case MAP_SHOAL_CAVE_LOW_TIDE_INNER_ROOM:
+    case MAP_SHOAL_CAVE_LOW_TIDE_STAIRS_ROOM:
+    case MAP_SHOAL_CAVE_LOW_TIDE_LOWER_ROOM:
+    case MAP_SHOAL_CAVE_HIGH_TIDE_ENTRANCE_ROOM:
+    case MAP_SHOAL_CAVE_HIGH_TIDE_INNER_ROOM:
+    case MAP_SHOAL_CAVE_LOW_TIDE_ICE_ROOM:
+        return TYPE_ICE;
+    case MAP_METEOR_FALLS_1F_1R:
+    case MAP_METEOR_FALLS_1F_2R:
+    case MAP_METEOR_FALLS_B1F_1R:
+    case MAP_METEOR_FALLS_B1F_2R:
+    case MAP_METEOR_FALLS_STEVENS_CAVE:
+        return (Random() & 1) ? TYPE_ICE : TYPE_DRAGON;
+    case MAP_SKY_PILLAR_1F:
+    case MAP_SKY_PILLAR_3F:
+    case MAP_SKY_PILLAR_5F:
+        return TYPE_DRAGON;
+    case MAP_ROUTE110:
+    case MAP_ROUTE118:
+    case MAP_NEW_MAUVILLE_ENTRANCE:
+    case MAP_NEW_MAUVILLE_INSIDE:
+        return TYPE_ELECTRIC;
+    case MAP_PETALBURG_WOODS:
+    case MAP_ROUTE117:
+    case MAP_ROUTE119:
+    case MAP_ROUTE123:
+    case MAP_SAFARI_ZONE_NORTH:
+    case MAP_SAFARI_ZONE_SOUTH:
+    case MAP_SAFARI_ZONE_NORTHWEST:
+    case MAP_SAFARI_ZONE_SOUTHWEST:
+    case MAP_SAFARI_ZONE_NORTHEAST:
+    case MAP_SAFARI_ZONE_SOUTHEAST:
+        return TYPE_GRASS;
+    case MAP_GRANITE_CAVE_1F:
+    case MAP_GRANITE_CAVE_B1F:
+    case MAP_GRANITE_CAVE_B2F:
+    case MAP_GRANITE_CAVE_STEVENS_ROOM:
+    case MAP_RUSTURF_TUNNEL:
+    case MAP_VICTORY_ROAD_1F:
+    case MAP_VICTORY_ROAD_B1F:
+    case MAP_VICTORY_ROAD_B2F:
+    case MAP_ROUTE113:
+        return (Random() & 1) ? TYPE_STEEL : TYPE_ROCK;
+    case MAP_ROUTE111:
+    case MAP_MIRAGE_TOWER_1F:
+    case MAP_MIRAGE_TOWER_2F:
+    case MAP_MIRAGE_TOWER_3F:
+    case MAP_MIRAGE_TOWER_4F:
+    case MAP_DESERT_UNDERPASS:
+        return (Random() & 1) ? TYPE_GROUND : TYPE_DARK;
+    case MAP_ROUTE120:
+    case MAP_ROUTE121:
+        return TYPE_DARK;
+    case MAP_SEAFLOOR_CAVERN_ENTRANCE:
+    case MAP_SEAFLOOR_CAVERN_ROOM1:
+    case MAP_SEAFLOOR_CAVERN_ROOM2:
+    case MAP_SEAFLOOR_CAVERN_ROOM3:
+    case MAP_SEAFLOOR_CAVERN_ROOM4:
+    case MAP_SEAFLOOR_CAVERN_ROOM5:
+    case MAP_SEAFLOOR_CAVERN_ROOM6:
+    case MAP_SEAFLOOR_CAVERN_ROOM7:
+    case MAP_SEAFLOOR_CAVERN_ROOM8:
+    case MAP_ROUTE103:
+    case MAP_ROUTE104:
+        return TYPE_WATER;
+    case MAP_ROUTE114:
+    case MAP_ROUTE115:
+        return TYPE_FLYING;
+    default:
+        return (Random() & 1) ? TYPE_DARK : TYPE_GRASS;
+    }
+}
+
+static void ApplyWildBiomeLineageSpark(struct Pokemon *mon, u8 area)
+{
+    if (InBattlePike() || CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
+        return;
+    if (Random() % 5 != 0)
+        return;
+    if (GetMonLineageType(mon) != TYPE_NONE)
+        return;
+    SetMonLineageType(mon, GetWildBiomeSparkType(area));
+}
+
 #ifdef BUGFIX
 #define TRY_GET_ABILITY_INFLUENCED_WILD_MON_INDEX(wildPokemon, type, ability, ptr, count) TryGetAbilityInfluencedWildMonIndex(wildPokemon, type, ability, ptr, count)
 #else
@@ -454,6 +594,7 @@ static bool8 TryGenerateWildMon(const struct WildPokemonInfo *wildMonInfo, u8 ar
         return FALSE;
 
     CreateWildMon(wildMonInfo->wildPokemon[wildMonIndex].species, level);
+    ApplyWildBiomeLineageSpark(&gEnemyParty[0], area);
     return TRUE;
 }
 
@@ -463,6 +604,7 @@ static u16 GenerateFishingWildMon(const struct WildPokemonInfo *wildMonInfo, u8 
     u8 level = ChooseWildMonLevel(&wildMonInfo->wildPokemon[wildMonIndex]);
 
     CreateWildMon(wildMonInfo->wildPokemon[wildMonIndex].species, level);
+    ApplyWildBiomeLineageSpark(&gEnemyParty[0], WILD_AREA_FISHING);
     return wildMonInfo->wildPokemon[wildMonIndex].species;
 }
 

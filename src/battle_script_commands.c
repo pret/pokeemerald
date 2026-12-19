@@ -2280,6 +2280,8 @@ static void Cmd_waitmessage(void)
             u16 toWait = T2_READ_16(gBattlescriptCurrInstr + 1);
             if (toWait == B_WAIT_TIME_RESULT && !StadiumPresentationEnabled())
                 toWait = B_WAIT_TIME_LONG;
+            else if (toWait == B_WAIT_TIME_LONG && StadiumPresentationEnabled() && !(gBattleTypeFlags & BATTLE_TYPE_TRAINER) && gBattleOutcome == B_OUTCOME_WON)
+                toWait = 24;
             if (++gPauseCounterBattle >= toWait)
             {
                 gPauseCounterBattle = 0;
