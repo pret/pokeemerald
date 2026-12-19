@@ -445,6 +445,15 @@ struct BattleStruct
     u8 arenaLostPlayerMons; // Bits for party member, lost as in referee's decision, not by fainting.
     u8 arenaLostOpponentMons;
     u8 alreadyStatusedMoveAttempt; // As bits for battlers; For example when using Thunder Wave on an already paralyzed Pokémon.
+    // Presentation only; never included in a SaveBlock.
+    u8 stadiumReactionMask;
+    u8 stadiumReaction;
+    u8 stadiumIntroDelay;
+    u8 stadiumSavedMessageDisplay;
+    bool8 stadiumLastMonSound;
+    u8 stadiumImpactFrames;
+    u8 stadiumImpactStrength;
+    bool8 stadiumImpactDarken;
 };
 
 // The palaceFlags member of struct BattleStruct contains 1 flag per move to indicate which moves the AI should consider,
