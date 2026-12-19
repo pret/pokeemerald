@@ -1841,7 +1841,33 @@ static void PlayStadiumSignatureStinger(u16 move)
     {
     case MOVE_U_TURN:
     case MOVE_TOXIC_SPIKES:
+    case MOVE_DRAGON_DANCE:
+    case MOVE_DESTINY_BOND:
         PlaySE(SE_RG_CARD_FLIP);
+        break;
+    case MOVE_OVERHEAT:
+    case MOVE_FIRE_BLAST:
+    case MOVE_FLAMETHROWER:
+        PlaySE(SE_M_FLAME_WHEEL);
+        break;
+    case MOVE_WATER_SPOUT:
+    case MOVE_HYDRO_PUMP:
+        PlaySE(SE_M_BUBBLE_BEAM);
+        break;
+    case MOVE_SHOCK_WAVE:
+    case MOVE_THUNDERBOLT:
+        PlaySE(SE_M_THUNDERBOLT);
+        break;
+    case MOVE_SKY_UPPERCUT:
+    case MOVE_BRICK_BREAK:
+    case MOVE_HI_JUMP_KICK:
+    case MOVE_ARM_THRUST:
+        PlaySE(SE_M_BRICK_BREAK);
+        break;
+    case MOVE_EARTHQUAKE:
+    case MOVE_ROCK_TOMB:
+    case MOVE_ROCK_SLIDE:
+        PlaySE(SE_M_EARTHQUAKE);
         break;
     case MOVE_LEAF_BLADE:
     case MOVE_BLAZE_KICK:
@@ -1852,6 +1878,15 @@ static void PlayStadiumSignatureStinger(u16 move)
     case MOVE_DRAGON_PULSE:
     case MOVE_SHADOW_CLAW:
     case MOVE_ICICLE_CRASH:
+    case MOVE_DRAGON_CLAW:
+    case MOVE_OUTRAGE:
+    case MOVE_PSYCHIC:
+    case MOVE_SHADOW_BALL:
+    case MOVE_FACADE:
+    case MOVE_ICE_BEAM:
+    case MOVE_SHEER_COLD:
+    case MOVE_CRUNCH:
+    case MOVE_SLUDGE_BOMB:
         PlaySE(SE_SUCCESS);
         break;
     }

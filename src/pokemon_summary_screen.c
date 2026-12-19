@@ -5,6 +5,7 @@
 #include "battle_anim.h"
 #include "frontier_util.h"
 #include "battle_message.h"
+#include "battle_util.h"
 #include "battle_tent.h"
 #include "battle_factory.h"
 #include "bg.h"
@@ -3102,7 +3103,8 @@ static void PrintMonOTID(void)
     }
 }
 
-static const u8 sText_LineageSpark[] = _("Spark: ");
+static const u8 sText_LineageSpark[] = _("[S] Spark: ");
+static const u8 sText_LineageVariantBadge[] = _("[V] VARIANT");
 static const u8 sText_LineageFighting[] = _("FIGHTING");
 static const u8 sText_LineageElectric[] = _("ELECTRIC");
 static const u8 sText_LineagePsychic[] = _("PSYCHIC");
@@ -3125,16 +3127,20 @@ static void PrintMonAbilityName(void)
 {
     u8 ability = GetAbilityBySpecies(sMonSummaryScreen->summary.species, sMonSummaryScreen->summary.abilityNum);
     u8 type = GetMonLineageType(&sMonSummaryScreen->currentMon);
+    bool8 isVariant = IsLineageVariantSpecies(sMonSummaryScreen->summary.species);
     u8 windowId = AddWindowFromTemplateList(sPageInfoTemplate, PSS_DATA_WINDOW_INFO_ABILITY);
-    if (IsValidLineageType(type))
+    if (IsValidLineageType(type) || isVariant)
     {
-        u8 label[20];
+        u8 label[24];
         u8 font = FONT_SMALL_NARROW;
         u32 x;
-        BufferLineageSpark(label, type);
+        if (IsValidLineageType(type))
+            BufferLineageSpark(label, type);
+        else
+            StringCopy(label, sText_LineageVariantBadge);
         x = GetStringRightAlignXOffset(font, label, 144);
         AddTextPrinterParameterized4(windowId, font, 0, 1, 0, 0, sTextColors[1], 0, gAbilityNames[ability]);
-        AddTextPrinterParameterized4(windowId, font, x, 1, 0, 0, sTextColors[1], 0, label);
+        AddTextPrinterParameterized4(windowId, font, x, 1, 0, 0, sTextColors[2], 0, label);
     }
     else
         PrintTextOnWindow(windowId, gAbilityNames[ability], 0, 1, 0, 1);

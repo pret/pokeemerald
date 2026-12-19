@@ -108,3 +108,29 @@ Open the resulting ROM in an emulator such as mGBA, with a **copy** of a prior s
 1. **Gym Guide & Day Care Signposting:** Talk to all 8 Gym Guides (verify type theme, no-bag-items rule, and exact soft level cap) and inspect the Route 117 Day Care sign (4 Archetypes, 20% sparks, 5% cameos, Tier 1/2 variants).
 2. **Hub Reactions:** Heal at a Pokémon Center with a standard lead (no extra box), a sparked lead (`"Next Gym Cap: Lv. X! Your lead's <TYPE> spark is shining!"`), and a lineage-variant lead (`"Your <VARIANT> looks tournament-ready!"`).
 3. **Mart & Move Relearner QOL:** Verify Repel in Oldale Mart, Super Repel + Heart Scale in Mauville Mart, and Heart Scale in Fallarbor Mart next to the Move Relearner.
+
+## PR #21 — UI Clarity, Expanded Signature Stingers & Overworld Atmosphere
+
+- **Trainer Card Soft Cap & Next Boss (`src/trainer_card.c`):** Added `GetStadiumNextBossName()` and rendered `"CAP: Lv.{STR_VAR_1} · {STR_VAR_2}"` (or `"CAP: MAX · CLEAR"` once `FLAG_SYS_GAME_CLEAR` is set) via `PrintProfilePhraseOnCard` (`FONT_SMALL`, `x=8`, `y=yOffsetsLine1[sData->isHoenn]`, non-link cards only) so it sits cleanly above the profile phrase without overlapping vanilla badges, money, Pokédex, or play time.
+- **Summary Screen & Battle HUD Clarity (`src/pokemon_summary_screen.c`, `src/battle_interface.c`):**
+  - Updated `sText_LineageSpark` to `"[S] Spark: "` and added `sText_LineageVariantBadge` (`"[V] VARIANT"`) rendered with `sTextColors[2]` highlight color in `PrintMonAbilityName()` whenever `IsLineageVariantSpecies(species)` is true.
+  - Audited `UpdateNickInHealthbox()` in `src/battle_interface.c`: vanilla healthbox nickname width is `56px` (7 tiles), and Tier 2 10-character names (e.g. `PHANTGROSS♂`) already consume 50–56px. Kept `src/battle_interface.c` untouched to prevent clipping 10-character names or status icons, relying on the Summary Screen `[S]`/`[V]` badges and PR #17/`#19` send-out callouts instead.
+- **Expanded Signature Move Stingers (`src/battle_script_commands.c`):** Expanded `PlayStadiumSignatureStinger()` from 11 to 36 signature/finisher moves:
+  - `SE_RG_CARD_FLIP`: `MOVE_U_TURN`, `MOVE_TOXIC_SPIKES`, `MOVE_DRAGON_DANCE`, `MOVE_DESTINY_BOND`
+  - `SE_M_FLAME_WHEEL`: `MOVE_OVERHEAT`, `MOVE_FIRE_BLAST`, `MOVE_FLAMETHROWER`
+  - `SE_M_BUBBLE_BEAM`: `MOVE_WATER_SPOUT`, `MOVE_HYDRO_PUMP`
+  - `SE_M_THUNDERBOLT`: `MOVE_SHOCK_WAVE`, `MOVE_THUNDERBOLT`
+  - `SE_M_BRICK_BREAK`: `MOVE_SKY_UPPERCUT`, `MOVE_BRICK_BREAK`, `MOVE_HI_JUMP_KICK`, `MOVE_ARM_THRUST`
+  - `SE_M_EARTHQUAKE`: `MOVE_EARTHQUAKE`, `MOVE_ROCK_TOMB`, `MOVE_ROCK_SLIDE`
+  - `SE_SUCCESS`: `MOVE_LEAF_BLADE`, `MOVE_BLAZE_KICK`, `MOVE_MUDDY_WATER`, `MOVE_METEOR_MASH`, `MOVE_PSYCHO_BOOST`, `MOVE_X_SCISSOR`, `MOVE_DRAGON_PULSE`, `MOVE_SHADOW_CLAW`, `MOVE_ICICLE_CRASH`, `MOVE_DRAGON_CLAW`, `MOVE_OUTRAGE`, `MOVE_PSYCHIC`, `MOVE_SHADOW_BALL`, `MOVE_FACADE`, `MOVE_ICE_BEAM`, `MOVE_SHEER_COLD`, `MOVE_CRUNCH`, `MOVE_SLUDGE_BOMB`
+- **Overworld Atmosphere (`data/maps/*/map.json`):** Added visual-only vanilla weather ambiance without altering story weather (`Sootopolis`, `Route 119`) or Flash rooms (`VictoryRoad_B1F`/`B2F`):
+  - `JaggedPass`: `WEATHER_VOLCANIC_ASH`
+  - `FieryPath`, `MeteorFalls_1F_1R`, `MeteorFalls_B1F_2R`, `MtPyre_Exterior`, `VictoryRoad_1F`: `WEATHER_SHADE`
+  - `MtPyre_4F`, `MtPyre_5F`, `MtPyre_6F`: `WEATHER_FOG_HORIZONTAL`
+  - `ShoalCave_LowTideIceRoom`: `WEATHER_SNOW`
+
+### PR #21 Emulator Checks
+1. **Trainer Card Layout:** Open the Trainer Card before Badge 1 (`CAP: Lv.15 · ROXANNE`), mid-game (e.g. `CAP: Lv.24 · WATTSON`), and post-E4 (`CAP: MAX · CLEAR`); confirm zero overlap with badges, money, Pokédex, or play time.
+2. **Summary Screen & Battle HUD:** Inspect a sparked mon (`[S] Spark: <TYPE>`) and a Tier 1/Tier 2 variant (`[V] VARIANT` in highlighted color) on the Summary Screen; enter battle with a 10-character variant name and confirm the healthbox nickname does not clip.
+3. **Expanded Stingers:** Trigger boss finishers (`Overheat`, `Water Spout`, `Thunderbolt`, `Sky Uppercut`, `Earthquake`, `Dragon Claw`, `Psychic`, `Shadow Ball`, `Ice Beam`) and confirm crisp native SFX with no animation stalls.
+4. **Overworld Atmosphere Transitions:** Enter and exit `JaggedPass` (volcanic ash), `FieryPath` / `MeteorFalls_1F_1R` / `VictoryRoad_1F` (shade), `MtPyre_4F`–`6F` (fog), and `ShoalCave_LowTideIceRoom` (snow), confirming weather clears cleanly on warp-out and `VictoryRoad_B1F`/`B2F` Flash darkness remains intact.
