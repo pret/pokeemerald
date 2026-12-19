@@ -5,6 +5,7 @@
 #include "battle_message.h"
 #include "battle_setup.h"
 #include "battle_tower.h"
+#include "battle_util.h"
 #include "data.h"
 #include "event_data.h"
 #include "frontier_util.h"
@@ -75,6 +76,9 @@ static const u8 sStadiumLast[] = _("One last chance!");
 static const u8 sStadiumBigHit[] = _("What a hit!");
 static const u8 sStadiumLowHP[] = _("Hang in there!");
 static const u8 sStadiumEmpty[] = _("");
+static const u8 sText_ItemsProhibitedInOfficialMatches[] = _("Items are prohibited in\nofficial matches!\p");
+static const u8 sText_StadiumPostBattleHeal[] = _("Your POKéMON were restored\nto full health!\p");
+static const u8 sText_BossChallengesYou[] = _("{B_TRAINER1_CLASS} {B_TRAINER1_NAME} challenges you!\n({B_BUFF1} POKéMON · {B_BUFF2})\p");
 
 struct StadiumTrainerReactions
 {
@@ -983,6 +987,8 @@ const u8 *const gBattleStringsTable[BATTLESTRINGS_COUNT - BATTLESTRINGS_TABLE_ST
     [STRINGID_TOXICSPIKESSCATTERED - BATTLESTRINGS_TABLE_START] = sText_ToxicSpikesScattered,
     [STRINGID_TOXICSPIKESABSORBED - BATTLESTRINGS_TABLE_START] = sText_ToxicSpikesAbsorbed,
     [STRINGID_STADIUM_REACTION - BATTLESTRINGS_TABLE_START] = sStadiumEmpty,
+    [STRINGID_ITEMSPROHIBITEDINOFFICIALMATCHES - BATTLESTRINGS_TABLE_START] = sText_ItemsProhibitedInOfficialMatches,
+    [STRINGID_STADIUM_POSTBATTLE_HEAL - BATTLESTRINGS_TABLE_START] = sText_StadiumPostBattleHeal,
 };
 
 const u16 gMissStringIds[] =
@@ -2060,6 +2066,51 @@ static const struct BattleWindowText *const sBattleTextOnWindowsInfo[] =
 
 static const u8 sRecordedBattleTextSpeeds[] = {8, 4, 1, 0};
 
+static const u8 *GetStadiumBossThemeName(u16 trainerId)
+{
+    static const u8 sThemeRock[] = _("ROCK");
+    static const u8 sThemeFighting[] = _("FIGHTING");
+    static const u8 sThemeElectric[] = _("ELECTRIC");
+    static const u8 sThemeFire[] = _("FIRE");
+    static const u8 sThemeNormal[] = _("NORMAL");
+    static const u8 sThemeFlying[] = _("FLYING");
+    static const u8 sThemePsychic[] = _("PSYCHIC");
+    static const u8 sThemeWater[] = _("WATER");
+    static const u8 sThemeDark[] = _("DARK");
+    static const u8 sThemeGhost[] = _("GHOST");
+    static const u8 sThemeIce[] = _("ICE");
+    static const u8 sThemeDragon[] = _("DRAGON");
+    static const u8 sThemeChampion[] = _("CHAMPION");
+    static const u8 sThemeAqua[] = _("AQUA");
+    static const u8 sThemeMagma[] = _("MAGMA");
+    static const u8 sThemeRival[] = _("RIVAL");
+
+    if (trainerId >= TRAINER_ROXANNE_2 && trainerId <= TRAINER_JUAN_5)
+        trainerId = TRAINER_ROXANNE_1 + (trainerId - TRAINER_ROXANNE_2) / 4;
+
+    switch (trainerId)
+    {
+    case TRAINER_ROXANNE_1: return sThemeRock;
+    case TRAINER_BRAWLY_1: return sThemeFighting;
+    case TRAINER_WATTSON_1: return sThemeElectric;
+    case TRAINER_FLANNERY_1: return sThemeFire;
+    case TRAINER_NORMAN_1: return sThemeNormal;
+    case TRAINER_WINONA_1: return sThemeFlying;
+    case TRAINER_TATE_AND_LIZA_1: return sThemePsychic;
+    case TRAINER_JUAN_1: return sThemeWater;
+    case TRAINER_SIDNEY: return sThemeDark;
+    case TRAINER_PHOEBE: return sThemeGhost;
+    case TRAINER_GLACIA: return sThemeIce;
+    case TRAINER_DRAKE: return sThemeDragon;
+    case TRAINER_WALLACE: return sThemeChampion;
+    case TRAINER_ARCHIE: return sThemeAqua;
+    case TRAINER_MAXIE_MAGMA_HIDEOUT:
+    case TRAINER_MAXIE_MT_CHIMNEY:
+    case TRAINER_MAXIE_MOSSDEEP: return sThemeMagma;
+    default: return sThemeRival;
+    }
+}
+
 void BufferStringBattle(u16 stringID)
 {
     s32 i;
@@ -2119,6 +2170,12 @@ void BufferStringBattle(u16 stringID)
                     stringPtr = sText_TwoTrainersWantToBattle;
                 else if (gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
                     stringPtr = sText_TwoTrainersWantToBattle;
+                else if (IsStadiumBossBattle())
+                {
+                    ConvertIntToDecimalStringN(gBattleTextBuff1, StadiumCountOpponentMons(), STR_CONV_MODE_LEFT_ALIGN, 1);
+                    StringCopy(gBattleTextBuff2, GetStadiumBossThemeName(gTrainerBattleOpponent_A));
+                    stringPtr = sText_BossChallengesYou;
+                }
                 else
                     stringPtr = sText_Trainer1WantsToBattle;
             }

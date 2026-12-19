@@ -40,6 +40,8 @@ extern const u8 BattleScript_PrintFullBox[];
 extern const u8 BattleScript_ActionSwitch[];
 extern const u8 BattleScript_StadiumReaction[];
 extern const u8 BattleScript_StadiumReactionReturn[];
+extern const u8 BattleScript_ActionSelectionItemsProhibited[];
+extern const u8 BattleScript_StadiumPostBattleHeal[];
 extern const u8 BattleScript_Pausex20[];
 extern const u8 BattleScript_LevelUp[];
 extern const u8 BattleScript_RainContinuesOrEnds[];

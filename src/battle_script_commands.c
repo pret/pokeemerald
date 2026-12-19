@@ -21,6 +21,7 @@
 #include "money.h"
 #include "bg.h"
 #include "string_util.h"
+#include "script_pokemon_util.h"
 #include "pokemon_icon.h"
 #include "m4a.h"
 #include "mail.h"
@@ -3517,6 +3518,37 @@ static void Cmd_getexp(void)
                         i = STRINGID_EMPTYSTRING4;
                     }
 
+                    {
+                        struct Pokemon *mon = &gPlayerParty[gBattleStruct->expGetterMonId];
+                        u8 monLevel = GetMonData(mon, MON_DATA_LEVEL);
+                        u8 levelCap = GetStadiumLevelCap();
+
+                        if (monLevel >= levelCap)
+                        {
+                            gBattleMoveDamage = 0;
+                        }
+                        else if (levelCap < MAX_LEVEL)
+                        {
+                            u8 growthRate = gSpeciesInfo[GetMonData(mon, MON_DATA_SPECIES)].growthRate;
+                            u32 capExp = gExperienceTables[growthRate][levelCap];
+                            u32 curExp = GetMonData(mon, MON_DATA_EXP);
+
+                            if (curExp >= capExp)
+                                gBattleMoveDamage = 0;
+                            else if (curExp + (u32)gBattleMoveDamage > capExp)
+                                gBattleMoveDamage = capExp - curExp;
+                        }
+
+                        MonGainEVs(mon, gBattleMons[gBattlerFainted].species);
+                    }
+
+                    if (gBattleMoveDamage == 0)
+                    {
+                        gBattleStruct->sentInPokes >>= 1;
+                        gBattleScripting.getexpState = 5;
+                        break;
+                    }
+
                     // get exp getter battler
                     if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
                     {
@@ -3538,7 +3570,6 @@ static void Cmd_getexp(void)
                     PREPARE_WORD_NUMBER_BUFFER(gBattleTextBuff3, 5, gBattleMoveDamage);
 
                     PrepareStringBattle(STRINGID_PKMNGAINEDEXP, gBattleStruct->expGetterBattlerId);
-                    MonGainEVs(&gPlayerParty[gBattleStruct->expGetterMonId], gBattleMons[gBattlerFainted].species);
                 }
                 gBattleStruct->sentInPokes >>= 1;
                 gBattleScripting.getexpState++;
@@ -9995,6 +10026,16 @@ static void Cmd_pickup(void)
     }
 
     gBattlescriptCurrInstr++;
+    if (StadiumPresentationEnabled()
+     && (gBattleTypeFlags & BATTLE_TYPE_TRAINER)
+     && !gBattleStruct->stadiumPostBattleHealed
+     && IsStadiumGymLeaderOrRivalTrainer(gTrainerBattleOpponent_A))
+    {
+        gBattleStruct->stadiumPostBattleHealed = TRUE;
+        HealPlayerParty();
+        BattleScriptPushCursor();
+        gBattlescriptCurrInstr = BattleScript_StadiumPostBattleHeal;
+    }
 }
 
 static void Cmd_docastformchangeanimation(void)
