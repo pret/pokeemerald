@@ -407,8 +407,12 @@ static u16 GetEggSpecies(u16 species)
     int i, j, k;
     bool8 found;
 
-    // Working backwards up to 5 times seems arbitrary, since the maximum number
-    // of times would only be 3 for 3-stage evolutions.
+    // Every real evolution chain is acyclic and at most eight links deep.
+    // Invalid species must not match empty evolution slots.
+    if (!IS_VALID_MON_SPECIES(species))
+        return SPECIES_NONE;
+
+    // Bound the reverse search defensively.
     for (i = 0; i < EVOS_PER_MON; i++)
     {
         found = FALSE;

@@ -1813,6 +1813,26 @@ static const u8 sMonFrontAnimIdsTable[NUM_SPECIES - 1] =
     [SPECIES_ELECTRIRON - 1] = ANIM_FLASH_YELLOW,
     [SPECIES_MAGMAROOT - 1] = ANIM_H_SHAKE,
     [SPECIES_MAGMADUSK - 1] = ANIM_H_SHAKE,
+    [SPECIES_EMBERWAK - 1]     = ANIM_BOUNCE_ROTATE_TO_SIDES,
+    [SPECIES_DUSKWAK - 1]     = ANIM_BOUNCE_ROTATE_TO_SIDES,
+    [SPECIES_VOLTBRO - 1]     = ANIM_SWING_CONCAVE,
+    [SPECIES_MOSSBRO - 1]     = ANIM_SWING_CONCAVE,
+    [SPECIES_POLIFROST - 1]   = ANIM_V_SHAKE_TWICE,
+    [SPECIES_POLIVENOM - 1]   = ANIM_V_SHAKE_TWICE,
+    [SPECIES_SCIZORN - 1]      = ANIM_H_VIBRATE,
+    [SPECIES_SCIZUSK - 1]      = ANIM_H_VIBRATE,
+    [SPECIES_VOLTCANE - 1]    = ANIM_H_VIBRATE,
+    [SPECIES_DRACANE - 1]    = ANIM_H_VIBRATE,
+    [SPECIES_TERRACANE - 1]    = ANIM_H_VIBRATE,
+    [SPECIES_GARDUSK - 1]   = ANIM_V_SQUISH_AND_BOUNCE,
+    [SPECIES_GARDTIDE - 1]   = ANIM_V_SQUISH_AND_BOUNCE,
+    [SPECIES_GARDFLARE - 1]   = ANIM_V_SQUISH_AND_BOUNCE,
+    [SPECIES_MINDGAR - 1]      = ANIM_GROW_IN_STAGES,
+    [SPECIES_TIDEGAR - 1]      = ANIM_GROW_IN_STAGES,
+    [SPECIES_IRONLEM - 1]       = ANIM_ROTATE_UP_SLAM_DOWN,
+    [SPECIES_FROSTLEM - 1]       = ANIM_ROTATE_UP_SLAM_DOWN,
+    [SPECIES_DUSKFLY - 1]      = ANIM_ZIGZAG_SLOW,
+    [SPECIES_TIDEFLY - 1]      = ANIM_ZIGZAG_SLOW,
 };
 
 static const u8 sMonAnimationDelayTable[NUM_SPECIES - 1] =
@@ -1872,6 +1892,11 @@ static const u8 sMonAnimationDelayTable[NUM_SPECIES - 1] =
     [SPECIES_SALAMENCE - 1]  = 70,
     [SPECIES_KYOGRE - 1]     = 60,
     [SPECIES_RAYQUAZA - 1]   = 60,
+    [SPECIES_SCIZORN - 1]     = 19,
+    [SPECIES_SCIZUSK - 1]     = 19,
+    [SPECIES_VOLTCANE - 1]   = 40,
+    [SPECIES_DRACANE - 1]   = 40,
+    [SPECIES_TERRACANE - 1]   = 40,
 };
 
 #define PP_UP_SHIFTS(val)           val,        (val) << 2,        (val) << 4,        (val) << 6
@@ -3746,6 +3771,9 @@ STATIC_ASSERT(sizeof(struct PokemonSubstruct0) == 12, LineageGrowthSize);
 STATIC_ASSERT(offsetof(struct PokemonSubstruct0, filler) == 10, LineageGrowthOffset);
 STATIC_ASSERT(sizeof(struct BoxPokemon) == 80, LineageBoxSize);
 STATIC_ASSERT(NUM_DEX_FLAG_BYTES == 52, LegacyDexFlagAllocation);
+STATIC_ASSERT(ARRAY_COUNT(gSpeciesInfo) == NUM_SPECIES, SpeciesInfoCoverage);
+STATIC_ASSERT(ARRAY_COUNT(gEvolutionTable) == NUM_SPECIES, EvolutionSpeciesCoverage);
+STATIC_ASSERT(ARRAY_COUNT(gEvolutionTable[0]) == EVOS_PER_MON, EvolutionSlotCoverage);
 STATIC_ASSERT(NUM_SPECIES <= 512, SpeciesFitHallOfFameNineBits);
 STATIC_ASSERT(NUM_SPECIES <= SPECIES_SHINY_TAG, SpeciesBelowShinyPaletteTags);
 
@@ -5747,6 +5775,26 @@ static u16 GetVariantBaseSpecies(u16 species)
     case SPECIES_ELECTRIRON: return SPECIES_ELECTABUZZ;
     case SPECIES_MAGMAROOT: return SPECIES_MAGMAR;
     case SPECIES_MAGMADUSK: return SPECIES_MAGMAR;
+    case SPECIES_EMBERWAK: return SPECIES_MAROWAK;
+    case SPECIES_DUSKWAK: return SPECIES_MAROWAK;
+    case SPECIES_VOLTBRO: return SPECIES_SLOWBRO;
+    case SPECIES_MOSSBRO: return SPECIES_SLOWBRO;
+    case SPECIES_POLIFROST: return SPECIES_POLIWRATH;
+    case SPECIES_POLIVENOM: return SPECIES_POLIWRATH;
+    case SPECIES_SCIZORN: return SPECIES_SCIZOR;
+    case SPECIES_SCIZUSK: return SPECIES_SCIZOR;
+    case SPECIES_VOLTCANE: return SPECIES_ARCANINE;
+    case SPECIES_DRACANE: return SPECIES_ARCANINE;
+    case SPECIES_TERRACANE: return SPECIES_ARCANINE;
+    case SPECIES_GARDUSK: return SPECIES_GARDEVOIR;
+    case SPECIES_GARDTIDE: return SPECIES_GARDEVOIR;
+    case SPECIES_GARDFLARE: return SPECIES_GARDEVOIR;
+    case SPECIES_MINDGAR: return SPECIES_GENGAR;
+    case SPECIES_TIDEGAR: return SPECIES_GENGAR;
+    case SPECIES_IRONLEM: return SPECIES_GOLEM;
+    case SPECIES_FROSTLEM: return SPECIES_GOLEM;
+    case SPECIES_DUSKFLY: return SPECIES_FLYGON;
+    case SPECIES_TIDEFLY: return SPECIES_FLYGON;
     default: return species;
     }
 }

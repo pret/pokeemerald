@@ -41,6 +41,13 @@ static void CheckVariant(u16 source, u16 expected, u16 base, u8 level, u8 spark,
     u16 item = ITEM_EVERSTONE;
     u16 learned[MAX_LEVEL_UP_MOVES];
     MakeTestMon(&mon, source, 255, 123);
+    if (expected >= 463)
+    {
+        mon.level = level;
+        assert(GetEvolutionTargetSpecies(&mon,EVO_MODE_NORMAL,0)==base);
+        SetMonLineageType(&mon,TYPE_NORMAL);
+        assert(GetEvolutionTargetSpecies(&mon,EVO_MODE_NORMAL,0)==base);
+    }
     SetMonLineageType(&mon, spark);
     mon.level = level - 1;
     gLocalTime.hours = 12;
@@ -66,6 +73,7 @@ static void CheckVariant(u16 source, u16 expected, u16 base, u8 level, u8 spark,
     dc.mons[1].mon=male.box;
     assert(GetDaycareCompatibilityScore(&dc)>PARENTS_INCOMPATIBLE);
     assert(GetDaycareLineageType(&dc)==spark);
+    if (expected >= 463) assert(GetEggSpecies(mother)==eggRoot);
     dc.mons[1].mon=female.box;
     dc.mons[0].mon=male.box;
     assert(GetDaycareCompatibilityScore(&dc)>PARENTS_INCOMPATIBLE);
@@ -86,6 +94,12 @@ int main(void)
     SetMonLineageType(&mon,TYPE_GRASS);
     assert(GetEvolutionTargetSpecies(&mon,EVO_MODE_ITEM_USE,ITEM_FIRE_STONE)==SPECIES_FLAREON);
     assert(GetEvolutionTargetSpecies(&mon,EVO_MODE_NORMAL,0)==SPECIES_VERDVEON);
+    MakeTestMon(&mon,SPECIES_POLIWHIRL,0,1);mon.level=37;
+    SetMonLineageType(&mon,TYPE_ICE);
+    assert(GetEvolutionTargetSpecies(&mon,EVO_MODE_ITEM_USE,ITEM_KINGS_ROCK)==SPECIES_POLITOED);
+    MakeTestMon(&mon,SPECIES_SLOWPOKE,0,1);mon.level=37;
+    SetMonLineageType(&mon,TYPE_GRASS);
+    assert(GetEvolutionTargetSpecies(&mon,EVO_MODE_ITEM_USE,ITEM_KINGS_ROCK)==SPECIES_SLOWKING);
     MakeTestMon(&mon,SPECIES_KADABRA,0,1);mon.level=37;
     assert(GetEvolutionTargetSpecies(&mon,EVO_MODE_NORMAL,0)==SPECIES_ALAKAZAM);
     MakeTestMon(&mon,SPECIES_EGG,0,1);mon.level=100;
@@ -95,6 +109,6 @@ int main(void)
     assert(GetMonLineageType(&mon)==TYPE_NONE);
     assert(SpeciesToNationalPokedexNum(SPECIES_UNOWN_B)==0);
     assert(SpeciesToNationalPokedexNum(SPECIES_EGG)==0);
-    puts("All 23 real variant evolutions, both parent orders, reverse egg roots, dex aliases, cry aliases, Everstone, and legacy/default evolution passed.");
+    puts("All real variant evolutions, both parent orders, reverse egg roots, dex aliases, cry aliases, Everstone, and legacy/default evolution passed.");
     return 0;
 }
