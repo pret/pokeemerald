@@ -1862,8 +1862,29 @@ static void CB2_HandleStartMultiBattle(void)
 
 void BattleMainCB2(void)
 {
+    u8 battler;
+    u8 shakenSprites[MAX_BATTLERS_COUNT];
+    u8 shakenCount = 0;
+    s16 shake = GetStadiumImpactShake();
+
     AnimateSprites();
+    if (shake != 0)
+    {
+        for (battler = 0; battler < gBattlersCount; battler++)
+        {
+            u8 spriteId = gBattlerSpriteIds[battler];
+            if (!(gAbsentBattlerFlags & gBitTable[battler])
+             && spriteId < MAX_SPRITES && gSprites[spriteId].inUse
+             && IsBattlerSpriteVisible(battler))
+            {
+                gSprites[spriteId].x2 += shake;
+                shakenSprites[shakenCount++] = spriteId;
+            }
+        }
+    }
     BuildOamBuffer();
+    while (shakenCount != 0)
+        gSprites[shakenSprites[--shakenCount]].x2 -= shake;
     RunTextPrinters();
     UpdatePaletteFade();
     RunTasks();
@@ -2093,7 +2114,7 @@ void VBlankCB_Battle(void)
     SetGpuReg(REG_OFFSET_BG1VOFS, gBattle_BG1_Y);
     SetGpuReg(REG_OFFSET_BG2HOFS, gBattle_BG2_X);
     SetGpuReg(REG_OFFSET_BG2VOFS, gBattle_BG2_Y);
-    SetGpuReg(REG_OFFSET_BG3HOFS, gBattle_BG3_X);
+    SetGpuReg(REG_OFFSET_BG3HOFS, gBattle_BG3_X - GetStadiumImpactShake());
     SetGpuReg(REG_OFFSET_BG3VOFS, gBattle_BG3_Y);
     SetGpuReg(REG_OFFSET_WIN0H, gBattle_WIN0H);
     SetGpuReg(REG_OFFSET_WIN0V, gBattle_WIN0V);
@@ -2102,6 +2123,7 @@ void VBlankCB_Battle(void)
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
+    ApplyStadiumImpactPalette();
     ScanlineEffect_InitHBlankDmaTransfer();
 }
 
@@ -3601,6 +3623,18 @@ static void BattleIntroPrintOpponentSendsOut(void)
     else
     {
         position = B_POSITION_OPPONENT_LEFT;
+    }
+
+    if (TryStadiumTrainerReaction(STADIUM_REACTION_INTRO))
+    {
+        PrepareStringBattle(STRINGID_STADIUM_REACTION, GetBattlerAtPosition(position));
+        gBattleStruct->stadiumIntroDelay = STADIUM_REACTION_HOLD_FRAMES;
+        return;
+    }
+    if (gBattleStruct->stadiumIntroDelay != 0)
+    {
+        gBattleStruct->stadiumIntroDelay--;
+        return;
     }
 
     PrepareStringBattle(STRINGID_INTROSENDOUT, GetBattlerAtPosition(position));

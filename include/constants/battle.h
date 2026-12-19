@@ -324,6 +324,9 @@ enum BattlerId
 #define B_WAIT_TIME_LONG  64
 #define B_WAIT_TIME_MED   48
 #define B_WAIT_TIME_SHORT 32
+#define B_WAIT_TIME_RESULT 40
+#define B_WAIT_TIME_BRIEF 16
+#define STADIUM_REACTION_HOLD_FRAMES 12
 
 #define CASTFORM_NORMAL     0
 #define CASTFORM_FIRE       1

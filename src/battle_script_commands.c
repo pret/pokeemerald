@@ -1747,6 +1747,50 @@ static void Cmd_adjustnormaldamage2(void)
     gBattlescriptCurrInstr++;
 }
 
+static bool8 IsStadiumDirectHit(void)
+{
+    return StadiumPresentationEnabled()
+        && gCurrentTurnActionNumber < gBattlersCount
+        && (gHitMarker & HITMARKER_ATTACKSTRING_PRINTED)
+        && gCurrentMove != MOVE_NONE && gCurrentMove < MOVES_COUNT
+        && !(gHitMarker & HITMARKER_PASSIVE_HP_UPDATE)
+        && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+        && gBattlerAttacker != gBattlerTarget
+        && gBattleMoveDamage > 0
+        && gBattleMons[gBattlerTarget].hp != 0
+        && (!(gBattleMons[gBattlerTarget].status2 & STATUS2_SUBSTITUTE)
+            || gDisableStructs[gBattlerTarget].substituteHP == 0);
+}
+
+static bool8 IsStadiumSignatureMove(void)
+{
+    switch (gCurrentMove)
+    {
+    case MOVE_LEAF_BLADE:
+    case MOVE_BLAZE_KICK:
+    case MOVE_MUDDY_WATER:
+    case MOVE_METEOR_MASH:
+    case MOVE_PSYCHO_BOOST:
+    case MOVE_DOOM_DESIRE:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
+static bool8 QueueStadiumReaction(u8 reaction)
+{
+    // A reaction must never overflow the existing script stack.
+    if (gBattleResources->battleScriptsStack->size >= ARRAY_COUNT(gBattleResources->battleScriptsStack->ptr)
+     || !TryStadiumTrainerReaction(reaction))
+        return FALSE;
+
+    gBattleStruct->stadiumSavedMessageDisplay = gBattleCommunication[MSG_DISPLAY];
+    BattleScriptPushCursor();
+    gBattlescriptCurrInstr = BattleScript_StadiumReaction;
+    return TRUE;
+}
+
 static void Cmd_attackanimation(void)
 {
     if (gBattleControllerExecFlags)
@@ -1851,6 +1895,9 @@ static void Cmd_healthbarupdate(void)
 static void Cmd_datahpupdate(void)
 {
     u32 moveType;
+    bool8 directHit = FALSE;
+    bool8 opponentDamaged = FALSE;
+    u16 oldHp = 0;
 
     if (gBattleControllerExecFlags)
         return;
@@ -1899,6 +1946,9 @@ static void Cmd_datahpupdate(void)
         }
         else
         {
+            opponentDamaged = gBattleMoveDamage > 0 && GetBattlerSide(gActiveBattler) == B_SIDE_OPPONENT;
+            directHit = opponentDamaged && gBattlescriptCurrInstr[1] == BS_TARGET && IsStadiumDirectHit();
+            oldHp = gBattleMons[gActiveBattler].hp;
             gHitMarker &= ~HITMARKER_IGNORE_SUBSTITUTE;
             if (gBattleMoveDamage < 0)
             {
@@ -1990,6 +2040,17 @@ static void Cmd_datahpupdate(void)
             gSpecialStatuses[gActiveBattler].shellBellDmg = IGNORE_SHELL_BELL;
     }
     gBattlescriptCurrInstr += 2;
+
+    if (opponentDamaged && gBattleMons[gActiveBattler].hp != 0)
+    {
+        if (directHit && gCritMultiplier == 2 && (gMoveResultFlags & MOVE_RESULT_SUPER_EFFECTIVE)
+         && QueueStadiumReaction(STADIUM_REACTION_BIG_HIT))
+            return;
+
+        if (oldHp * 4 > gBattleMons[gActiveBattler].maxHP
+         && gBattleMons[gActiveBattler].hp * 4 <= gBattleMons[gActiveBattler].maxHP)
+            QueueStadiumReaction(STADIUM_REACTION_LOW_HP);
+    }
 }
 
 static void Cmd_critmessage(void)
@@ -2011,6 +2072,27 @@ static void Cmd_effectivenesssound(void)
         return;
 
     gActiveBattler = gBattlerTarget;
+
+    if (IsStadiumDirectHit())
+    {
+        u16 sound = 0;
+
+        if ((gMoveResultFlags & MOVE_RESULT_ONE_HIT_KO)
+         || (gBattleMons[gBattlerTarget].hp == gBattleMons[gBattlerTarget].maxHP
+          && gBattleMoveDamage >= gBattleMons[gBattlerTarget].hp))
+            sound = SE_BANG;
+        else if (gCritMultiplier == 2)
+            sound = (gMoveResultFlags & MOVE_RESULT_SUPER_EFFECTIVE) ? SE_SUPER_EFFECTIVE : SE_M_COMET_PUNCH;
+
+        if (sound != 0)
+        {
+            BtlController_EmitPlaySE(B_COMM_TO_CONTROLLER, sound);
+            MarkBattlerForControllerExec(gActiveBattler);
+            gBattlescriptCurrInstr++;
+            return;
+        }
+    }
+
     if (!(gMoveResultFlags & MOVE_RESULT_MISSED))
     {
         switch (gMoveResultFlags & (u8)(~MOVE_RESULT_MISSED))
@@ -2146,6 +2228,27 @@ static void Cmd_printstring(void)
     if (gBattleControllerExecFlags == 0)
     {
         u16 var = T2_READ_16(gBattlescriptCurrInstr + 1);
+
+        if (var == STRINGID_SWITCHINMON
+         && GetBattlerSide(gBattleScripting.battler) == B_SIDE_OPPONENT
+         && StadiumPresentationEnabled() && (gBattleTypeFlags & BATTLE_TYPE_TRAINER)
+         && StadiumCountOpponentMons() == 1
+         && QueueStadiumReaction(STADIUM_REACTION_LAST_MON))
+            return;
+
+        if ((var == STRINGID_ATTACKERFAINTED && GetBattlerSide(gBattlerAttacker) == B_SIDE_OPPONENT)
+         || (var == STRINGID_TARGETFAINTED && GetBattlerSide(gBattlerTarget) == B_SIDE_OPPONENT))
+        {
+            // Doubles can reach the last remaining foe without a replacement send-out.
+            if ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE) && StadiumPresentationEnabled()
+             && (gBattleTypeFlags & BATTLE_TYPE_TRAINER) && StadiumCountOpponentMons() == 1
+             && QueueStadiumReaction(STADIUM_REACTION_LAST_MON))
+                return;
+
+            if (gBattleResults.opponentFaintCounter == 1 && QueueStadiumReaction(STADIUM_REACTION_BIG_HIT))
+                return;
+        }
+
         PrepareStringBattle(var, gBattlerAttacker);
         gBattlescriptCurrInstr += 3;
         gBattleCommunication[MSG_DISPLAY] = 1;
@@ -2174,6 +2277,8 @@ static void Cmd_waitmessage(void)
         else
         {
             u16 toWait = T2_READ_16(gBattlescriptCurrInstr + 1);
+            if (toWait == B_WAIT_TIME_RESULT && !StadiumPresentationEnabled())
+                toWait = B_WAIT_TIME_LONG;
             if (++gPauseCounterBattle >= toWait)
             {
                 gPauseCounterBattle = 0;
@@ -3932,6 +4037,8 @@ static void Cmd_pause(void)
     if (gBattleControllerExecFlags == 0)
     {
         u16 value = T2_READ_16(gBattlescriptCurrInstr + 1);
+        if (value == B_WAIT_TIME_BRIEF && !StadiumPresentationEnabled())
+            value = B_WAIT_TIME_SHORT;
         if (++gPauseCounterBattle >= value)
         {
             gPauseCounterBattle = 0;
@@ -3960,6 +4067,8 @@ static void Cmd_healthbar_update(void)
 
 static void Cmd_return(void)
 {
+    if (gBattlescriptCurrInstr == BattleScript_StadiumReactionReturn)
+        gBattleCommunication[MSG_DISPLAY] = gBattleStruct->stadiumSavedMessageDisplay;
     BattleScriptPop();
 }
 
@@ -4703,6 +4812,14 @@ static void Cmd_switchinanim(void)
         HandleSetPokedexFlag(SpeciesToNationalPokedexNum(gBattleMons[gActiveBattler].species), FLAG_SET_SEEN, gBattleMons[gActiveBattler].personality);
 
     gAbsentBattlerFlags &= ~(gBitTable[gActiveBattler]);
+
+    if (GetBattlerSide(gActiveBattler) == B_SIDE_OPPONENT
+     && (gBattleTypeFlags & BATTLE_TYPE_TRAINER) && StadiumPresentationEnabled()
+     && !gBattleStruct->stadiumLastMonSound && StadiumCountOpponentMons() == 1)
+    {
+        PlaySE(SE_PIN);
+        gBattleStruct->stadiumLastMonSound = TRUE;
+    }
 
     BtlController_EmitSwitchInAnim(B_COMM_TO_CONTROLLER, gBattlerPartyIndexes[gActiveBattler], gBattlescriptCurrInstr[2]);
     MarkBattlerForControllerExec(gActiveBattler);
@@ -5622,6 +5739,33 @@ static void Cmd_yesnoboxstoplearningmove(void)
 static void Cmd_hitanimation(void)
 {
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
+
+    // Hold this script instruction only; damage calculations and animation tasks are untouched.
+    // The move animation has completed, and the normal hit animation / HP drain follow.
+    if (gBattleStruct->stadiumImpactFrames != 0)
+    {
+        if (--gBattleStruct->stadiumImpactFrames != 0)
+            return;
+        gBattleStruct->stadiumImpactDarken = FALSE;
+    }
+    else if (gBattlescriptCurrInstr[1] == BS_TARGET && IsStadiumDirectHit()
+          && !(gHitMarker & HITMARKER_NO_ANIMATIONS))
+    {
+        bool8 heavy = gBattleMoves[gCurrentMove].power >= 100 || IsStadiumSignatureMove();
+        bool8 critical = gCritMultiplier == 2;
+        bool8 effective = (gMoveResultFlags & MOVE_RESULT_SUPER_EFFECTIVE) != 0;
+
+        if (heavy || critical || effective)
+        {
+            if (gBattleControllerExecFlags != 0)
+                return;
+
+            gBattleStruct->stadiumImpactFrames = heavy || critical ? 6 : 4;
+            gBattleStruct->stadiumImpactStrength = heavy || effective ? 3 : 2;
+            gBattleStruct->stadiumImpactDarken = heavy;
+            return;
+        }
+    }
 
     if (gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
     {

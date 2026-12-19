@@ -958,6 +958,31 @@ void UpdateSentPokesToOpponentValue(u8 battler)
     }
 }
 
+// Recorded, link and special battles retain their original presentation.
+bool8 StadiumPresentationEnabled(void)
+{
+    return !(gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED_LINK
+        | BATTLE_TYPE_RECORDED | BATTLE_TYPE_FRONTIER | BATTLE_TYPE_TRAINER_HILL
+        | BATTLE_TYPE_EREADER_TRAINER | BATTLE_TYPE_SECRET_BASE
+        | BATTLE_TYPE_MULTI | BATTLE_TYPE_TWO_OPPONENTS | BATTLE_TYPE_INGAME_PARTNER
+        | BATTLE_TYPE_WALLY_TUTORIAL | BATTLE_TYPE_SAFARI | BATTLE_TYPE_FIRST_BATTLE));
+}
+
+u8 StadiumCountOpponentMons(void)
+{
+    u8 count = 0;
+    u8 i;
+
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        if (GetMonData(&gEnemyParty[i], MON_DATA_SPECIES) != SPECIES_NONE
+         && !GetMonData(&gEnemyParty[i], MON_DATA_IS_EGG)
+         && GetMonData(&gEnemyParty[i], MON_DATA_HP) != 0)
+            count++;
+    }
+    return count;
+}
+
 void BattleScriptPush(const u8 *bsPtr)
 {
     gBattleResources->battleScriptsStack->ptr[gBattleResources->battleScriptsStack->size++] = bsPtr;

@@ -51,6 +51,9 @@
 #define DISOBEDIENCE_IGNORED  1 // command is ignored
 #define DISOBEDIENCE_OTHER    2 // random move or self-hit
 
+bool8 StadiumPresentationEnabled(void);
+u8 StadiumCountOpponentMons(void);
+
 void HandleAction_UseMove(void);
 void HandleAction_Switch(void);
 void HandleAction_UseItem(void);

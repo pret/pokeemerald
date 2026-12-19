@@ -25,6 +25,7 @@
 #include "constants/frontier_util.h"
 #include "constants/items.h"
 #include "constants/moves.h"
+#include "constants/opponents.h"
 #include "constants/trainers.h"
 #include "constants/trainer_hill.h"
 #include "constants/weather.h"
@@ -51,6 +52,98 @@ static EWRAM_DATA u8 sBattlerAbilities[MAX_BATTLERS_COUNT] = {0};
 EWRAM_DATA struct BattleMsgData *gBattleMsgDataPtr = NULL;
 
 // todo: make some of those names less vague: attacker/target vs pkmn, etc.
+
+// One-line reactions, with a shared set of short lines for less prominent moments.
+// The IDs are ordinary story trainers, not facility trainer indices.
+static const u8 sStadiumRoxanne[] = _("Stand like stone!");
+static const u8 sStadiumBrawly[] = _("Ride the wave!");
+static const u8 sStadiumWattson[] = _("Let sparks fly!");
+static const u8 sStadiumFlannery[] = _("Turn up the heat!");
+static const u8 sStadiumNorman[] = _("Show me your best!");
+static const u8 sStadiumWinona[] = _("Take to the skies!");
+static const u8 sStadiumTwins[] = _("Together, let's go!");
+static const u8 sStadiumJuan[] = _("Let the tide rise!");
+static const u8 sStadiumSidney[] = _("Let's make some noise!");
+static const u8 sStadiumPhoebe[] = _("Time to get spooky!");
+static const u8 sStadiumGlacia[] = _("Brace for the cold!");
+static const u8 sStadiumDrake[] = _("Feel a dragon's might!");
+static const u8 sStadiumWallace[] = _("Let the show begin!");
+static const u8 sStadiumWally[] = _("I won't hold back!");
+static const u8 sStadiumArchie[] = _("Make some waves!");
+static const u8 sStadiumMaxie[] = _("Show our strength!");
+static const u8 sStadiumLast[] = _("One last chance!");
+static const u8 sStadiumBigHit[] = _("What a hit!");
+static const u8 sStadiumLowHP[] = _("Hang in there!");
+static const u8 sStadiumEmpty[] = _("");
+
+struct StadiumTrainerReactions
+{
+    u16 trainerId;
+    const u8 *lines[STADIUM_REACTION_COUNT];
+};
+
+#define REACTIONS(id, intro) { id, { intro, sStadiumLast, sStadiumBigHit, sStadiumLowHP } }
+static const struct StadiumTrainerReactions sStadiumTrainerReactions[] =
+{
+    REACTIONS(TRAINER_ROXANNE_1, sStadiumRoxanne),
+    REACTIONS(TRAINER_BRAWLY_1, sStadiumBrawly),
+    REACTIONS(TRAINER_WATTSON_1, sStadiumWattson),
+    REACTIONS(TRAINER_FLANNERY_1, sStadiumFlannery),
+    REACTIONS(TRAINER_NORMAN_1, sStadiumNorman),
+    REACTIONS(TRAINER_WINONA_1, sStadiumWinona),
+    REACTIONS(TRAINER_TATE_AND_LIZA_1, sStadiumTwins),
+    REACTIONS(TRAINER_JUAN_1, sStadiumJuan),
+    REACTIONS(TRAINER_SIDNEY, sStadiumSidney),
+    REACTIONS(TRAINER_PHOEBE, sStadiumPhoebe),
+    REACTIONS(TRAINER_GLACIA, sStadiumGlacia),
+    REACTIONS(TRAINER_DRAKE, sStadiumDrake),
+    REACTIONS(TRAINER_WALLACE, sStadiumWallace),
+    REACTIONS(TRAINER_WALLY_MAUVILLE, sStadiumWally),
+    REACTIONS(TRAINER_WALLY_VR_1, sStadiumWally),
+    REACTIONS(TRAINER_ARCHIE, sStadiumArchie),
+    REACTIONS(TRAINER_MAXIE_MAGMA_HIDEOUT, sStadiumMaxie),
+    REACTIONS(TRAINER_MAXIE_MT_CHIMNEY, sStadiumMaxie),
+    REACTIONS(TRAINER_MAXIE_MOSSDEEP, sStadiumMaxie),
+};
+#undef REACTIONS
+
+static const struct StadiumTrainerReactions *GetStadiumTrainerReactions(void)
+{
+    u16 trainerId = gTrainerBattleOpponent_A;
+    u8 i;
+
+    if (!(gBattleTypeFlags & BATTLE_TYPE_TRAINER) || !StadiumPresentationEnabled())
+        return NULL;
+
+    // Gym rematches are four contiguous IDs per leader (see opponents.h).
+    if (trainerId >= TRAINER_ROXANNE_2 && trainerId <= TRAINER_JUAN_5)
+        trainerId = TRAINER_ROXANNE_1 + (trainerId - TRAINER_ROXANNE_2) / 4;
+    if (trainerId >= TRAINER_WALLY_VR_2 && trainerId <= TRAINER_WALLY_VR_5)
+        trainerId = TRAINER_WALLY_VR_1;
+
+    for (i = 0; i < ARRAY_COUNT(sStadiumTrainerReactions); i++)
+    {
+        if (sStadiumTrainerReactions[i].trainerId == trainerId)
+            return &sStadiumTrainerReactions[i];
+    }
+    return NULL;
+}
+
+bool8 TryStadiumTrainerReaction(u8 reaction)
+{
+    const struct StadiumTrainerReactions *trainer;
+
+    if (reaction >= STADIUM_REACTION_COUNT || (gBattleStruct->stadiumReactionMask & (1 << reaction)))
+        return FALSE;
+
+    trainer = GetStadiumTrainerReactions();
+    if (trainer == NULL || trainer->lines[reaction] == NULL)
+        return FALSE;
+
+    gBattleStruct->stadiumReactionMask |= 1 << reaction;
+    gBattleStruct->stadiumReaction = reaction;
+    return TRUE;
+}
 
 static const u8 sText_Trainer1LoseText[] = _("{B_TRAINER1_LOSE_TEXT}");
 static const u8 sText_PkmnGainedEXP[] = _("{B_BUFF1} gained{B_BUFF2}\n{B_BUFF3} EXP. Points!\p");
@@ -889,6 +982,7 @@ const u8 *const gBattleStringsTable[BATTLESTRINGS_COUNT - BATTLESTRINGS_TABLE_ST
     [STRINGID_TRAINER2WINTEXT - BATTLESTRINGS_TABLE_START] = sText_Trainer2WinText,
     [STRINGID_TOXICSPIKESSCATTERED - BATTLESTRINGS_TABLE_START] = sText_ToxicSpikesScattered,
     [STRINGID_TOXICSPIKESABSORBED - BATTLESTRINGS_TABLE_START] = sText_ToxicSpikesAbsorbed,
+    [STRINGID_STADIUM_REACTION - BATTLESTRINGS_TABLE_START] = sStadiumEmpty,
 };
 
 const u16 gMissStringIds[] =
@@ -2162,6 +2256,16 @@ void BufferStringBattle(u16 stringID)
             }
         }
         break;
+    case STRINGID_STADIUM_REACTION:
+    {
+        const struct StadiumTrainerReactions *trainer = GetStadiumTrainerReactions();
+        u8 reaction = gBattleStruct->stadiumReaction;
+
+        stringPtr = sStadiumEmpty;
+        if (trainer != NULL && reaction < STADIUM_REACTION_COUNT && trainer->lines[reaction] != NULL)
+            stringPtr = trainer->lines[reaction];
+        break;
+    }
     case STRINGID_USEDMOVE: // Pokémon used a move msg
         ChooseMoveUsedParticle(gBattleTextBuff1); // buff1 doesn't appear in the string, leftover from japanese move names
 

@@ -28,6 +28,45 @@
 extern const u16 gMovesWithQuietBGM[];
 extern const u8 *const gBattleAnims_Moves[];
 
+// Both battle sprites and the terrain move by just 2-3 pixels.
+// No persistent offsets or animation task ownership are changed.
+s16 GetStadiumImpactShake(void)
+{
+    u8 frames;
+    s16 strength;
+
+    if (gBattleStruct == NULL || gBattleStruct->stadiumImpactFrames == 0)
+        return 0;
+
+    frames = gBattleStruct->stadiumImpactFrames;
+    strength = gBattleStruct->stadiumImpactStrength;
+    return (frames & 2) ? strength : -strength;
+}
+
+// BG3 terrain uses palette slots 2-4. Darken the *displayed* colors only,
+// after the normal palette transfer, so the next transfer restores them.
+void ApplyStadiumImpactPalette(void)
+{
+    u16 i;
+    u16 scale;
+    volatile u16 *palette = (volatile u16 *)BG_PLTT;
+
+    if (gBattleStruct == NULL || !gBattleStruct->stadiumImpactDarken
+     || gBattleStruct->stadiumImpactFrames == 0 || gPaletteFade.active
+     || gPaletteFade.bufferTransferDisabled)
+        return;
+
+    scale = gBattleStruct->stadiumImpactFrames > 3 ? 12 : 14;
+    for (i = BG_PLTT_ID(2); i < BG_PLTT_ID(5); i++)
+    {
+        u16 color = gPlttBufferFaded[i];
+        u16 r = ((color & 31) * scale) >> 4;
+        u16 g = (((color >> 5) & 31) * scale) >> 4;
+        u16 b = (((color >> 10) & 31) * scale) >> 4;
+        palette[i] = r | (g << 5) | (b << 10);
+    }
+}
+
 static void Cmd_loadspritegfx(void);
 static void Cmd_unloadspritegfx(void);
 static void Cmd_createsprite(void);
