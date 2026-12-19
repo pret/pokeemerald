@@ -3208,6 +3208,20 @@ BattleScript_StadiumReaction::
 BattleScript_StadiumReactionReturn::
 	return
 
+BattleScript_StadiumReactionCutIn::
+	trainerslidein B_POSITION_OPPONENT_LEFT
+	waitstate
+	printstring STRINGID_STADIUM_REACTION
+	waitmessage STADIUM_REACTION_HOLD_FRAMES
+	trainerslideout B_POSITION_OPPONENT_LEFT
+	waitstate
+	return
+
+BattleScript_StadiumBondBeat::
+	printstring STRINGID_STADIUM_BOND_BEAT
+	waitmessage STADIUM_REACTION_HOLD_FRAMES
+	return
+
 BattleScript_Pausex20::
 	pause B_WAIT_TIME_BRIEF
 	return
@@ -4505,6 +4519,19 @@ BattleScript_ActionSelectionItemsProhibited::
 	endselectionscript
 
 BattleScript_StadiumPostBattleHeal::
+	playse SE_USE_ITEM
+	printstring STRINGID_STADIUM_POSTBATTLE_HEAL
+	waitmessage B_WAIT_TIME_LONG
+	return
+
+BattleScript_StadiumMvpSpotlight::
+	printstring STRINGID_STADIUM_MVP_SPOTLIGHT
+	waitmessage B_WAIT_TIME_LONG
+	return
+
+BattleScript_StadiumMvpAndHeal::
+	printstring STRINGID_STADIUM_MVP_SPOTLIGHT
+	waitmessage B_WAIT_TIME_LONG
 	playse SE_USE_ITEM
 	printstring STRINGID_STADIUM_POSTBATTLE_HEAL
 	waitmessage B_WAIT_TIME_LONG

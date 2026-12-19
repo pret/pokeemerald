@@ -1866,7 +1866,33 @@ static bool8 QueueStadiumReaction(u8 reaction)
 
     gBattleStruct->stadiumSavedMessageDisplay = gBattleCommunication[MSG_DISPLAY];
     BattleScriptPushCursor();
-    gBattlescriptCurrInstr = BattleScript_StadiumReaction;
+    if ((reaction == STADIUM_REACTION_VARIANT_REVEAL
+      || reaction == STADIUM_REACTION_MID_BATTLE
+      || reaction == STADIUM_REACTION_LAST_MON)
+     && gBattleMons[GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT)].hp == 0)
+        gBattlescriptCurrInstr = BattleScript_StadiumReactionCutIn;
+    else
+        gBattlescriptCurrInstr = BattleScript_StadiumReaction;
+    return TRUE;
+}
+
+static bool8 TryQueueStadiumBondBeat(u8 battler)
+{
+    u16 turnTag = (u16)(gBattleResults.battleTurnCounter + 1);
+
+    if (gBattleResources->battleScriptsStack->size >= ARRAY_COUNT(gBattleResources->battleScriptsStack->ptr)
+     || !IsStadiumBossBattle()
+     || gBattleStruct->stadiumBondBeatShown
+     || GetBattlerSide(battler) != B_SIDE_PLAYER
+     || gBattleStruct->stadiumReactionTurn == turnTag)
+        return FALSE;
+
+    gBattleStruct->stadiumBondBeatShown = TRUE;
+    gBattleStruct->stadiumReactionTurn = turnTag;
+    gBattleScripting.battler = battler;
+    gBattleStruct->stadiumSavedMessageDisplay = gBattleCommunication[MSG_DISPLAY];
+    BattleScriptPushCursor();
+    gBattlescriptCurrInstr = BattleScript_StadiumBondBeat;
     return TRUE;
 }
 
@@ -2143,7 +2169,8 @@ static void Cmd_datahpupdate(void)
           && GetBattlerSide(gBattlerAttacker) == B_SIDE_OPPONENT
           && IsStadiumBossBattle())
     {
-        QueueStadiumReaction(STADIUM_REACTION_MOMENTUM);
+        if (!TryQueueStadiumBondBeat(gActiveBattler))
+            QueueStadiumReaction(STADIUM_REACTION_MOMENTUM);
     }
 }
 
@@ -2355,9 +2382,25 @@ static void Cmd_printstring(void)
          && QueueStadiumReaction(STADIUM_REACTION_MOMENTUM))
             return;
 
+        if ((var == STRINGID_PKMNHEALEDCONFUSION || var == STRINGID_PKMNWOKEUP)
+         && GetBattlerSide(gBattlerAttacker) == B_SIDE_PLAYER
+         && TryQueueStadiumBondBeat(gBattlerAttacker))
+            return;
+
         if ((var == STRINGID_ATTACKERFAINTED && GetBattlerSide(gBattlerAttacker) == B_SIDE_OPPONENT)
          || (var == STRINGID_TARGETFAINTED && GetBattlerSide(gBattlerTarget) == B_SIDE_OPPONENT))
         {
+            if (IsStadiumBossBattle())
+            {
+                u8 mvpBattler = (GetBattlerSide(gBattlerAttacker) == B_SIDE_PLAYER) ? gBattlerAttacker : GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
+                gBattleStruct->stadiumMvpPartyId = gBattlerPartyIndexes[mvpBattler];
+                gBattleStruct->stadiumMvpFlags = (1 << 0);
+                if (gBattleMons[mvpBattler].hp > 0 && gBattleMons[mvpBattler].hp * 4 <= gBattleMons[mvpBattler].maxHP)
+                    gBattleStruct->stadiumMvpFlags |= (1 << 1);
+                if (IsLineageVariantSpecies(gBattleMons[mvpBattler].species))
+                    gBattleStruct->stadiumMvpFlags |= (1 << 2);
+            }
+
             // Doubles can reach the last remaining foe without a replacement send-out.
             if ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE) && StadiumPresentationEnabled()
              && (gBattleTypeFlags & BATTLE_TYPE_TRAINER) && StadiumCountOpponentMons() == 1
@@ -2370,6 +2413,13 @@ static void Cmd_printstring(void)
             if (StadiumCountTotalOpponentMons() >= 4 && StadiumCountOpponentMons() == 2
              && QueueStadiumReaction(STADIUM_REACTION_MID_BATTLE))
                 return;
+
+            if (StadiumCountOpponentMons() == 0)
+            {
+                u8 mvpBattler = (GetBattlerSide(gBattlerAttacker) == B_SIDE_PLAYER) ? gBattlerAttacker : GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
+                if (TryQueueStadiumBondBeat(mvpBattler))
+                    return;
+            }
         }
 
         PrepareStringBattle(var, gBattlerAttacker);
@@ -10155,15 +10205,30 @@ static void Cmd_pickup(void)
     }
 
     gBattlescriptCurrInstr++;
-    if (StadiumPresentationEnabled()
-     && (gBattleTypeFlags & BATTLE_TYPE_TRAINER)
-     && !gBattleStruct->stadiumPostBattleHealed
-     && IsStadiumGymLeaderOrRivalTrainer(gTrainerBattleOpponent_A))
+    if (IsStadiumBossBattle() && !gBattleStruct->stadiumPostBattleHealed)
     {
+        bool8 hasMvp = (gBattleStruct->stadiumMvpFlags & (1 << 0)) != 0;
+        bool8 doHeal = IsStadiumGymLeaderOrRivalTrainer(gTrainerBattleOpponent_A);
+
         gBattleStruct->stadiumPostBattleHealed = TRUE;
-        HealPlayerParty();
-        BattleScriptPushCursor();
-        gBattlescriptCurrInstr = BattleScript_StadiumPostBattleHeal;
+        if (doHeal)
+            HealPlayerParty();
+
+        if (hasMvp && doHeal)
+        {
+            BattleScriptPushCursor();
+            gBattlescriptCurrInstr = BattleScript_StadiumMvpAndHeal;
+        }
+        else if (hasMvp)
+        {
+            BattleScriptPushCursor();
+            gBattlescriptCurrInstr = BattleScript_StadiumMvpSpotlight;
+        }
+        else if (doHeal)
+        {
+            BattleScriptPushCursor();
+            gBattlescriptCurrInstr = BattleScript_StadiumPostBattleHeal;
+        }
     }
 }
 

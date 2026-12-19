@@ -3627,6 +3627,7 @@ static void BattleIntroPrintOpponentSendsOut(void)
 
     if (TryStadiumTrainerReaction(STADIUM_REACTION_INTRO))
     {
+        gBattleStruct->stadiumArenaMoodFrames = 24;
         PrepareStringBattle(STRINGID_STADIUM_REACTION, GetBattlerAtPosition(position));
         gBattleStruct->stadiumIntroDelay = STADIUM_REACTION_HOLD_FRAMES;
         return;

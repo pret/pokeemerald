@@ -51,19 +51,32 @@ void ApplyStadiumImpactPalette(void)
     u16 scale;
     volatile u16 *palette = (volatile u16 *)BG_PLTT;
 
-    if (gBattleStruct == NULL || !gBattleStruct->stadiumImpactDarken
-     || gBattleStruct->stadiumImpactFrames == 0 || gPaletteFade.active
-     || gPaletteFade.bufferTransferDisabled)
+    if (gBattleStruct == NULL || gPaletteFade.active || gPaletteFade.bufferTransferDisabled)
         return;
 
-    scale = gBattleStruct->stadiumImpactFrames > 3 ? 12 : 14;
-    for (i = BG_PLTT_ID(2); i < BG_PLTT_ID(5); i++)
+    if (gBattleStruct->stadiumImpactDarken && gBattleStruct->stadiumImpactFrames != 0)
     {
-        u16 color = gPlttBufferFaded[i];
-        u16 r = ((color & 31) * scale) >> 4;
-        u16 g = (((color >> 5) & 31) * scale) >> 4;
-        u16 b = (((color >> 10) & 31) * scale) >> 4;
-        palette[i] = r | (g << 5) | (b << 10);
+        scale = gBattleStruct->stadiumImpactFrames > 3 ? 12 : 14;
+        for (i = BG_PLTT_ID(2); i < BG_PLTT_ID(5); i++)
+        {
+            u16 color = gPlttBufferFaded[i];
+            u16 r = ((color & 31) * scale) >> 4;
+            u16 g = (((color >> 5) & 31) * scale) >> 4;
+            u16 b = (((color >> 10) & 31) * scale) >> 4;
+            palette[i] = r | (g << 5) | (b << 10);
+        }
+    }
+    else if (gBattleStruct->stadiumArenaMoodFrames != 0)
+    {
+        gBattleStruct->stadiumArenaMoodFrames--;
+        for (i = BG_PLTT_ID(2); i < BG_PLTT_ID(5); i++)
+        {
+            u16 color = gPlttBufferFaded[i];
+            u16 r = ((color & 31) * 14) >> 4;
+            u16 g = (((color >> 5) & 31) * 14) >> 4;
+            u16 b = (((color >> 10) & 31) * 15) >> 4;
+            palette[i] = r | (g << 5) | (b << 10);
+        }
     }
 }
 

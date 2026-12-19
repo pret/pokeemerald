@@ -457,6 +457,10 @@ struct BattleStruct
     bool8 stadiumImpactDarken;
     bool8 stadiumPinchBgmPlayed;
     u16 stadiumReactionTurn;
+    bool8 stadiumBondBeatShown;
+    u8 stadiumMvpPartyId;
+    u8 stadiumMvpFlags;
+    u8 stadiumArenaMoodFrames;
 };
 
 // The palaceFlags member of struct BattleStruct contains 1 flag per move to indicate which moves the AI should consider,

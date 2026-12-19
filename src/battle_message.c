@@ -89,6 +89,13 @@ static const u8 sStadiumEmpty[] = _("");
 static const u8 sText_ItemsProhibitedInOfficialMatches[] = _("Items are prohibited in\nofficial matches!\p");
 static const u8 sText_StadiumPostBattleHeal[] = _("Your POKéMON were restored\nto full health!\p");
 static const u8 sText_BossChallengesYou[] = _("{B_TRAINER1_CLASS} {B_TRAINER1_NAME} challenges you!\n({B_BUFF1} POKéMON · {B_BUFF2})\p");
+static const u8 sText_StadiumBondRefuse[] = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX} refuses to fall!");
+static const u8 sText_StadiumBondBrace[] = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX} braced itself for you!");
+static const u8 sText_StadiumBondPush[] = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX} pushed through!");
+static const u8 sText_StadiumBondVariant[] = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}'s lineage spark\nburned brighter for you!");
+static const u8 sText_StadiumMvpSpotlight[] = _("{B_BUFF1} stole the spotlight!\p");
+static const u8 sText_StadiumMvpClutch[] = _("{B_BUFF1} clutched the final KO!\p");
+static const u8 sText_StadiumMvpVariant[] = _("{B_BUFF1}'s rare lineage\nsealed the victory!\p");
 
 struct StadiumTrainerReactions
 {
@@ -1046,6 +1053,8 @@ const u8 *const gBattleStringsTable[BATTLESTRINGS_COUNT - BATTLESTRINGS_TABLE_ST
     [STRINGID_STADIUM_REACTION - BATTLESTRINGS_TABLE_START] = sStadiumEmpty,
     [STRINGID_ITEMSPROHIBITEDINOFFICIALMATCHES - BATTLESTRINGS_TABLE_START] = sText_ItemsProhibitedInOfficialMatches,
     [STRINGID_STADIUM_POSTBATTLE_HEAL - BATTLESTRINGS_TABLE_START] = sText_StadiumPostBattleHeal,
+    [STRINGID_STADIUM_BOND_BEAT - BATTLESTRINGS_TABLE_START] = sStadiumEmpty,
+    [STRINGID_STADIUM_MVP_SPOTLIGHT - BATTLESTRINGS_TABLE_START] = sStadiumEmpty,
 };
 
 const u16 gMissStringIds[] =
@@ -2380,6 +2389,37 @@ void BufferStringBattle(u16 stringID)
             stringPtr = trainer->lines[reaction];
         break;
     }
+    case STRINGID_STADIUM_BOND_BEAT:
+        if (IsLineageVariantSpecies(gBattleMons[gBattleScripting.battler].species))
+        {
+            stringPtr = sText_StadiumBondVariant;
+        }
+        else
+        {
+            switch ((gBattleResults.battleTurnCounter + gBattleScripting.battler) % 3)
+            {
+            case 0:
+                stringPtr = sText_StadiumBondRefuse;
+                break;
+            case 1:
+                stringPtr = sText_StadiumBondBrace;
+                break;
+            default:
+                stringPtr = sText_StadiumBondPush;
+                break;
+            }
+        }
+        break;
+    case STRINGID_STADIUM_MVP_SPOTLIGHT:
+        GetMonData(&gPlayerParty[gBattleStruct->stadiumMvpPartyId], MON_DATA_NICKNAME, gBattleTextBuff1);
+        StringGet_Nickname(gBattleTextBuff1);
+        if (gBattleStruct->stadiumMvpFlags & (1 << 1))
+            stringPtr = sText_StadiumMvpClutch;
+        else if (gBattleStruct->stadiumMvpFlags & (1 << 2))
+            stringPtr = sText_StadiumMvpVariant;
+        else
+            stringPtr = sText_StadiumMvpSpotlight;
+        break;
     case STRINGID_USEDMOVE: // Pokémon used a move msg
         ChooseMoveUsedParticle(gBattleTextBuff1); // buff1 doesn't appear in the string, leftover from japanese move names
 
