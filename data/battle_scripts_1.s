@@ -4500,6 +4500,16 @@ BattleScript_ActionSelectionItemsCantBeUsed::
 	printselectionstring STRINGID_ITEMSCANTBEUSEDNOW
 	endselectionscript
 
+BattleScript_ActionSelectionItemsProhibited::
+	printselectionstring STRINGID_ITEMSPROHIBITEDINOFFICIALMATCHES
+	endselectionscript
+
+BattleScript_StadiumPostBattleHeal::
+	playse SE_USE_ITEM
+	printstring STRINGID_STADIUM_POSTBATTLE_HEAL
+	waitmessage B_WAIT_TIME_LONG
+	return
+
 BattleScript_FlushMessageBox::
 	printstring STRINGID_EMPTYSTRING3
 	return

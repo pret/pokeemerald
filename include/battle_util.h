@@ -53,6 +53,10 @@
 
 bool8 StadiumPresentationEnabled(void);
 u8 StadiumCountOpponentMons(void);
+bool8 IsStadiumBossTrainer(u16 trainerId);
+bool8 IsStadiumBossBattle(void);
+bool8 IsStadiumGymLeaderOrRivalTrainer(u16 trainerId);
+u8 GetStadiumLevelCap(void);
 
 void HandleAction_UseMove(void);
 void HandleAction_Switch(void);

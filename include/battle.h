@@ -453,6 +453,7 @@ struct BattleStruct
     bool8 stadiumLastMonSound;
     u8 stadiumImpactFrames;
     u8 stadiumImpactStrength;
+    bool8 stadiumPostBattleHealed;
     bool8 stadiumImpactDarken;
 };
 

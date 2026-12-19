@@ -511,10 +511,28 @@ static const struct TrainerMonNoItemDefaultMoves sParty_Rose5[] = {
 
 static const struct TrainerMonNoItemCustomMoves sParty_Dusty1[] = {
     {
-    .iv = 50,
+    .iv = 60,
     .lvl = 23,
+    .species = SPECIES_BALTOY,
+    .moves = {MOVE_PSYBEAM, MOVE_ANCIENT_POWER, MOVE_SANDSTORM, MOVE_LIGHT_SCREEN}
+    },
+    {
+    .iv = 60,
+    .lvl = 23,
+    .species = SPECIES_TRAPINCH,
+    .moves = {MOVE_DIG, MOVE_CRUNCH, MOVE_ROCK_TOMB, MOVE_SAND_ATTACK}
+    },
+    {
+    .iv = 60,
+    .lvl = 24,
+    .species = SPECIES_NOSEPASS,
+    .moves = {MOVE_ROCK_SLIDE, MOVE_THUNDER_WAVE, MOVE_SANDSTORM, MOVE_REST}
+    },
+    {
+    .iv = 80,
+    .lvl = 25,
     .species = SPECIES_SANDSLASH,
-    .moves = {MOVE_DIG, MOVE_SLASH, MOVE_SAND_ATTACK, MOVE_POISON_STING}
+    .moves = {MOVE_DIG, MOVE_SLASH, MOVE_ROCK_TOMB, MOVE_SAND_ATTACK}
     }
 };
 
@@ -2704,11 +2722,36 @@ static const struct TrainerMonNoItemDefaultMoves sParty_Ethan5[] = {
     }
 };
 
-static const struct TrainerMonNoItemDefaultMoves sParty_Brent[] = {
+static const struct TrainerMonNoItemCustomMoves sParty_Brent[] = {
     {
     .iv = 100,
-    .lvl = 26,
-    .species = SPECIES_SURSKIT,
+    .lvl = 27,
+    .species = SPECIES_BEAUTIFLY,
+    .moves = {MOVE_SILVER_WIND, MOVE_AIR_CUTTER, MOVE_GIGA_DRAIN, MOVE_MORNING_SUN}
+    },
+    {
+    .iv = 100,
+    .lvl = 27,
+    .species = SPECIES_DUSTOX,
+    .moves = {MOVE_SILVER_WIND, MOVE_SLUDGE_BOMB, MOVE_TOXIC, MOVE_MOONLIGHT}
+    },
+    {
+    .iv = 100,
+    .lvl = 28,
+    .species = SPECIES_NINJASK,
+    .moves = {MOVE_SWORDS_DANCE, MOVE_BATON_PASS, MOVE_SLASH, MOVE_AERIAL_ACE}
+    },
+    {
+    .iv = 100,
+    .lvl = 28,
+    .species = SPECIES_MASQUERAIN,
+    .moves = {MOVE_SILVER_WIND, MOVE_BUBBLE_BEAM, MOVE_ICE_BEAM, MOVE_STUN_SPORE}
+    },
+    {
+    .iv = 120,
+    .lvl = 30,
+    .species = SPECIES_SCIZORN,
+    .moves = {MOVE_SILVER_WIND, MOVE_BRICK_BREAK, MOVE_METAL_CLAW, MOVE_AGILITY}
     }
 };
 
@@ -2873,10 +2916,22 @@ static const struct TrainerMonItemDefaultMoves sParty_Jeffrey5[] = {
 
 static const struct TrainerMonNoItemCustomMoves sParty_Edward[] = {
     {
-    .iv = 0,
-    .lvl = 15,
+    .iv = 50,
+    .lvl = 16,
     .species = SPECIES_ABRA,
-    .moves = {MOVE_HIDDEN_POWER, MOVE_NONE, MOVE_NONE, MOVE_NONE}
+    .moves = {MOVE_CONFUSION, MOVE_HIDDEN_POWER, MOVE_THUNDER_WAVE, MOVE_NONE}
+    },
+    {
+    .iv = 50,
+    .lvl = 16,
+    .species = SPECIES_RALTS,
+    .moves = {MOVE_CONFUSION, MOVE_DOUBLE_TEAM, MOVE_MAGICAL_LEAF, MOVE_CALM_MIND}
+    },
+    {
+    .iv = 60,
+    .lvl = 17,
+    .species = SPECIES_BALTOY,
+    .moves = {MOVE_PSYBEAM, MOVE_RAPID_SPIN, MOVE_MUD_SLAP, MOVE_ROCK_TOMB}
     }
 };
 
@@ -4208,6 +4263,16 @@ static const struct TrainerMonNoItemDefaultMoves sParty_Calvin1[] = {
     .iv = 0,
     .lvl = 5,
     .species = SPECIES_POOCHYENA,
+    },
+    {
+    .iv = 0,
+    .lvl = 5,
+    .species = SPECIES_ZIGZAGOON,
+    },
+    {
+    .iv = 10,
+    .lvl = 6,
+    .species = SPECIES_TAILLOW,
     }
 };
 
@@ -5710,8 +5775,26 @@ static const struct TrainerMonNoItemDefaultMoves sParty_Clarissa[] = {
 
 static const struct TrainerMonNoItemCustomMoves sParty_Angelica[] = {
     {
-    .iv = 50,
+    .iv = 80,
+    .lvl = 29,
+    .species = SPECIES_PELIPPER,
+    .moves = {MOVE_RAIN_DANCE, MOVE_SURF, MOVE_AERIAL_ACE, MOVE_SHOCK_WAVE}
+    },
+    {
+    .iv = 80,
+    .lvl = 29,
+    .species = SPECIES_LOMBRE,
+    .moves = {MOVE_RAIN_DANCE, MOVE_GIGA_DRAIN, MOVE_SURF, MOVE_FAKE_OUT}
+    },
+    {
+    .iv = 100,
     .lvl = 30,
+    .species = SPECIES_VOLTBRO,
+    .moves = {MOVE_THUNDER, MOVE_SURF, MOVE_PSYCHIC, MOVE_RAIN_DANCE}
+    },
+    {
+    .iv = 100,
+    .lvl = 31,
     .species = SPECIES_CASTFORM,
     .moves = {MOVE_RAIN_DANCE, MOVE_WEATHER_BALL, MOVE_THUNDER, MOVE_WATER_PULSE}
     }
@@ -6556,11 +6639,42 @@ static const struct TrainerMonItemCustomMoves sParty_Annika[] = {
     }
 };
 
-static const struct TrainerMonNoItemDefaultMoves sParty_Jazmyn[] = {
+static const struct TrainerMonNoItemCustomMoves sParty_Jazmyn[] = {
     {
-    .iv = 0,
-    .lvl = 27,
+    .iv = 100,
+    .lvl = 29,
+    .species = SPECIES_MIGHTYENA,
+    .moves = {MOVE_CRUNCH, MOVE_TAKE_DOWN, MOVE_SWAGGER, MOVE_ROAR}
+    },
+    {
+    .iv = 100,
+    .lvl = 29,
+    .species = SPECIES_SABLEYE,
+    .moves = {MOVE_FAINT_ATTACK, MOVE_SHADOW_BALL, MOVE_CONFUSE_RAY, MOVE_RECOVER}
+    },
+    {
+    .iv = 100,
+    .lvl = 30,
+    .species = SPECIES_CACTURNE,
+    .moves = {MOVE_FAINT_ATTACK, MOVE_NEEDLE_ARM, MOVE_LEECH_SEED, MOVE_SANDSTORM}
+    },
+    {
+    .iv = 100,
+    .lvl = 30,
+    .species = SPECIES_SHARPEDO,
+    .moves = {MOVE_CRUNCH, MOVE_SURF, MOVE_SLASH, MOVE_SCARY_FACE}
+    },
+    {
+    .iv = 120,
+    .lvl = 31,
+    .species = SPECIES_DUSKFLY,
+    .moves = {MOVE_CRUNCH, MOVE_EARTHQUAKE, MOVE_DRAGON_BREATH, MOVE_SANDSTORM}
+    },
+    {
+    .iv = 140,
+    .lvl = 32,
     .species = SPECIES_ABSOL,
+    .moves = {MOVE_SLASH, MOVE_BITE, MOVE_SWORDS_DANCE, MOVE_AERIAL_ACE}
     }
 };
 
@@ -9585,16 +9699,30 @@ static const struct TrainerMonNoItemDefaultMoves sParty_Lawrence[] = {
     }
 };
 
-static const struct TrainerMonNoItemDefaultMoves sParty_Wyatt[] = {
+static const struct TrainerMonNoItemCustomMoves sParty_Wyatt[] = {
     {
-    .iv = 0,
-    .lvl = 18,
+    .iv = 60,
+    .lvl = 22,
     .species = SPECIES_ARON,
+    .moves = {MOVE_METAL_CLAW, MOVE_ROCK_TOMB, MOVE_IRON_DEFENSE, MOVE_TAKE_DOWN}
     },
     {
-    .iv = 0,
-    .lvl = 18,
-    .species = SPECIES_ARON,
+    .iv = 80,
+    .lvl = 23,
+    .species = SPECIES_IRONWOOD,
+    .moves = {MOVE_ROCK_SLIDE, MOVE_IRON_TAIL, MOVE_LOW_KICK, MOVE_BLOCK}
+    },
+    {
+    .iv = 60,
+    .lvl = 23,
+    .species = SPECIES_NOSEPASS,
+    .moves = {MOVE_ROCK_TOMB, MOVE_SPARK, MOVE_THUNDER_WAVE, MOVE_HARDEN}
+    },
+    {
+    .iv = 80,
+    .lvl = 25,
+    .species = SPECIES_SKARMORY,
+    .moves = {MOVE_STEEL_WING, MOVE_AIR_CUTTER, MOVE_SPIKES, MOVE_AGILITY}
     }
 };
 

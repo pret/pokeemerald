@@ -3,6 +3,7 @@
 #include "battle_anim.h"
 #include "battle_arena.h"
 #include "battle_pyramid.h"
+#include "battle_setup.h"
 #include "battle_util.h"
 #include "pokemon.h"
 #include "international_string_util.h"
@@ -29,9 +30,11 @@
 #include "constants/battle_move_effects.h"
 #include "constants/battle_script_commands.h"
 #include "constants/battle_string_ids.h"
+#include "constants/flags.h"
 #include "constants/hold_effects.h"
 #include "constants/items.h"
 #include "constants/moves.h"
+#include "constants/opponents.h"
 #include "constants/songs.h"
 #include "constants/species.h"
 #include "constants/weather.h"
@@ -981,6 +984,126 @@ u8 StadiumCountOpponentMons(void)
             count++;
     }
     return count;
+}
+
+static u16 NormalizeStadiumTrainerId(u16 trainerId)
+{
+    if (trainerId >= TRAINER_ROXANNE_2 && trainerId <= TRAINER_JUAN_5)
+        return TRAINER_ROXANNE_1 + (trainerId - TRAINER_ROXANNE_2) / 4;
+    if (trainerId >= TRAINER_WALLY_VR_2 && trainerId <= TRAINER_WALLY_VR_5)
+        return TRAINER_WALLY_VR_1;
+    return trainerId;
+}
+
+bool8 IsStadiumGymLeaderOrRivalTrainer(u16 trainerId)
+{
+    trainerId = NormalizeStadiumTrainerId(trainerId);
+    switch (trainerId)
+    {
+    case TRAINER_ROXANNE_1:
+    case TRAINER_BRAWLY_1:
+    case TRAINER_WATTSON_1:
+    case TRAINER_FLANNERY_1:
+    case TRAINER_NORMAN_1:
+    case TRAINER_WINONA_1:
+    case TRAINER_TATE_AND_LIZA_1:
+    case TRAINER_JUAN_1:
+    case TRAINER_WALLY_MAUVILLE:
+    case TRAINER_WALLY_VR_1:
+    case TRAINER_BRENDAN_ROUTE_103_MUDKIP:
+    case TRAINER_BRENDAN_ROUTE_110_MUDKIP:
+    case TRAINER_BRENDAN_ROUTE_119_MUDKIP:
+    case TRAINER_BRENDAN_ROUTE_103_TREECKO:
+    case TRAINER_BRENDAN_ROUTE_110_TREECKO:
+    case TRAINER_BRENDAN_ROUTE_119_TREECKO:
+    case TRAINER_BRENDAN_ROUTE_103_TORCHIC:
+    case TRAINER_BRENDAN_ROUTE_110_TORCHIC:
+    case TRAINER_BRENDAN_ROUTE_119_TORCHIC:
+    case TRAINER_MAY_ROUTE_103_MUDKIP:
+    case TRAINER_MAY_ROUTE_110_MUDKIP:
+    case TRAINER_MAY_ROUTE_119_MUDKIP:
+    case TRAINER_MAY_ROUTE_103_TREECKO:
+    case TRAINER_MAY_ROUTE_110_TREECKO:
+    case TRAINER_MAY_ROUTE_119_TREECKO:
+    case TRAINER_MAY_ROUTE_103_TORCHIC:
+    case TRAINER_MAY_ROUTE_110_TORCHIC:
+    case TRAINER_MAY_ROUTE_119_TORCHIC:
+    case TRAINER_BRENDAN_RUSTBORO_TREECKO:
+    case TRAINER_BRENDAN_RUSTBORO_MUDKIP:
+    case TRAINER_BRENDAN_RUSTBORO_TORCHIC:
+    case TRAINER_MAY_RUSTBORO_MUDKIP:
+    case TRAINER_MAY_RUSTBORO_TREECKO:
+    case TRAINER_MAY_RUSTBORO_TORCHIC:
+    case TRAINER_BRENDAN_LILYCOVE_MUDKIP:
+    case TRAINER_BRENDAN_LILYCOVE_TREECKO:
+    case TRAINER_BRENDAN_LILYCOVE_TORCHIC:
+    case TRAINER_MAY_LILYCOVE_MUDKIP:
+    case TRAINER_MAY_LILYCOVE_TREECKO:
+    case TRAINER_MAY_LILYCOVE_TORCHIC:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
+bool8 IsStadiumBossTrainer(u16 trainerId)
+{
+    if (IsStadiumGymLeaderOrRivalTrainer(trainerId))
+        return TRUE;
+
+    switch (NormalizeStadiumTrainerId(trainerId))
+    {
+    case TRAINER_SIDNEY:
+    case TRAINER_PHOEBE:
+    case TRAINER_GLACIA:
+    case TRAINER_DRAKE:
+    case TRAINER_WALLACE:
+    case TRAINER_ARCHIE:
+    case TRAINER_MAXIE_MAGMA_HIDEOUT:
+    case TRAINER_MAXIE_MT_CHIMNEY:
+    case TRAINER_MAXIE_MOSSDEEP:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
+bool8 IsStadiumBossBattle(void)
+{
+    if (!(gBattleTypeFlags & BATTLE_TYPE_TRAINER) || !StadiumPresentationEnabled())
+        return FALSE;
+    return IsStadiumBossTrainer(gTrainerBattleOpponent_A);
+}
+
+struct StadiumLevelCapEntry
+{
+    u16 flag;
+    u8 cap;
+};
+
+static const struct StadiumLevelCapEntry sStadiumLevelCaps[] =
+{
+    { FLAG_SYS_GAME_CLEAR, MAX_LEVEL },
+    { FLAG_BADGE08_GET, 58 },
+    { FLAG_BADGE07_GET, 46 },
+    { FLAG_BADGE06_GET, 42 },
+    { FLAG_BADGE05_GET, 33 },
+    { FLAG_BADGE04_GET, 31 },
+    { FLAG_BADGE03_GET, 29 },
+    { FLAG_BADGE02_GET, 24 },
+    { FLAG_BADGE01_GET, 19 },
+};
+
+u8 GetStadiumLevelCap(void)
+{
+    u8 i;
+
+    for (i = 0; i < ARRAY_COUNT(sStadiumLevelCaps); i++)
+    {
+        if (FlagGet(sStadiumLevelCaps[i].flag))
+            return sStadiumLevelCaps[i].cap;
+    }
+    return 15;
 }
 
 void BattleScriptPush(const u8 *bsPtr)

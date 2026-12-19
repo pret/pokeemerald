@@ -381,9 +381,11 @@
 #define STRINGID_TOXICSPIKESSCATTERED       381
 #define STRINGID_TOXICSPIKESABSORBED        382
 
-#define STRINGID_STADIUM_REACTION           383
+#define STRINGID_STADIUM_REACTION                383
+#define STRINGID_ITEMSPROHIBITEDINOFFICIALMATCHES 384
+#define STRINGID_STADIUM_POSTBATTLE_HEAL         385
 
-#define BATTLESTRINGS_COUNT                 384
+#define BATTLESTRINGS_COUNT                      386
 
 // This is the string id that gBattleStringsTable starts with.
 // String ids before this (e.g. STRINGID_INTROMSG) are not in the table,
