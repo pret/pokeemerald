@@ -1247,8 +1247,11 @@ static void SpriteCB_Ball_Wobble_Step(struct Sprite *sprite)
         }
         else
         {
-            if (gBattleSpritesDataPtr->animationData->ballThrowCaseId == BALL_3_SHAKES_SUCCESS && shakes == 3)
+            if (gBattleSpritesDataPtr->animationData->ballThrowCaseId == BALL_3_SHAKES_SUCCESS
+             && (shakes == 3 || (gBattleStruct != NULL && gBattleStruct->stadiumCritCapture && shakes == 1)))
             {
+                if (gBattleStruct != NULL && gBattleStruct->stadiumCritCapture && shakes == 1)
+                    PlaySE(SE_PIN);
                 sprite->callback = SpriteCB_Ball_Capture;
                 sprite->affineAnimPaused = TRUE;
             }
@@ -1271,7 +1274,10 @@ static void SpriteCB_Ball_Wobble_Step(struct Sprite *sprite)
             else
                 StartSpriteAffineAnim(sprite, BALL_ROTATE_RIGHT);
 
-            PlaySE(SE_BALL);
+            if (SHAKES(sprite->sState) == 2)
+                PlaySE(SE_RG_CARD_FLIP);
+            else
+                PlaySE(SE_BALL);
         }
         break;
     }

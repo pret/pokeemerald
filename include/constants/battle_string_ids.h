@@ -386,8 +386,10 @@
 #define STRINGID_STADIUM_POSTBATTLE_HEAL         385
 #define STRINGID_STADIUM_BOND_BEAT               386
 #define STRINGID_STADIUM_MVP_SPOTLIGHT           387
+#define STRINGID_STADIUM_WILD_DEFIANCE           388
+#define STRINGID_STADIUM_HEROIC_CATCH            389
 
-#define BATTLESTRINGS_COUNT                      388
+#define BATTLESTRINGS_COUNT                      390
 
 // This is the string id that gBattleStringsTable starts with.
 // String ids before this (e.g. STRINGID_INTROMSG) are not in the table,

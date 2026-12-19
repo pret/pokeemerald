@@ -96,6 +96,13 @@ static const u8 sText_StadiumBondVariant[] = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}'
 static const u8 sText_StadiumMvpSpotlight[] = _("{B_BUFF1} stole the spotlight!\p");
 static const u8 sText_StadiumMvpClutch[] = _("{B_BUFF1} clutched the final KO!\p");
 static const u8 sText_StadiumMvpVariant[] = _("{B_BUFF1}'s rare lineage\nsealed the victory!\p");
+static const u8 sText_SparkedWildAppeared[] = _("A wild spark crackles around\n{B_OPPONENT_MON1_NAME}!\p");
+static const u8 sText_RareLineageAppeared[] = _("A rare lineage appeared!\nWild {B_OPPONENT_MON1_NAME}!\p");
+static const u8 sText_WildDefianceFierce[] = _("It digs in and glares fiercely!");
+static const u8 sText_WildDefianceSpark[] = _("Its lineage spark flares up!");
+static const u8 sText_HeroicCatchVariant[] = _("Gotcha! A rare lineage\njoined your team!\p");
+static const u8 sText_HeroicCatchSpark[] = _("Gotcha! {B_BUFF1}'s spark\nis yours!\p");
+static const u8 sText_HeroicCatchClutch[] = _("Gotcha! {B_BUFF1} was caught\nin a clutch finish!\p");
 
 struct StadiumTrainerReactions
 {
@@ -1055,6 +1062,8 @@ const u8 *const gBattleStringsTable[BATTLESTRINGS_COUNT - BATTLESTRINGS_TABLE_ST
     [STRINGID_STADIUM_POSTBATTLE_HEAL - BATTLESTRINGS_TABLE_START] = sText_StadiumPostBattleHeal,
     [STRINGID_STADIUM_BOND_BEAT - BATTLESTRINGS_TABLE_START] = sStadiumEmpty,
     [STRINGID_STADIUM_MVP_SPOTLIGHT - BATTLESTRINGS_TABLE_START] = sStadiumEmpty,
+    [STRINGID_STADIUM_WILD_DEFIANCE - BATTLESTRINGS_TABLE_START] = sStadiumEmpty,
+    [STRINGID_STADIUM_HEROIC_CATCH - BATTLESTRINGS_TABLE_START] = sStadiumEmpty,
 };
 
 const u16 gMissStringIds[] =
@@ -2254,6 +2263,10 @@ void BufferStringBattle(u16 stringID)
                 stringPtr = sText_TwoWildPkmnAppeared;
             else if (gBattleTypeFlags & BATTLE_TYPE_WALLY_TUTORIAL)
                 stringPtr = sText_WildPkmnAppearedPause;
+            else if (IsLineageVariantSpecies(GetMonData(&gEnemyParty[0], MON_DATA_SPECIES)))
+                stringPtr = sText_RareLineageAppeared;
+            else if (GetMonLineageType(&gEnemyParty[0]) != TYPE_NONE)
+                stringPtr = sText_SparkedWildAppeared;
             else
                 stringPtr = sText_WildPkmnAppeared;
         }
@@ -2419,6 +2432,23 @@ void BufferStringBattle(u16 stringID)
             stringPtr = sText_StadiumMvpVariant;
         else
             stringPtr = sText_StadiumMvpSpotlight;
+        break;
+    case STRINGID_STADIUM_WILD_DEFIANCE:
+        if (IsLineageVariantSpecies(gBattleMons[gActiveBattler].species)
+         || GetMonLineageType(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]]) != TYPE_NONE)
+            stringPtr = sText_WildDefianceSpark;
+        else
+            stringPtr = sText_WildDefianceFierce;
+        break;
+    case STRINGID_STADIUM_HEROIC_CATCH:
+        GetMonData(&gEnemyParty[0], MON_DATA_NICKNAME, gBattleTextBuff1);
+        StringGet_Nickname(gBattleTextBuff1);
+        if (gBattleStruct->stadiumHeroicCatch == 2)
+            stringPtr = sText_HeroicCatchVariant;
+        else if (gBattleStruct->stadiumHeroicCatch == 1)
+            stringPtr = sText_HeroicCatchSpark;
+        else
+            stringPtr = sText_HeroicCatchClutch;
         break;
     case STRINGID_USEDMOVE: // Pokémon used a move msg
         ChooseMoveUsedParticle(gBattleTextBuff1); // buff1 doesn't appear in the string, leftover from japanese move names

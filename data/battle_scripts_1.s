@@ -3222,6 +3222,11 @@ BattleScript_StadiumBondBeat::
 	waitmessage STADIUM_REACTION_HOLD_FRAMES
 	return
 
+BattleScript_StadiumWildDefiance::
+	printstring STRINGID_STADIUM_WILD_DEFIANCE
+	waitmessage STADIUM_REACTION_HOLD_FRAMES
+	return
+
 BattleScript_Pausex20::
 	pause B_WAIT_TIME_BRIEF
 	return

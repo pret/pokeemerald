@@ -2161,7 +2161,25 @@ static void Cmd_datahpupdate(void)
 
         if (oldHp * 4 > gBattleMons[gActiveBattler].maxHP
          && gBattleMons[gActiveBattler].hp * 4 <= gBattleMons[gActiveBattler].maxHP)
-            QueueStadiumReaction(STADIUM_REACTION_LOW_HP);
+        {
+            if (QueueStadiumReaction(STADIUM_REACTION_LOW_HP))
+                return;
+
+            if (!(gBattleTypeFlags & BATTLE_TYPE_TRAINER)
+             && StadiumPresentationEnabled()
+             && !gBattleStruct->stadiumWildDefianceShown
+             && gBattleResources->battleScriptsStack->size < ARRAY_COUNT(gBattleResources->battleScriptsStack->ptr)
+             && (IsLineageVariantSpecies(gBattleMons[gActiveBattler].species)
+              || GetMonLineageType(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]]) != TYPE_NONE
+              || gSpeciesInfo[gBattleMons[gActiveBattler].species].catchRate <= 75))
+            {
+                gBattleStruct->stadiumWildDefianceShown = TRUE;
+                gBattleStruct->stadiumSavedMessageDisplay = gBattleCommunication[MSG_DISPLAY];
+                BattleScriptPushCursor();
+                gBattlescriptCurrInstr = BattleScript_StadiumWildDefiance;
+                return;
+            }
+        }
     }
     else if (directHit && GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER
           && oldHp > 0 && gBattleMons[gActiveBattler].hp > 0
@@ -2452,7 +2470,8 @@ static void Cmd_waitmessage(void)
             u16 toWait = T2_READ_16(gBattlescriptCurrInstr + 1);
             if (toWait == B_WAIT_TIME_RESULT && !StadiumPresentationEnabled())
                 toWait = B_WAIT_TIME_LONG;
-            else if (toWait == B_WAIT_TIME_LONG && StadiumPresentationEnabled() && !(gBattleTypeFlags & BATTLE_TYPE_TRAINER) && gBattleOutcome == B_OUTCOME_WON)
+            else if (toWait == B_WAIT_TIME_LONG && StadiumPresentationEnabled() && !(gBattleTypeFlags & BATTLE_TYPE_TRAINER)
+                  && (gBattleOutcome == B_OUTCOME_WON || gBattleOutcome == B_OUTCOME_RAN))
                 toWait = 24;
             if (++gPauseCounterBattle >= toWait)
             {
@@ -5017,6 +5036,7 @@ static void Cmd_switchinanim(void)
         HandleSetPokedexFlag(SpeciesToNationalPokedexNum(gBattleMons[gActiveBattler].species), FLAG_SET_SEEN, gBattleMons[gActiveBattler].personality);
 
     gAbsentBattlerFlags &= ~(gBitTable[gActiveBattler]);
+    gBattleStruct->stadiumArenaMoodFrames = 0;
 
     if (GetBattlerSide(gActiveBattler) == B_SIDE_OPPONENT
      && (gBattleTypeFlags & BATTLE_TYPE_TRAINER) && StadiumPresentationEnabled()
@@ -10526,8 +10546,12 @@ static void Cmd_handleballthrow(void)
             }
         }
 
+        gBattleStruct->stadiumCritCapture = FALSE;
+
         if (odds > 254) // mon caught
         {
+            if (gLastUsedItem != ITEM_MASTER_BALL && (Random() % 4 == 0))
+                gBattleStruct->stadiumCritCapture = TRUE;
             BtlController_EmitBallThrowAnim(B_COMM_TO_CONTROLLER, BALL_3_SHAKES_SUCCESS);
             MarkBattlerForControllerExec(gActiveBattler);
             gBattlescriptCurrInstr = BattleScript_SuccessBallThrow;
@@ -10542,6 +10566,7 @@ static void Cmd_handleballthrow(void)
         else // mon may be caught, calculate shakes
         {
             u8 shakes;
+            u32 rawOdds = odds;
 
             odds = Sqrt(Sqrt(16711680 / odds));
             odds = 1048560 / odds;
@@ -10550,6 +10575,13 @@ static void Cmd_handleballthrow(void)
 
             if (gLastUsedItem == ITEM_MASTER_BALL)
                 shakes = BALL_3_SHAKES_SUCCESS; // why calculate the shakes before that check?
+
+            if (shakes == BALL_3_SHAKES_SUCCESS && gLastUsedItem != ITEM_MASTER_BALL
+             && (rawOdds > 120 || (gBattleMons[gBattlerTarget].hp * 4 <= gBattleMons[gBattlerTarget].maxHP && gBattleMons[gBattlerTarget].status1 != 0))
+             && (Random() % 4 == 0))
+            {
+                gBattleStruct->stadiumCritCapture = TRUE;
+            }
 
             BtlController_EmitBallThrowAnim(B_COMM_TO_CONTROLLER, shakes);
             MarkBattlerForControllerExec(gActiveBattler);
@@ -10576,18 +10608,21 @@ static void Cmd_handleballthrow(void)
 
 static void Cmd_givecaughtmon(void)
 {
-    if (GiveMonToPlayer(&gEnemyParty[gBattlerPartyIndexes[BATTLE_OPPOSITE(gBattlerAttacker)]]) != MON_GIVEN_TO_PARTY)
+    struct Pokemon *caughtMon = &gEnemyParty[gBattlerPartyIndexes[BATTLE_OPPOSITE(gBattlerAttacker)]];
+    u16 caughtSpecies = GetMonData(caughtMon, MON_DATA_SPECIES, NULL);
+
+    if (GiveMonToPlayer(caughtMon) != MON_GIVEN_TO_PARTY)
     {
         if (!ShouldShowBoxWasFullMessage())
         {
             gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_SENT_SOMEONES_PC;
             StringCopy(gStringVar1, GetBoxNamePtr(VarGet(VAR_PC_BOX_TO_SEND_MON)));
-            GetMonData(&gEnemyParty[gBattlerPartyIndexes[BATTLE_OPPOSITE(gBattlerAttacker)]], MON_DATA_NICKNAME, gStringVar2);
+            GetMonData(caughtMon, MON_DATA_NICKNAME, gStringVar2);
         }
         else
         {
             StringCopy(gStringVar1, GetBoxNamePtr(VarGet(VAR_PC_BOX_TO_SEND_MON))); // box the mon was sent to
-            GetMonData(&gEnemyParty[gBattlerPartyIndexes[BATTLE_OPPOSITE(gBattlerAttacker)]], MON_DATA_NICKNAME, gStringVar2);
+            GetMonData(caughtMon, MON_DATA_NICKNAME, gStringVar2);
             StringCopy(gStringVar3, GetBoxNamePtr(GetPCBoxToSendMon())); //box the mon was going to be sent to
             gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_SOMEONES_BOX_FULL;
         }
@@ -10597,11 +10632,28 @@ static void Cmd_givecaughtmon(void)
             gBattleCommunication[MULTISTRING_CHOOSER]++;
     }
 
-    gBattleResults.caughtMonSpecies = GetMonData(&gEnemyParty[gBattlerPartyIndexes[BATTLE_OPPOSITE(gBattlerAttacker)]], MON_DATA_SPECIES, NULL);
-    GetMonData(&gEnemyParty[gBattlerPartyIndexes[BATTLE_OPPOSITE(gBattlerAttacker)]], MON_DATA_NICKNAME, gBattleResults.caughtMonNick);
-    gBattleResults.caughtMonBall = GetMonData(&gEnemyParty[gBattlerPartyIndexes[BATTLE_OPPOSITE(gBattlerAttacker)]], MON_DATA_POKEBALL, NULL);
+    gBattleResults.caughtMonSpecies = caughtSpecies;
+    GetMonData(caughtMon, MON_DATA_NICKNAME, gBattleResults.caughtMonNick);
+    gBattleResults.caughtMonBall = GetMonData(caughtMon, MON_DATA_POKEBALL, NULL);
 
     gBattlescriptCurrInstr++;
+    if (StadiumPresentationEnabled() && !(gBattleTypeFlags & BATTLE_TYPE_WALLY_TUTORIAL))
+    {
+        u8 catchType = 0;
+        if (IsLineageVariantSpecies(caughtSpecies))
+            catchType = 2;
+        else if (GetMonLineageType(caughtMon) != TYPE_NONE)
+            catchType = 1;
+        else if (GetMonData(caughtMon, MON_DATA_HP) * 4 <= GetMonData(caughtMon, MON_DATA_MAX_HP))
+            catchType = 3;
+
+        if (catchType != 0)
+        {
+            gBattleStruct->stadiumHeroicCatch = catchType;
+            BattleScriptPushCursor();
+            gBattlescriptCurrInstr = BattleScript_StadiumHeroicCatch;
+        }
+    }
 }
 
 static void Cmd_trysetcaughtmondexflags(void)

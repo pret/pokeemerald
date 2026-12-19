@@ -86,6 +86,12 @@ BattleScript_SuccessBallThrowEnd::
 	setbyte gBattleOutcome, B_OUTCOME_CAUGHT
 	finishturn
 
+BattleScript_StadiumHeroicCatch::
+	playse SE_SHINY
+	printstring STRINGID_STADIUM_HEROIC_CATCH
+	waitmessage B_WAIT_TIME_LONG
+	return
+
 BattleScript_WallyBallThrow::
 	printstring STRINGID_GOTCHAPKMNCAUGHTWALLY
 	setbyte gBattleOutcome, B_OUTCOME_CAUGHT

@@ -77,3 +77,10 @@ Open the resulting ROM in an emulator such as mGBA, with a **copy** of a prior s
 2. **Trainer Sprite Cut-Ins (Single & Double Battles):** Trigger `LAST_MON` or faint-triggered `MID_BATTLE` in Single Battles and in Double Battles (especially Tate & Liza); verify the trainer sprite slides cleanly in and out with zero stray sprites, stuck positions, or palette corruption.
 3. **Post-Boss MVP Spotlight + Auto-Heal Ordering:** Defeat a Gym Leader, Rival, Elite Four member, Champion, and Archie/Maxie; verify the MVP spotlight (`"{B_BUFF1} stole the spotlight!"` / `"clutched the final KO!"` / `"rare lineage sealed the victory!"`) displays cleanly before PR #14's auto-heal confirmation (for Gym Leaders/Rivals) and never breaks Pickup, flags, fanfares, or post-battle scripts.
 4. **Arena Atmosphere Tint Reset:** Start an iconic boss battle; verify the subtle opening tint clears cleanly before turn 1 and never leaks across switches, faints, or battle end.
+
+### Additional checks for Cinematic Wild Encounters & Dramatic Captures (PR #19)
+
+1. **Tiered Wild Intros:** Encounter a standard wild mon (vanilla fast entry), a ~20% sparked wild mon (`SE_SHINY` + `"A wild spark crackles around ...!"`), and a 5% rare variant cameo (`SE_EXP_MAX`, `MUS_VS_FRONTIER_BRAIN`, `"A rare lineage appeared!"`, opening flash/mood).
+2. **Dramatic Captures:** Test Master Ball (guaranteed), normal captures, critical 1-shake captures (`SE_PIN` + 1-shake lock), final-shake tension audio (`SE_RG_CARD_FLIP`), and heroic catch callouts on sparked/variant/≤25% HP catches.
+3. **Wild Defiance & Biome Mood:** Drop a sparked, variant, or rare wild mon to ≤25% HP and verify the one-time defiance line; test `Mt. Pyre`, `Fiery Path`, `Shoal Cave`, and `Meteor Falls` wild battles and verify the biome tint resets cleanly before turn 1 and on switch/faint/battle end.
+4. **Wild Combat Juice & Flee Pacing:** Verify super-effective crits, OHKOs, and signature move stingers fire in wild battles, while fleeing (`Got away safely!`) and wild KOs stay snappy at 24 frames.

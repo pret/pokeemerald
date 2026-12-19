@@ -54,6 +54,7 @@
 #include "constants/battle_string_ids.h"
 #include "constants/hold_effects.h"
 #include "constants/items.h"
+#include "constants/maps.h"
 #include "constants/moves.h"
 #include "constants/party_menu.h"
 #include "constants/rgb.h"
@@ -3597,6 +3598,51 @@ static void BattleIntroPrintWildMonAttacked(void)
 {
     if (gBattleControllerExecFlags == 0)
     {
+        if (StadiumPresentationEnabled())
+        {
+            u16 species = GetMonData(&gEnemyParty[0], MON_DATA_SPECIES);
+            u16 mapId = (gSaveBlock1Ptr->location.mapGroup << 8) | gSaveBlock1Ptr->location.mapNum;
+
+            if (IsLineageVariantSpecies(species))
+            {
+                gBattleStruct->stadiumArenaMoodFrames = 32;
+                PlaySE(SE_EXP_MAX);
+                PlayBGM(MUS_VS_FRONTIER_BRAIN);
+            }
+            else
+            {
+                if (GetMonLineageType(&gEnemyParty[0]) != TYPE_NONE)
+                    PlaySE(SE_SHINY);
+
+                switch (mapId)
+                {
+                case MAP_MT_PYRE_1F:
+                case MAP_MT_PYRE_2F:
+                case MAP_MT_PYRE_3F:
+                case MAP_MT_PYRE_4F:
+                case MAP_MT_PYRE_5F:
+                case MAP_MT_PYRE_6F:
+                case MAP_MT_PYRE_EXTERIOR:
+                case MAP_MT_PYRE_SUMMIT:
+                case MAP_FIERY_PATH:
+                case MAP_JAGGED_PASS:
+                case MAP_SHOAL_CAVE_LOW_TIDE_ENTRANCE_ROOM:
+                case MAP_SHOAL_CAVE_LOW_TIDE_INNER_ROOM:
+                case MAP_SHOAL_CAVE_LOW_TIDE_STAIRS_ROOM:
+                case MAP_SHOAL_CAVE_LOW_TIDE_LOWER_ROOM:
+                case MAP_SHOAL_CAVE_HIGH_TIDE_ENTRANCE_ROOM:
+                case MAP_SHOAL_CAVE_HIGH_TIDE_INNER_ROOM:
+                case MAP_SHOAL_CAVE_LOW_TIDE_ICE_ROOM:
+                case MAP_METEOR_FALLS_1F_1R:
+                case MAP_METEOR_FALLS_1F_2R:
+                case MAP_METEOR_FALLS_B1F_1R:
+                case MAP_METEOR_FALLS_B1F_2R:
+                case MAP_METEOR_FALLS_STEVENS_CAVE:
+                    gBattleStruct->stadiumArenaMoodFrames = 24;
+                    break;
+                }
+            }
+        }
         gBattleMainFunc = BattleIntroPrintPlayerSendsOut;
         PrepareStringBattle(STRINGID_INTROMSG, 0);
     }
