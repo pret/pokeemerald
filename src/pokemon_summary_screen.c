@@ -3262,9 +3262,9 @@ static void PrintEggState(void)
 
     if (sMonSummaryScreen->summary.sanity == TRUE)
         text = gText_EggWillTakeALongTime;
-    else if (sum->friendship <= 5)
+    else if (sum->friendship <= 1)
         text = gText_EggAboutToHatch;
-    else if (sum->friendship <= 10)
+    else if (sum->friendship <= 2)
         text = gText_EggWillHatchSoon;
     else if (sum->friendship <= 40)
         text = gText_EggWillTakeSomeTime;

@@ -790,8 +790,10 @@ struct DayCare
 {
     struct DaycareMon mons[DAYCARE_MON_COUNT];
     u32 offspringPersonality;
-    u8 stepCounter;
-    //u8 padding[3];
+    u8 stepCounter; // party egg hatch clock
+    // Former tail padding: keep the saved DayCare structure the same size.
+    u8 eggGenerationSteps;
+    u16 eggGenerationTag;
 };
 
 struct LilycoveLadyQuiz
