@@ -829,6 +829,91 @@ static u16 DetermineEggSpeciesAndParentSlots(struct DayCare *daycare, u8 *parent
     return eggSpecies;
 }
 
+// Use the actual parents' current species, not the baby's type or an
+// inherited spark from a previous generation. Ditto never contributes a type.
+static u8 GetDaycareLineageType(struct DayCare *daycare)
+{
+    u16 species[DAYCARE_MON_COUNT];
+    u8 i, mother, father, primary, secondary;
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        species[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES);
+        if (species[i] == SPECIES_NONE || species[i] >= NUM_SPECIES
+            || GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SANITY_IS_BAD_EGG)
+            || GetBoxMonData(&daycare->mons[i].mon, MON_DATA_IS_EGG))
+            return TYPE_NONE;
+    }
+
+    if (species[0] == SPECIES_DITTO || species[1] == SPECIES_DITTO)
+    {
+        i = species[0] == SPECIES_DITTO ? 1 : 0;
+        if (species[i] == SPECIES_DITTO)
+            return TYPE_NONE;
+        primary = gSpeciesInfo[species[i]].types[0];
+        secondary = gSpeciesInfo[species[i]].types[1];
+        return secondary != primary && IsValidLineageType(secondary) ? secondary : TYPE_NONE;
+    }
+
+    mother = GetBoxMonGender(&daycare->mons[0].mon) == MON_FEMALE ? 0 : 1;
+    father = mother ^ 1;
+    if (GetBoxMonGender(&daycare->mons[mother].mon) != MON_FEMALE
+        || GetBoxMonGender(&daycare->mons[father].mon) != MON_MALE)
+        return TYPE_NONE;
+    primary = gSpeciesInfo[species[father]].types[0];
+    secondary = gSpeciesInfo[species[father]].types[1];
+    if ((primary == gSpeciesInfo[species[mother]].types[0]
+        || primary == gSpeciesInfo[species[mother]].types[1])
+        && secondary != primary && IsValidLineageType(secondary))
+        return secondary;
+    return IsValidLineageType(primary) ? primary : TYPE_NONE;
+}
+
+static const u8 sLineageHintNormal[] = _("It has a gentle pulse.");
+static const u8 sLineageHintFighting[] = _("It gives a spirited jolt!");
+static const u8 sLineageHintFlying[] = _("It feels light as a feather.");
+static const u8 sLineageHintPoison[] = _("It has a strange tingle.");
+static const u8 sLineageHintGround[] = _("It feels solid and steady.");
+static const u8 sLineageHintRock[] = _("Its shell feels like stone.");
+static const u8 sLineageHintBug[] = _("It has a tiny twitch.");
+static const u8 sLineageHintGhost[] = _("A chill runs down my spine.");
+static const u8 sLineageHintSteel[] = _("Its shell has a metallic sheen.");
+static const u8 sLineageHintFire[] = _("The Egg radiates warmth.");
+static const u8 sLineageHintWater[] = _("It feels cool and refreshing.");
+static const u8 sLineageHintGrass[] = _("It smells faintly of leaves.");
+static const u8 sLineageHintElectric[] = _("A faint static crackle!");
+static const u8 sLineageHintPsychic[] = _("I sense a strange presence.");
+static const u8 sLineageHintIce[] = _("A faint frost chills the shell.");
+static const u8 sLineageHintDragon[] = _("It has a powerful pulse!");
+static const u8 sLineageHintDark[] = _("Its energy feels mysterious.");
+static const u8 sLineageHintNeutral[] = _("It feels like an ordinary Egg.");
+
+static const u8 *const sLineageHints[NUMBER_OF_MON_TYPES] =
+{
+    [TYPE_NORMAL] = sLineageHintNormal,
+    [TYPE_FIGHTING] = sLineageHintFighting,
+    [TYPE_FLYING] = sLineageHintFlying,
+    [TYPE_POISON] = sLineageHintPoison,
+    [TYPE_GROUND] = sLineageHintGround,
+    [TYPE_ROCK] = sLineageHintRock,
+    [TYPE_BUG] = sLineageHintBug,
+    [TYPE_GHOST] = sLineageHintGhost,
+    [TYPE_STEEL] = sLineageHintSteel,
+    [TYPE_FIRE] = sLineageHintFire,
+    [TYPE_WATER] = sLineageHintWater,
+    [TYPE_GRASS] = sLineageHintGrass,
+    [TYPE_ELECTRIC] = sLineageHintElectric,
+    [TYPE_PSYCHIC] = sLineageHintPsychic,
+    [TYPE_ICE] = sLineageHintIce,
+    [TYPE_DRAGON] = sLineageHintDragon,
+    [TYPE_DARK] = sLineageHintDark,
+};
+
+static void BufferEggLineageHint(struct Pokemon *egg)
+{
+    u8 type = GetMonLineageType(egg);
+    StringCopy(gStringVar4, IsValidLineageType(type) ? sLineageHints[type] : sLineageHintNeutral);
+}
+
 static void _GiveEggFromDaycare(struct DayCare *daycare)
 {
     struct Pokemon egg;
@@ -851,6 +936,7 @@ static void _GiveEggFromDaycare(struct DayCare *daycare)
     CompactPartySlots();
     CalculatePlayerPartyCount();
     RemoveEggFromDayCare(daycare);
+    BufferEggLineageHint(&egg);
 }
 
 void CreateEgg(struct Pokemon *mon, u16 species, bool8 setHotSpringsLocation)
@@ -862,6 +948,8 @@ void CreateEgg(struct Pokemon *mon, u16 species, bool8 setHotSpringsLocation)
     u8 isEgg;
 
     CreateMon(mon, species, EGG_HATCH_LEVEL, USE_RANDOM_IVS, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    // Gift eggs have no actual parents; never infer a spark.
+    SetMonLineageType(mon, TYPE_NONE);
     metLevel = 0;
     ball = ITEM_POKE_BALL;
     language = LANGUAGE_JAPANESE;
@@ -889,6 +977,7 @@ static void SetInitialEggData(struct Pokemon *mon, u16 species, struct DayCare *
 
     personality = daycare->offspringPersonality;
     CreateMon(mon, species, EGG_HATCH_LEVEL, USE_RANDOM_IVS, TRUE, personality, OT_ID_PLAYER_ID, 0);
+    SetMonLineageType(mon, GetDaycareLineageType(daycare));
     metLevel = 0;
     ball = ITEM_POKE_BALL;
     language = LANGUAGE_JAPANESE;

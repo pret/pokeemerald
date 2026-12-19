@@ -3713,6 +3713,41 @@ u32 GetMonData2(struct Pokemon *mon, s32 field) __attribute__((alias("GetMonData
  * safety we have a GetBoxMonData macro (in include/pokemon.h) which
  * dispatches to either GetBoxMonData2 or GetBoxMonData3 based on the
  * number of arguments. */
+// Eleven tag bits and five payload bits. Zero is untagged/neutral;
+// encoded real types are type + 1 (including Normal, but not Mystery).
+#define LINEAGE_TAG       0xA960
+#define LINEAGE_TAG_MASK  0xFFE0
+#define LINEAGE_CODE_MASK 0x001F
+
+STATIC_ASSERT(sizeof(struct PokemonSubstruct0) == 12, LineageGrowthSize);
+STATIC_ASSERT(offsetof(struct PokemonSubstruct0, filler) == 10, LineageGrowthOffset);
+STATIC_ASSERT(sizeof(struct BoxPokemon) == 80, LineageBoxSize);
+
+bool8 IsValidLineageType(u8 type)
+{
+    return type < NUMBER_OF_MON_TYPES && type != TYPE_MYSTERY;
+}
+
+static u8 DecodeLineageType(u16 value)
+{
+    u8 code = value & LINEAGE_CODE_MASK;
+    if ((value & LINEAGE_TAG_MASK) != LINEAGE_TAG || code == 0
+        || !IsValidLineageType(code - 1))
+        return TYPE_NONE;
+    return code - 1;
+}
+
+u8 GetMonLineageType(struct Pokemon *mon)
+{
+    return GetMonData(mon, MON_DATA_LINEAGE_TYPE);
+}
+
+void SetMonLineageType(struct Pokemon *mon, u8 type)
+{
+    if (type == TYPE_NONE || IsValidLineageType(type))
+        SetMonData(mon, MON_DATA_LINEAGE_TYPE, &type);
+}
+
 u32 GetBoxMonData3(struct BoxPokemon *boxMon, s32 field, u8 *data)
 {
     s32 i;
@@ -3834,6 +3869,10 @@ u32 GetBoxMonData3(struct BoxPokemon *boxMon, s32 field, u8 *data)
         break;
     case MON_DATA_FRIENDSHIP:
         retVal = substruct0->friendship;
+        break;
+    case MON_DATA_LINEAGE_TYPE:
+        retVal = boxMon->isBadEgg || substruct0->species == SPECIES_NONE
+            || substruct0->species >= NUM_SPECIES ? TYPE_NONE : DecodeLineageType(substruct0->filler);
         break;
     case MON_DATA_MOVE1:
     case MON_DATA_MOVE2:
@@ -4223,6 +4262,16 @@ void SetBoxMonData(struct BoxPokemon *boxMon, s32 field, const void *dataArg)
         break;
     case MON_DATA_FRIENDSHIP:
         SET8(substruct0->friendship);
+        break;
+    case MON_DATA_LINEAGE_TYPE:
+        if (!boxMon->isBadEgg && substruct0->species != SPECIES_NONE
+            && substruct0->species < NUM_SPECIES)
+        {
+            if (*data == TYPE_NONE)
+                substruct0->filler = 0;
+            else if (IsValidLineageType(*data))
+                substruct0->filler = LINEAGE_TAG | (*data + 1);
+        }
         break;
     case MON_DATA_MOVE1:
     case MON_DATA_MOVE2:
@@ -5498,6 +5547,13 @@ u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 mode, u16 evolutionItem)
     u8 beauty = GetMonData(mon, MON_DATA_BEAUTY, 0);
     u16 upperPersonality = personality >> 16;
     u8 holdEffect;
+    u8 lineageType;
+    bool8 hasMatchingLineage = FALSE;
+
+    if (species == SPECIES_NONE || species >= NUM_SPECIES
+        || GetMonData(mon, MON_DATA_SANITY_IS_BAD_EGG)
+        || GetMonData(mon, MON_DATA_IS_EGG))
+        return SPECIES_NONE;
 
     if (heldItem == ITEM_ENIGMA_BERRY)
         holdEffect = gSaveBlock1Ptr->enigmaBerry.holdEffect;
@@ -5513,6 +5569,28 @@ u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 mode, u16 evolutionItem)
     case EVO_MODE_NORMAL:
         level = GetMonData(mon, MON_DATA_LEVEL, 0);
         friendship = GetMonData(mon, MON_DATA_FRIENDSHIP, 0);
+        lineageType = GetMonLineageType(mon);
+
+        // Matching lineage branches take priority regardless of table order.
+        // A configured but not-yet-ready spark prevents the explicit default
+        // branch from stealing the evolution before its required level.
+        if (IsValidLineageType(lineageType))
+        {
+            for (i = 0; i < EVOS_PER_MON; i++)
+            {
+                const struct Evolution *evo = &gEvolutionTable[species][i];
+                if (evo->method != EVO_LEVEL_LINEAGE_TYPE
+                    || EVO_LINEAGE_TYPE(evo->param) != lineageType
+                    || EVO_LINEAGE_LEVEL(evo->param) == 0
+                    || EVO_LINEAGE_LEVEL(evo->param) > MAX_LEVEL
+                    || evo->targetSpecies == SPECIES_NONE
+                    || evo->targetSpecies >= NUM_SPECIES)
+                    continue;
+                hasMatchingLineage = TRUE;
+                if (level >= EVO_LINEAGE_LEVEL(evo->param))
+                    return evo->targetSpecies;
+            }
+        }
 
         for (i = 0; i < EVOS_PER_MON; i++)
         {
@@ -5530,6 +5608,14 @@ u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 mode, u16 evolutionItem)
             case EVO_FRIENDSHIP_NIGHT:
                 RtcCalcLocalTime();
                 if (gLocalTime.hours >= NIGHT_EVO_HOUR_BEGIN && gLocalTime.hours < NIGHT_EVO_HOUR_END && friendship >= FRIENDSHIP_EVO_THRESHOLD)
+                    targetSpecies = gEvolutionTable[species][i].targetSpecies;
+                break;
+            case EVO_LEVEL_DEFAULT:
+                if (!hasMatchingLineage
+                    && gEvolutionTable[species][i].param > 0
+                    && gEvolutionTable[species][i].param <= level
+                    && gEvolutionTable[species][i].targetSpecies > SPECIES_NONE
+                    && gEvolutionTable[species][i].targetSpecies < NUM_SPECIES)
                     targetSpecies = gEvolutionTable[species][i].targetSpecies;
                 break;
             case EVO_LEVEL:

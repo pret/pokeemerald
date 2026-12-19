@@ -13,6 +13,7 @@ struct Pokemon gPlayerParty[PARTY_SIZE];
 u8 gPlayerPartyCount;
 u16 gSpecialVar_0x8004;
 static u8 hatchRate = 1;
+bool8 IsValidLineageType(u8 type) { return type < NUMBER_OF_MON_TYPES && type != TYPE_MYSTERY; }
 static unsigned flagCount;
 u8 GetEggCyclesToSubtract(void) { return hatchRate; }
 u8 FlagSet(u16 id) { assert(id == FLAG_PENDING_DAYCARE_EGG); flagCount++; return TRUE; }
@@ -100,6 +101,40 @@ int main(void) {
  mon(&egg.box,SPECIES_SCYTHER,0,0);assert(GetEggMoves(&egg,moves)==22);
  mon(&egg.box,SPECIES_MEWTWO,0,0);assert(GetEggMoves(&egg,moves)==0);
  mon(&egg.box,SPECIES_CHIMECHO,0,0);assert(GetEggMoves(&egg,moves)>0);
+ // Legacy DayCare bytes: zero, random untagged, and every possible
+ // coincidentally tagged timer byte. The collision is bounded, not detectable.
+ for(i=0;i<256;i++) {
+  unsigned j;
+  memset(&dc,0,sizeof(dc));
+  mon(&dc.mons[0].mon,SPECIES_BULBASAUR,1,1);
+  mon(&dc.mons[1].mon,SPECIES_BULBASAUR,0,2);
+  dc.eggGenerationTag=0xFFFF; dc.eggGenerationSteps=i;
+  TryProduceOrHatchEgg(&dc);
+  assert(dc.eggGenerationTag==DAYCARE_EGG_GENERATION_TAG && dc.eggGenerationSteps==1 && !dc.offspringPersonality);
+  dc.eggGenerationTag=DAYCARE_EGG_GENERATION_TAG; dc.eggGenerationSteps=i;
+  for(j=0;j<256 && !dc.offspringPersonality;j++) TryProduceOrHatchEgg(&dc);
+  assert(dc.offspringPersonality && j<=256);
+ }
+ memset(&dc,0,sizeof(dc));
+ mon(&dc.mons[0].mon,SPECIES_BULBASAUR,1,1);
+ mon(&dc.mons[1].mon,SPECIES_BULBASAUR,0,2);
+ TryProduceOrHatchEgg(&dc);
+ assert(dc.eggGenerationSteps==1 && dc.eggGenerationTag==DAYCARE_EGG_GENERATION_TAG);
+ // Check actual parent-type selection with both deposit orders.
+ mon(&dc.mons[0].mon,SPECIES_BULBASAUR,1,1);
+ mon(&dc.mons[1].mon,SPECIES_BULBASAUR,0,2);
+ assert(GetDaycareLineageType(&dc)==TYPE_POISON);
+ mon(&dc.mons[0].mon,SPECIES_CHARMANDER,0,1);
+ mon(&dc.mons[1].mon,SPECIES_BULBASAUR,1,2);
+ assert(GetDaycareLineageType(&dc)==TYPE_FIRE);
+ mon(&dc.mons[0].mon,SPECIES_DITTO,0,1);
+ mon(&dc.mons[1].mon,SPECIES_BULBASAUR,1,2);
+ assert(GetDaycareLineageType(&dc)==TYPE_POISON);
+ mon(&dc.mons[0].mon,SPECIES_CHARMANDER,0,1);
+ mon(&dc.mons[1].mon,SPECIES_DITTO,1,2);
+ assert(GetDaycareLineageType(&dc)==TYPE_NONE);
+ dc.mons[0].mon.isBadEgg=1;
+ assert(GetDaycareLineageType(&dc)==TYPE_NONE);
  puts("Host mocked Day Care: generation intervals, parent rules, same-tick hatching, ability scaling, legacy progress, and egg-list boundaries passed.");
  return 0;
 }

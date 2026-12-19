@@ -1,6 +1,7 @@
 #include "global.h"
 #include "main.h"
 #include "battle.h"
+#include "battle_main.h"
 #include "battle_anim.h"
 #include "frontier_util.h"
 #include "battle_message.h"
@@ -3101,10 +3102,42 @@ static void PrintMonOTID(void)
     }
 }
 
+static const u8 sText_LineageSpark[] = _("Spark: ");
+static const u8 sText_LineageFighting[] = _("FIGHTING");
+static const u8 sText_LineageElectric[] = _("ELECTRIC");
+static const u8 sText_LineagePsychic[] = _("PSYCHIC");
+
+static void BufferLineageSpark(u8 *dest, u8 type)
+{
+    const u8 *name;
+    // Expand the abbreviated vanilla battle names where needed.
+    switch (type)
+    {
+    case TYPE_FIGHTING: name = sText_LineageFighting; break;
+    case TYPE_ELECTRIC: name = sText_LineageElectric; break;
+    case TYPE_PSYCHIC: name = sText_LineagePsychic; break;
+    default: name = gTypeNames[type]; break;
+    }
+    StringCopy(StringCopy(dest, sText_LineageSpark), name);
+}
+
 static void PrintMonAbilityName(void)
 {
     u8 ability = GetAbilityBySpecies(sMonSummaryScreen->summary.species, sMonSummaryScreen->summary.abilityNum);
-    PrintTextOnWindow(AddWindowFromTemplateList(sPageInfoTemplate, PSS_DATA_WINDOW_INFO_ABILITY), gAbilityNames[ability], 0, 1, 0, 1);
+    u8 type = GetMonLineageType(&sMonSummaryScreen->currentMon);
+    u8 windowId = AddWindowFromTemplateList(sPageInfoTemplate, PSS_DATA_WINDOW_INFO_ABILITY);
+    if (IsValidLineageType(type))
+    {
+        u8 label[20];
+        u8 font = FONT_SMALL_NARROW;
+        u32 x;
+        BufferLineageSpark(label, type);
+        x = GetStringRightAlignXOffset(font, label, 144);
+        AddTextPrinterParameterized4(windowId, font, 0, 1, 0, 0, sTextColors[1], 0, gAbilityNames[ability]);
+        AddTextPrinterParameterized4(windowId, font, x, 1, 0, 0, sTextColors[1], 0, label);
+    }
+    else
+        PrintTextOnWindow(windowId, gAbilityNames[ability], 0, 1, 0, 1);
 }
 
 static void PrintMonAbilityDescription(void)
@@ -3242,6 +3275,14 @@ static void PrintEggOTName(void)
 {
     u32 windowId = AddWindowFromTemplateList(sPageInfoTemplate, PSS_DATA_WINDOW_INFO_ORIGINAL_TRAINER);
     u32 width = GetStringWidth(FONT_NORMAL, gText_OTSlash, 0);
+    u8 type = GetMonLineageType(&sMonSummaryScreen->currentMon);
+    if (IsValidLineageType(type))
+    {
+        u8 label[20];
+        BufferLineageSpark(label, type);
+        AddTextPrinterParameterized4(windowId, FONT_SMALL_NARROW, 0, 1, 0, 0, sTextColors[1], 0, label);
+        return;
+    }
     PrintTextOnWindow(windowId, gText_OTSlash, 0, 1, 0, 1);
     PrintTextOnWindow(windowId, gText_FiveMarks, width, 1, 0, 1);
 }

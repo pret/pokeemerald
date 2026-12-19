@@ -94,6 +94,7 @@ enum {
     MON_DATA_SPEED2,
     MON_DATA_SPATK2,
     MON_DATA_SPDEF2,
+    MON_DATA_LINEAGE_TYPE, // appended encrypted field; existing field IDs unchanged
 };
 
 struct PokemonSubstruct0
@@ -103,7 +104,7 @@ struct PokemonSubstruct0
     u32 experience;
     u8 ppBonuses;
     u8 friendship;
-    u16 filler;
+    u16 filler; // tagged lineage spark (formerly unused)
 };
 
 struct PokemonSubstruct1
@@ -352,6 +353,11 @@ struct __attribute__((packed)) LevelUpMove
     u16 level:7;
 };
 
+// Pack a minimum level and a type into the existing u16 evolution parameter.
+#define EVO_LINEAGE_PARAM(type, level) (((type) << 8) | (level))
+#define EVO_LINEAGE_TYPE(param) ((param) >> 8)
+#define EVO_LINEAGE_LEVEL(param) ((param) & 0xFF)
+
 struct Evolution
 {
     u16 method;
@@ -447,6 +453,11 @@ u32 GetMonData3(struct Pokemon *mon, s32 field, u8 *data);
 u32 GetMonData2(struct Pokemon *mon, s32 field);
 u32 GetBoxMonData3(struct BoxPokemon *boxMon, s32 field, u8 *data);
 u32 GetBoxMonData2(struct BoxPokemon *boxMon, s32 field);
+
+// TYPE_NONE means no spark. TYPE_NORMAL is a real (non-neutral) spark.
+u8 GetMonLineageType(struct Pokemon *mon);
+void SetMonLineageType(struct Pokemon *mon, u8 type);
+bool8 IsValidLineageType(u8 type);
 
 void SetMonData(struct Pokemon *mon, s32 field, const void *dataArg);
 void SetBoxMonData(struct BoxPokemon *boxMon, s32 field, const void *dataArg);

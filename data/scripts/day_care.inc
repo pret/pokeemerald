@@ -36,6 +36,7 @@ Route117_EventScript_DaycareReceiveEgg::
 	msgbox Route117_Text_TakeGoodCareOfIt, MSGBOX_DEFAULT
 	special GiveEggFromDaycare
 	clearflag FLAG_PENDING_DAYCARE_EGG
+	msgbox gStringVar4, MSGBOX_DEFAULT
 	release
 	end
 

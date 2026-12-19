@@ -244,6 +244,9 @@
 #define EVO_LEVEL_SHEDINJA   14 // Pokémon reaches the specified level (special value for Shedinja)
 #define EVO_BEAUTY           15 // Pokémon levels up with beauty ≥ specified value
 
+#define EVO_LEVEL_LINEAGE_TYPE 16 // minimum level + inherited type
+#define EVO_LEVEL_DEFAULT      17 // minimum level; no configured matching lineage branch
+
 #define EVOS_PER_MON 5
 
 // Evolution 'modes,' for GetEvolutionTargetSpecies
