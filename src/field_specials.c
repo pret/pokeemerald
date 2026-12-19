@@ -2,6 +2,7 @@
 #include "malloc.h"
 #include "battle.h"
 #include "battle_tower.h"
+#include "battle_util.h"
 #include "cable_club.h"
 #include "data.h"
 #include "decoration.h"
@@ -4267,4 +4268,33 @@ void SetPlayerGotFirstFans(void)
 u8 Script_TryGainNewFanFromCounter(void)
 {
     return TryGainNewFanFromCounter(gSpecialVar_0x8004);
+}
+
+u16 GetStadiumHubStatus(void)
+{
+    u8 i;
+
+    ConvertIntToDecimalStringN(gStringVar1, GetStadiumLevelCap(), STR_CONV_MODE_LEFT_ALIGN, 3);
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        u16 species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG);
+        if (species != SPECIES_NONE && species != SPECIES_EGG)
+        {
+            u8 sparkType;
+
+            if (IsLineageVariantSpecies(species))
+            {
+                StringCopy(gStringVar2, gSpeciesNames[species]);
+                return 2;
+            }
+            sparkType = GetMonLineageType(&gPlayerParty[i]);
+            if (sparkType != TYPE_NONE && sparkType < NUMBER_OF_MON_TYPES)
+            {
+                StringCopy(gStringVar2, gTypeNames[sparkType]);
+                return 1;
+            }
+            return 0;
+        }
+    }
+    return 0;
 }

@@ -58,6 +58,7 @@ EventScript_PkmnCenterNurse_ReturnPkmn::
 	waitmessage
 	applymovement VAR_0x800B, Movement_PkmnCenterNurse_Bow
 	waitmovement 0
+	call EventScript_PkmnCenterNurse_StadiumHubReaction
 	message gText_WeHopeToSeeYouAgain
 	return
 
@@ -66,8 +67,31 @@ EventScript_PkmnCenterNurse_ReturnPkmn2::
 	waitmessage
 	applymovement VAR_0x800B, Movement_PkmnCenterNurse_Bow
 	waitmovement 0
+	call EventScript_PkmnCenterNurse_StadiumHubReaction
 	message gText_WeHopeToSeeYouAgain2
 	return
+
+EventScript_PkmnCenterNurse_StadiumHubReaction::
+	specialvar VAR_RESULT, GetStadiumHubStatus
+	goto_if_eq VAR_RESULT, 1, EventScript_PkmnCenterNurse_LeadSpark
+	goto_if_eq VAR_RESULT, 2, EventScript_PkmnCenterNurse_LeadVariant
+	return
+
+EventScript_PkmnCenterNurse_LeadSpark::
+	msgbox gText_StadiumHubLeadSpark, MSGBOX_DEFAULT
+	return
+
+EventScript_PkmnCenterNurse_LeadVariant::
+	msgbox gText_StadiumHubLeadVariant, MSGBOX_DEFAULT
+	return
+
+gText_StadiumHubLeadSpark:
+	.string "Next Gym Cap: Lv. {STR_VAR_1}!\n"
+	.string "Your lead's {STR_VAR_2} spark is shining!$"
+
+gText_StadiumHubLeadVariant:
+	.string "Next Gym Cap: Lv. {STR_VAR_1}!\n"
+	.string "Your {STR_VAR_2} looks tournament-ready!$"
 
 EventScript_PkmnCenterNurse_PlayerWaitingInUnionRoom::
 	goto_if_set FLAG_NURSE_UNION_ROOM_REMINDER, EventScript_PkmnCenterNurse_ReturnPkmn

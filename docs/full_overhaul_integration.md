@@ -84,3 +84,27 @@ Open the resulting ROM in an emulator such as mGBA, with a **copy** of a prior s
 2. **Dramatic Captures:** Test Master Ball (guaranteed), normal captures, critical 1-shake captures (`SE_PIN` + 1-shake lock), final-shake tension audio (`SE_RG_CARD_FLIP`), and heroic catch callouts on sparked/variant/≤25% HP catches.
 3. **Wild Defiance & Biome Mood:** Drop a sparked, variant, or rare wild mon to ≤25% HP and verify the one-time defiance line; test `Mt. Pyre`, `Fiery Path`, `Shoal Cave`, and `Meteor Falls` wild battles and verify the biome tint resets cleanly before turn 1 and on switch/faint/battle end.
 4. **Wild Combat Juice & Flee Pacing:** Verify super-effective crits, OHKOs, and signature move stingers fire in wild battles, while fleeing (`Got away safely!`) and wild KOs stay snappy at 24 frames.
+
+### Additional checks for Boss Rosters, Signposting, Hub Reactions & QOL (PR #20)
+
+| Boss | Soft Cap | Upgraded Team (Lineage Variants Highlighted) |
+|---|---:|---|
+| Roxanne | 15 | Geodude (12), Aron (13), Nosepass (15, Oran Berry) |
+| Brawly | 19 | Machop (16), Meditite (17), Makuhita (19, Sitrus Berry) |
+| Wattson | 24 | Voltorb (20), Electrike (21), Magneton (22), Manectric (24, Sitrus Berry) |
+| Flannery | 29 | Numel (25), Growlithe (26), Camerupt (27), Torkoal (29, White Herb) |
+| Norman | 31 | Spinda (27), Vigoroth (28), Linoone (29), **Brawlax** (30), Slaking (31, Sitrus Berry) |
+| Winona | 33 | Swellow (30), Tropius (30), Pelipper (31), Skarmory (32), Altaria (33, Sitrus Berry) |
+| Tate & Liza | 42 | Claydol (40), Xatu (40), **Gardusk** (41), Lunatone (42, Sitrus), Solrock (42, Sitrus) |
+| Juan | 46 | Poliwrath (42), Whiscash (43), Crawdaunt (43), **Voltbro** (44), Kingdra (46, Chesto) |
+| Sidney | 58 | Mightyena (46), Shiftry (48), Cacturne (47), **Scizusk** (48), Absol (49, Scope Lens) |
+| Phoebe | 58 | Dusclops (48), Banette (49), Sableye (50), **Mindgar** (50), Dusclops (51, Leftovers) |
+| Glacia | 58 | Sealeo (50), Glalie (51), **Frostlax** (52), **Jynxdusk** (52), Walrein (53, Sitrus) |
+| Drake | 58 | Shelgon (52), Altaria (54), Kingdra (53), **Duskfly** (54), Salamence (55, Leftovers) |
+| Wallace | 58 | Wailord (56), Tentacruel (55), Ludicolo (56), **Toxipert** (57), Gyarados (57), Milotic (58, Leftovers) |
+| Wally (Mauville / VR) | 24 / 58 | Roselia (17), Voltorb (17), Kirlia (19) / Altaria (44), Delcatty (43), Roselia (44), Magneton (44), **Gardflare** (46) |
+| Archie / Maxie | 29–46 | Chimney (24–26), Hideout (37–40), Mossdeep (**Emberwak** 43, Camerupt 45), Archie (41–44) |
+
+1. **Gym Guide & Day Care Signposting:** Talk to all 8 Gym Guides (verify type theme, no-bag-items rule, and exact soft level cap) and inspect the Route 117 Day Care sign (4 Archetypes, 20% sparks, 5% cameos, Tier 1/2 variants).
+2. **Hub Reactions:** Heal at a Pokémon Center with a standard lead (no extra box), a sparked lead (`"Next Gym Cap: Lv. X! Your lead's <TYPE> spark is shining!"`), and a lineage-variant lead (`"Your <VARIANT> looks tournament-ready!"`).
+3. **Mart & Move Relearner QOL:** Verify Repel in Oldale Mart, Super Repel + Heart Scale in Mauville Mart, and Heart Scale in Fallarbor Mart next to the Move Relearner.

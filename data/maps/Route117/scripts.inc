@@ -203,10 +203,10 @@ Route117_Text_RouteSignMauville:
 Route117_Text_DayCareSign:
 	.string "POKéMON DAY CARE\n"
 	.string "“Let us raise your POKéMON.”\p"
-	.string "Breeding groups: BEAST, BIPED,\n"
+	.string "4 Archetypes: BEAST, BIPED,\n"
 	.string "AQUA and SKY SHELL.\p"
-	.string "Parents need a shared group.\n"
-	.string "DITTO is a special partner.\p"
-	.string "An Egg may inherit a parent's\n"
-	.string "type spark for its evolution.$"
+	.string "20% of wild POKéMON carry biome\n"
+	.string "sparks; 5% rare cameos roam too!\p"
+	.string "Match a spark in breeding to\n"
+	.string "unlock Tier 1 & Tier 2 variants.$"
 
