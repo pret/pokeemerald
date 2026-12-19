@@ -3085,13 +3085,13 @@ static u16 GetRandomDifferentSpeciesAndNameSeenByPlayer(u8 varIdx, u16 excludedS
 
 static u16 GetRandomDifferentSpeciesSeenByPlayer(u16 excludedSpecies)
 {
-    u16 species = Random() % (NUM_SPECIES - 1) + 1;
+    u16 species = Random() % (SPECIES_EGG - 1) + 1;
     u16 initSpecies = species;
 
     while (GetSetPokedexFlag(SpeciesToNationalPokedexNum(species), FLAG_GET_SEEN) != TRUE || species == excludedSpecies)
     {
         if (species == SPECIES_NONE + 1)
-            species = NUM_SPECIES - 1;
+            species = SPECIES_EGG - 1;
         else
             species--;
 

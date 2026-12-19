@@ -247,7 +247,7 @@
 #define EVO_LEVEL_LINEAGE_TYPE 16 // minimum level + inherited type
 #define EVO_LEVEL_DEFAULT      17 // minimum level; no configured matching lineage branch
 
-#define EVOS_PER_MON 5
+#define EVOS_PER_MON 8
 
 // Evolution 'modes,' for GetEvolutionTargetSpecies
 #define EVO_MODE_NORMAL     0

@@ -296,7 +296,7 @@ static bool32 ValidateStamp(const u16 *stamp)
         return FALSE;
     if (stamp[STAMP_SPECIES] == SPECIES_NONE)
         return FALSE;
-    if (stamp[STAMP_SPECIES] >= NUM_SPECIES)
+    if (!IS_VALID_MON_SPECIES(stamp[STAMP_SPECIES]))
         return FALSE;
     return TRUE;
 }

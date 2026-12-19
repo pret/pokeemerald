@@ -463,6 +463,29 @@ const u8 *const gMonIconTable[] =
     [SPECIES_UNOWN_Z] = gMonIcon_UnownZ,
     [SPECIES_UNOWN_EMARK] = gMonIcon_UnownExclamationMark,
     [SPECIES_UNOWN_QMARK] = gMonIcon_UnownQuestionMark,
+    [SPECIES_VENOMSCEPT] = gMonIcon_Sceptile,
+    [SPECIES_IRONSCEPT] = gMonIcon_Sceptile,
+    [SPECIES_VOLTBLAZE] = gMonIcon_Blaziken,
+    [SPECIES_WYRMBLAZE] = gMonIcon_Blaziken,
+    [SPECIES_FROSTPERT] = gMonIcon_Swampert,
+    [SPECIES_TOXIPERT] = gMonIcon_Swampert,
+    [SPECIES_FROSTVEON] = gMonIcon_Vaporeon,
+    [SPECIES_VERDVEON] = gMonIcon_Espeon,
+    [SPECIES_DRAKEVEON] = gMonIcon_Umbreon,
+    [SPECIES_METASPECTR] = gMonIcon_Metagross,
+    [SPECIES_PHANTGROSS] = gMonIcon_Metagross,
+    [SPECIES_TERRAWOOD] = gMonIcon_Sudowoodo,
+    [SPECIES_IRONWOOD] = gMonIcon_Sudowoodo,
+    [SPECIES_BRAWLAX] = gMonIcon_Snorlax,
+    [SPECIES_FROSTLAX] = gMonIcon_Snorlax,
+    [SPECIES_WOBBHAUNT] = gMonIcon_Wobbuffet,
+    [SPECIES_WOBBTIDE] = gMonIcon_Wobbuffet,
+    [SPECIES_JYNXDUSK] = gMonIcon_Jynx,
+    [SPECIES_JYNXVOLT] = gMonIcon_Jynx,
+    [SPECIES_ELECTROFLR] = gMonIcon_Electabuzz,
+    [SPECIES_ELECTRIRON] = gMonIcon_Electabuzz,
+    [SPECIES_MAGMAROOT] = gMonIcon_Magmar,
+    [SPECIES_MAGMADUSK] = gMonIcon_Magmar,
 };
 
 const u8 gMonIconPaletteIndices[] =
@@ -907,6 +930,29 @@ const u8 gMonIconPaletteIndices[] =
     [SPECIES_UNOWN_Z] = 0,
     [SPECIES_UNOWN_EMARK] = 0,
     [SPECIES_UNOWN_QMARK] = 0,
+    [SPECIES_VENOMSCEPT] = 1,
+    [SPECIES_IRONSCEPT] = 1,
+    [SPECIES_VOLTBLAZE] = 0,
+    [SPECIES_WYRMBLAZE] = 0,
+    [SPECIES_FROSTPERT] = 0,
+    [SPECIES_TOXIPERT] = 0,
+    [SPECIES_FROSTVEON] = 0,
+    [SPECIES_VERDVEON] = 2,
+    [SPECIES_DRAKEVEON] = 2,
+    [SPECIES_METASPECTR] = 0,
+    [SPECIES_PHANTGROSS] = 0,
+    [SPECIES_TERRAWOOD] = 1,
+    [SPECIES_IRONWOOD] = 1,
+    [SPECIES_BRAWLAX] = 1,
+    [SPECIES_FROSTLAX] = 1,
+    [SPECIES_WOBBHAUNT] = 0,
+    [SPECIES_WOBBTIDE] = 0,
+    [SPECIES_JYNXDUSK] = 2,
+    [SPECIES_JYNXVOLT] = 2,
+    [SPECIES_ELECTROFLR] = 1,
+    [SPECIES_ELECTRIRON] = 1,
+    [SPECIES_MAGMAROOT] = 0,
+    [SPECIES_MAGMADUSK] = 0,
 };
 
 const struct SpritePalette gMonIconPaletteTable[] =
@@ -1038,7 +1084,7 @@ u8 CreateMonIcon(u16 species, void (*callback)(struct Sprite *), s16 x, s16 y, u
         .paletteTag = POKE_ICON_BASE_PAL_TAG + gMonIconPaletteIndices[species],
     };
 
-    if (species > NUM_SPECIES)
+    if (!IS_VALID_MON_PIC_SPECIES(species))
         iconTemplate.paletteTag = POKE_ICON_BASE_PAL_TAG;
 
     spriteId = CreateMonIconSprite(&iconTemplate, x, y, subpriority);
@@ -1084,7 +1130,7 @@ u16 GetIconSpecies(u16 species, u32 personality)
     }
     else
     {
-        if (species > NUM_SPECIES)
+        if (!IS_VALID_MON_PIC_SPECIES(species))
             result = INVALID_ICON_SPECIES;
         else
             result = species;
@@ -1115,7 +1161,7 @@ u16 GetIconSpeciesNoPersonality(u16 species)
     }
     else
     {
-        if (species > NUM_SPECIES)
+        if (!IS_VALID_MON_PIC_SPECIES(species))
             species = INVALID_ICON_SPECIES;
         return GetIconSpecies(species, 0);
     }
@@ -1142,7 +1188,7 @@ void LoadMonIconPalettes(void)
 void SafeLoadMonIconPalette(u16 species)
 {
     u8 palIndex;
-    if (species > NUM_SPECIES)
+    if (!IS_VALID_MON_PIC_SPECIES(species))
         species = INVALID_ICON_SPECIES;
     palIndex = gMonIconPaletteIndices[species];
     if (IndexOfSpritePaletteTag(gMonIconPaletteTable[palIndex].tag) == 0xFF)
@@ -1167,7 +1213,7 @@ void FreeMonIconPalettes(void)
 void SafeFreeMonIconPalette(u16 species)
 {
     u8 palIndex;
-    if (species > NUM_SPECIES)
+    if (!IS_VALID_MON_PIC_SPECIES(species))
         species = INVALID_ICON_SPECIES;
     palIndex = gMonIconPaletteIndices[species];
     FreeSpritePaletteByTag(gMonIconPaletteTable[palIndex].tag);
@@ -1210,7 +1256,7 @@ void TryLoadAllMonIconPalettesAtOffset(u16 offset)
 
 u8 GetValidMonIconPalIndex(u16 species)
 {
-    if (species > NUM_SPECIES)
+    if (!IS_VALID_MON_PIC_SPECIES(species))
         species = INVALID_ICON_SPECIES;
     return gMonIconPaletteIndices[species];
 }
@@ -1222,7 +1268,7 @@ u8 GetMonIconPaletteIndexFromSpecies(u16 species)
 
 const u16 *GetValidMonIconPalettePtr(u16 species)
 {
-    if (species > NUM_SPECIES)
+    if (!IS_VALID_MON_PIC_SPECIES(species))
         species = INVALID_ICON_SPECIES;
     return gMonIconPaletteTable[gMonIconPaletteIndices[species]].data;
 }

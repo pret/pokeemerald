@@ -1,9 +1,9 @@
 #ifndef GUARD_DATA_BARD_MUSIC_POKEMON_H
 #define GUARD_DATA_BARD_MUSIC_POKEMON_H
 
-const u16 gNumBardWords_Species = NUM_SPECIES;
+const u16 gNumBardWords_Species = SPECIES_EGG;
 
-static const struct BardSoundTemplate sBardSoundTemplates_Pokemon[NUM_SPECIES][MAX_BARD_SOUNDS_PER_WORD] = {
+static const struct BardSoundTemplate sBardSoundTemplates_Pokemon[SPECIES_EGG][MAX_BARD_SOUNDS_PER_WORD] = {
     [SPECIES_NONE] = {
         NULL_BARD_SOUND,
         NULL_BARD_SOUND,

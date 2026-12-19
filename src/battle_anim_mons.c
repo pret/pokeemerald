@@ -207,7 +207,7 @@ u8 GetBattlerYDelta(u8 battler, u16 species)
         {
             ret = sCastformBackSpriteYCoords[gBattleMonForms[battler]];
         }
-        else if (species > NUM_SPECIES)
+        else if (!IS_VALID_MON_PIC_SPECIES(species))
         {
             ret = gMonBackPicCoords[0].y_offset;
         }
@@ -236,7 +236,7 @@ u8 GetBattlerYDelta(u8 battler, u16 species)
         {
             ret = gCastformFrontSpriteCoords[gBattleMonForms[battler]].y_offset;
         }
-        else if (species > NUM_SPECIES)
+        else if (!IS_VALID_MON_PIC_SPECIES(species))
         {
             ret = gMonFrontPicCoords[0].y_offset;
         }
@@ -257,7 +257,7 @@ u8 GetBattlerElevation(u8 battler, u16 species)
         {
             if (species == SPECIES_CASTFORM)
                 ret = sCastformElevations[gBattleMonForms[battler]];
-            else if (species > NUM_SPECIES)
+            else if (!IS_VALID_MON_PIC_SPECIES(species))
                 ret = gEnemyMonElevation[0];
             else
                 ret = gEnemyMonElevation[species];
@@ -2183,7 +2183,7 @@ s16 GetBattlerSpriteCoordAttr(u8 battler, u8 attr)
         {
             coords = &gCastformFrontSpriteCoords[gBattleMonForms[battler]];
         }
-        else if (species <= SPECIES_EGG)
+        else if (IS_VALID_MON_PIC_SPECIES(species))
         {
             coords = &gMonBackPicCoords[species];
         }
@@ -2217,7 +2217,7 @@ s16 GetBattlerSpriteCoordAttr(u8 battler, u8 attr)
                     unownSpecies = letter + SPECIES_UNOWN_B - 1;
                 coords = &gMonBackPicCoords[unownSpecies];
             }
-            else if (species > NUM_SPECIES)
+            else if (!IS_VALID_MON_PIC_SPECIES(species))
             {
                 coords = &gMonBackPicCoords[0];
             }
@@ -2253,7 +2253,7 @@ s16 GetBattlerSpriteCoordAttr(u8 battler, u8 attr)
             {
                 coords = &gCastformFrontSpriteCoords[gBattleMonForms[battler]];
             }
-            else if (species > NUM_SPECIES)
+            else if (!IS_VALID_MON_PIC_SPECIES(species))
             {
                 coords = &gMonFrontPicCoords[0];
             }

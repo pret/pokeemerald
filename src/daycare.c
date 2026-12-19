@@ -630,7 +630,7 @@ static u8 GetEggMoves(struct Pokemon *pokemon, u16 *eggMoves)
     u8 numEggMoves = 0;
     u16 species = GetMonData(pokemon, MON_DATA_SPECIES);
 
-    if (species == SPECIES_NONE || species >= NUM_SPECIES)
+    if (!IS_VALID_MON_SPECIES(species))
         return 0;
 
     for (i = 0; i < ARRAY_COUNT(gEggMoves); i++)
@@ -838,7 +838,7 @@ static u8 GetDaycareLineageType(struct DayCare *daycare)
     for (i = 0; i < DAYCARE_MON_COUNT; i++)
     {
         species[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES);
-        if (species[i] == SPECIES_NONE || species[i] >= NUM_SPECIES
+        if (!IS_VALID_MON_SPECIES(species[i])
             || GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SANITY_IS_BAD_EGG)
             || GetBoxMonData(&daycare->mons[i].mon, MON_DATA_IS_EGG))
             return TYPE_NONE;
@@ -1167,7 +1167,7 @@ static u8 GetDaycareCompatibilityScore(struct DayCare *daycare)
         u32 personality;
 
         species[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES);
-        if (species[i] == SPECIES_NONE || species[i] >= NUM_SPECIES
+        if (!IS_VALID_MON_SPECIES(species[i])
             || GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SANITY_IS_BAD_EGG)
             || GetBoxMonData(&daycare->mons[i].mon, MON_DATA_IS_EGG))
             return PARENTS_INCOMPATIBLE;

@@ -2241,7 +2241,7 @@ static void CreatePokedexList(u8 dexMode, u8 order)
         }
         break;
     case ORDER_ALPHABETICAL:
-        for (i = 0; i < NUM_SPECIES - 1; i++)
+        for (i = 0; i < ARRAY_COUNT(gPokedexOrder_Alphabetical); i++)
         {
             temp_dexNum = gPokedexOrder_Alphabetical[i];
 
@@ -4267,6 +4267,8 @@ s8 GetSetPokedexFlag(u16 nationalDexNo, u8 caseID)
     u8 mask;
     s8 retVal;
 
+    if (nationalDexNo == 0 || nationalDexNo >= SPECIES_EGG)
+        return 0;
     nationalDexNo--;
     index = nationalDexNo / 8;
     bit = nationalDexNo % 8;

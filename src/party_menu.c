@@ -2065,7 +2065,9 @@ static u16 GetTutorMove(u8 tutor)
 
 static bool8 CanLearnTutorMove(u16 species, u8 tutor)
 {
-    if (sTutorLearnsets[species] & (1 << tutor))
+    if (!IS_VALID_MON_SPECIES(species) || tutor >= TUTOR_MOVE_COUNT)
+        return FALSE;
+    if (sTutorLearnsets[species] & (1u << tutor))
         return TRUE;
     else
         return FALSE;
