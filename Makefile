@@ -26,13 +26,8 @@ endif
 all: rom
 
 # Toolchain selection
-TOOLCHAIN := $(DEVKITARM)
-# don't use dkP's base_tools anymore
-# because the redefinition of $(CC) conflicts
-# with when we want to use $(CC) to preprocess files
-# thus, manually create the variables for the bin
-# files, or use arm-none-eabi binaries on the system
-# if dkP is not installed on this system
+# The arm-none-eabi tools are taken from PATH. To use a toolchain installed
+# somewhere else, set TOOLCHAIN to the directory that contains its bin folder.
 ifneq (,$(TOOLCHAIN))
   ifneq ($(wildcard $(TOOLCHAIN)/bin),)
     export PATH := $(TOOLCHAIN)/bin:$(PATH)

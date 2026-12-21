@@ -27,8 +27,8 @@ very large (0x10000+), objdump may hang / freeze.
 
 Requirements:
     - A clean copy of the rom named 'baserom.gba'.
-    - $$ENV:DEVKITARM to point to the installation of devkitpro. By default, it is
-      installed to 'C:\devkitpro\devkitARM'.
+    - arm-none-eabi-objdump on the PATH, or $$ENV:TOOLCHAIN pointing to the
+      directory of an arm-none-eabi toolchain (the one containing 'bin').
 
 Options:
     -DiffTool <tool>   The tool to use for diffing. Defaults to '$diff_tool_default_value'. For VSCode,
@@ -51,16 +51,23 @@ if (-not (Test-Path variable:Offset) -or [string]::IsNullOrWhiteSpace($Offset))
     $Offset = $offset_default_value
 }
 
-if (-Not (Test-Path env:DEVKITARM))
+if (Test-Path env:TOOLCHAIN)
 {
-    Write-Host "ENV:DEVKITARM variable not set."
-    Write-Host $help
-    exit
+    $objdump = Join-Path -Path $env:TOOLCHAIN -ChildPath "bin\arm-none-eabi-objdump.exe"
+    if (-Not (Test-Path $objdump))
+    {
+        Write-Host "'$objdump' does not exist."
+        Write-Host $help
+        exit
+    }
 }
-
-if (-Not (Test-Path $env:DEVKITARM))
+elseif (Get-Command "arm-none-eabi-objdump" -ErrorAction SilentlyContinue)
 {
-    Write-Host "DEVKITARM path '$env:DEVKITARM' does not exist."
+    $objdump = "arm-none-eabi-objdump"
+}
+else
+{
+    Write-Host "arm-none-eabi-objdump not found on the PATH, and ENV:TOOLCHAIN is not set."
     Write-Host $help
     exit
 }
@@ -110,7 +117,6 @@ $end_str = "0x$end_str"
 $start_str = "0x$Start"
 
 Write-Host "$start_str - $end_str"
-$objdump = Join-Path -Path $env:DEVKITARM -ChildPath "arm-none-eabi\bin\objdump.exe"
 &$objdump -D -bbinary -marmv4t -Mforce-thumb --start-address="$start_str" --stop-address="$end_str" .\baserom.gba > .\baserom.dump
 &$objdump -D -bbinary -marmv4t -Mforce-thumb --start-address="$start_str" --stop-address="$end_str" .\pokeemerald.gba > .\pokeemerald.dump
 Invoke-Expression "$DiffTool .\baserom.dump .\pokeemerald.dump"
