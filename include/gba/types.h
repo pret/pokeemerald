@@ -145,6 +145,15 @@ struct ObjAffineSrcData
     u16 rotation;
 };
 
+struct BitUnPackParam
+{
+    u16 srcSize;         // in bytes
+    u8 srcBitNum;        // bits per source unit
+    u8 destBitNum;       // bits per destination unit
+    u32 destOffset:31;   // added to source units
+    u32 offsetZeroes:1;  // whether destOffset is also added to units that are 0
+};
+
 // Multi-player SIO Control Structure
 struct SioMultiCnt
 {
