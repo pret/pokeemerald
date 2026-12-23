@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-if [[ -d "$DEVKITARM/bin/" ]]; then
-    OBJDUMP_BIN="$DEVKITARM/bin/arm-none-eabi-objdump"
+if [[ -n "$TOOLCHAIN" && -d "$TOOLCHAIN/bin/" ]]; then
+    OBJDUMP_BIN="$TOOLCHAIN/bin/arm-none-eabi-objdump"
 else
     OBJDUMP_BIN="arm-none-eabi-objdump"
 fi
