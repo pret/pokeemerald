@@ -93,15 +93,21 @@ void AgbMain(void)
 #if !MODERN
     RegisterRamReset(RESET_ALL);
 #endif //MODERN
+
     *(vu16 *)BG_PLTT = RGB_WHITE; // Set the backdrop to white on startup
     InitGpuRegManager();
+
     REG_WAITCNT = WAITCNT_PREFETCH_ENABLE | WAITCNT_WS0_S_1 | WAITCNT_WS0_N_3;
+
     InitKeys();
     InitIntrHandlers();
     m4aSoundInit();
     EnableVCountIntrAtLine150();
+
     InitRFU();
+
     RtcInit();
+
     CheckForFlashMemory();
     InitMainCallbacks();
     InitMapMusic();
@@ -134,7 +140,9 @@ void AgbMain(void)
 
         if (gSoftResetDisabled == FALSE
          && JOY_HELD_RAW(A_BUTTON)
-         && JOY_HELD_RAW(B_START_SELECT) == B_START_SELECT)
+         && JOY_HELD_RAW(B_BUTTON)
+         && JOY_HELD_RAW(SELECT_BUTTON)
+         && JOY_HELD_RAW(START_BUTTON))
         {
             rfu_REQ_stopMode();
             rfu_waitREQComplete();
@@ -258,11 +266,14 @@ static void ReadKeys(void)
     // because it compares the raw key input with the remapped held keys.
     // Note that newAndRepeatedKeys is never remapped either.
 
+// This bugfix comes from Diamond and Pearl, since GameFreak fixed the issue there.
+#ifdef BUGFIX
+    if (keyInput != 0 && gMain.heldKeysRaw == keyInput)
+#else
     if (keyInput != 0 && gMain.heldKeys == keyInput)
+#endif
     {
-        gMain.keyRepeatCounter--;
-
-        if (gMain.keyRepeatCounter == 0)
+        if (--gMain.keyRepeatCounter == 0)
         {
             gMain.newAndRepeatedKeys = keyInput;
             gMain.keyRepeatCounter = gKeyRepeatContinueDelay;
@@ -285,6 +296,8 @@ static void ReadKeys(void)
 
         if (JOY_HELD(L_BUTTON))
             gMain.heldKeys |= A_BUTTON;
+        
+        // newAndRepeatedKeys is not remapped because it is only used for the D-Pad, which is not affected by the L=A option.
     }
 
     if (JOY_NEW(gMain.watchedKeysMask))
@@ -304,6 +317,7 @@ void InitIntrHandlers(void)
 
     SetVBlankCallback(NULL);
     SetHBlankCallback(NULL);
+
     SetSerialCallback(NULL);
 
     REG_IME = 1;
@@ -391,6 +405,7 @@ static void VCountIntr(void)
         gMain.vcountCallback();
 
     m4aSoundVSync();
+
     INTR_CHECK |= INTR_FLAG_VCOUNT;
     gMain.intrCheck |= INTR_FLAG_VCOUNT;
 }
@@ -413,6 +428,9 @@ static void WaitForVBlank(void)
 
     while (!(gMain.intrCheck & INTR_FLAG_VBLANK))
         ;
+
+    // The following was replaced with the while loop above for sake of wireless adapter because Nintendo advised against it.
+    // VBlankIntrWait();
 }
 
 void SetTrainerHillVBlankCounter(u32 *counter)
