@@ -2138,8 +2138,7 @@ static void Cmd_printstring(void)
 {
     if (gBattleControllerExecFlags == 0)
     {
-        u16 var = T2_READ_16(gBattlescriptCurrInstr + 1);
-        PrepareStringBattle(var, gBattlerAttacker);
+        PrepareStringBattle(T2_READ_16(gBattlescriptCurrInstr + 1), gBattlerAttacker);
         gBattlescriptCurrInstr += 3;
         gBattleCommunication[MSG_DISPLAY] = 1;
     }
@@ -2274,10 +2273,11 @@ void SetMoveEffect(bool8 primary, u8 certain)
             // check active uproar
             if (gBattleMons[gEffectBattler].ability != ABILITY_SOUNDPROOF)
             {
-                for (gActiveBattler = 0;
-                    gActiveBattler < gBattlersCount && !(gBattleMons[gActiveBattler].status2 & STATUS2_UPROAR);
-                    gActiveBattler++)
-                {}
+                for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)
+                {
+                    if (gBattleMons[gActiveBattler].status2 & STATUS2_UPROAR)
+                        break;
+                }
             }
             else
             {
@@ -7163,14 +7163,16 @@ static void Cmd_initmultihitstring(void)
 
 static bool8 TryDoForceSwitchOut(void)
 {
+    u16 level;
+
     if (gBattleMons[gBattlerAttacker].level >= gBattleMons[gBattlerTarget].level)
     {
         *(gBattleStruct->battlerPartyIndexes + gBattlerTarget) = gBattlerPartyIndexes[gBattlerTarget];
     }
     else
     {
-        u16 random = Random() & 0xFF;
-        if ((u32)((random * (gBattleMons[gBattlerAttacker].level + gBattleMons[gBattlerTarget].level) >> 8) + 1) <= (gBattleMons[gBattlerTarget].level / 4))
+        level = (((Random() & 0xFF) * (gBattleMons[gBattlerAttacker].level + gBattleMons[gBattlerTarget].level)) >> 8) + 1;
+        if (level <= gBattleMons[gBattlerTarget].level / 4)
         {
             gBattlescriptCurrInstr = T1_READ_PTR(gBattlescriptCurrInstr + 1);
             return FALSE;
@@ -7349,7 +7351,7 @@ static void Cmd_forcerandomswitch(void)
                     while (i == battler2PartyId || i == battler1PartyId);
                 } while (GetMonData(&party[i], MON_DATA_SPECIES) == SPECIES_NONE
                        || GetMonData(&party[i], MON_DATA_IS_EGG) == TRUE
-                       || GetMonData(&party[i], MON_DATA_HP) == 0); //should be one while loop, but that doesn't match.
+                       || GetMonData(&party[i], MON_DATA_HP) == 0);
         // Bug: If the opponent uses forced switchout moves in a Multi Battle, the player side party
         //      might get the order messed up where the mons appear in the wrong slots of the party screen.
         //      This causes a hardlock when all mons on the player side are knocked out and the player
@@ -7426,7 +7428,10 @@ static void Cmd_tryconversiontypechange(void)
     {
         do
         {
-            while ((moveChecked = MOD(Random(), MAX_MON_MOVES)) >= validMoves);
+            do
+            {
+                moveChecked = MOD(Random(), MAX_MON_MOVES);
+            } while (moveChecked >= validMoves);
 
             moveType = gBattleMoves[gBattleMons[gBattlerAttacker].moves[moveChecked]].type;
 
@@ -7901,25 +7906,28 @@ static void Cmd_metronome(void)
         gCurrentMove = (Random() % (MOVES_COUNT - 1)) + 1;
     #endif
 
-        for (i = 0; i < MAX_MON_MOVES; i++); // ?
+        // This is meant to avoid selecting moves the user knows by restarting the function, but 'continue' only applies to this loop performing the check instead of the outer loop.
+        for (i = 0; i < MAX_MON_MOVES; i++)
+        {
+            if (gBattleMons[gBattlerAttacker].moves[i] == gCurrentMove)
+                continue;
+        }
 
         i = -1;
-        while (TRUE)
+        do
         {
             i++;
             if (sMovesForbiddenToCopy[i] == gCurrentMove)
                 break;
-            if (sMovesForbiddenToCopy[i] == METRONOME_FORBIDDEN_END)
-                break;
-        }
+        } while (sMovesForbiddenToCopy[i] != METRONOME_FORBIDDEN_END);
 
-        if (sMovesForbiddenToCopy[i] == METRONOME_FORBIDDEN_END)
-        {
-            gHitMarker &= ~HITMARKER_ATTACKSTRING_PRINTED;
-            gBattlescriptCurrInstr = gBattleScriptsForMoveEffects[gBattleMoves[gCurrentMove].effect];
-            gBattlerTarget = GetMoveTarget(gCurrentMove, NO_TARGET_OVERRIDE);
-            return;
-        }
+        if (sMovesForbiddenToCopy[i] != METRONOME_FORBIDDEN_END)
+            continue;
+
+        gHitMarker &= ~HITMARKER_ATTACKSTRING_PRINTED;
+        gBattlescriptCurrInstr = gBattleScriptsForMoveEffects[gBattleMoves[gCurrentMove].effect];
+        gBattlerTarget = GetMoveTarget(gCurrentMove, NO_TARGET_OVERRIDE);
+        return;
     }
 }
 
@@ -7933,7 +7941,10 @@ static void Cmd_psywavedamageeffect(void)
 {
     s32 randDamage;
 
-    while ((randDamage = Random() % 16) > 10);
+    do
+    {
+        randDamage = Random() % 16;
+    } while (randDamage > 10);
 
     randDamage *= 10;
     gBattleMoveDamage = gBattleMons[gBattlerAttacker].level * (randDamage + 50) / 100;
@@ -8085,11 +8096,14 @@ static void Cmd_settypetorandomresistance(void)
     }
     else
     {
-        s32 i, j, rands;
+        s32 i, j;
 
-        for (rands = 0; rands < 1000; rands++)
+        for (j = 0; j < 1000; j++)
         {
-            while (((i = Random() % 128) > sizeof(gTypeEffectiveness) / 3));
+            do
+            {
+                i = Random() % 128;
+            } while (i > sizeof(gTypeEffectiveness) / 3);
 
             i *= 3;
 
@@ -8105,7 +8119,7 @@ static void Cmd_settypetorandomresistance(void)
             }
         }
 
-        for (j = 0, rands = 0; rands < sizeof(gTypeEffectiveness); j += 3, rands += 3)
+        for (j = 0; j < sizeof(gTypeEffectiveness); j += 3)
         {
             switch (TYPE_EFFECT_ATK_TYPE(j))
             {
@@ -8117,8 +8131,8 @@ static void Cmd_settypetorandomresistance(void)
                  && TYPE_EFFECT_MULTIPLIER(j) <= 5
                  && !IS_BATTLER_OF_TYPE(gBattlerAttacker, TYPE_EFFECT_DEF_TYPE(i)))
                 {
-                    SET_BATTLER_TYPE(gBattlerAttacker, TYPE_EFFECT_DEF_TYPE(rands));
-                    PREPARE_TYPE_BUFFER(gBattleTextBuff1, TYPE_EFFECT_DEF_TYPE(rands))
+                    SET_BATTLER_TYPE(gBattlerAttacker, TYPE_EFFECT_DEF_TYPE(j));
+                    PREPARE_TYPE_BUFFER(gBattleTextBuff1, TYPE_EFFECT_DEF_TYPE(j))
 
                     gBattlescriptCurrInstr += 5;
                     return;
@@ -9510,7 +9524,12 @@ static void Cmd_assistattackselect(void)
             if (IsInvalidForSleepTalkOrAssist(move))
                 continue;
 
-            for (; sMovesForbiddenToCopy[i] != ASSIST_FORBIDDEN_END && move != sMovesForbiddenToCopy[i]; i++);
+            while (sMovesForbiddenToCopy[i] != ASSIST_FORBIDDEN_END)
+            {
+                if (move == sMovesForbiddenToCopy[i])
+                    break;
+                i++;
+            }
 
             if (sMovesForbiddenToCopy[i] != ASSIST_FORBIDDEN_END)
                 continue;
@@ -10025,7 +10044,11 @@ static void Cmd_handleballthrow(void)
             odds = Sqrt(Sqrt(16711680 / odds));
             odds = 1048560 / odds;
 
-            for (shakes = 0; shakes < BALL_3_SHAKES_SUCCESS && Random() < odds; shakes++);
+            for (shakes = 0; shakes < BALL_3_SHAKES_SUCCESS; shakes++)
+            {
+                if (Random() >= odds)
+                    break;
+            }
 
             if (gLastUsedItem == ITEM_MASTER_BALL)
                 shakes = BALL_3_SHAKES_SUCCESS; // why calculate the shakes before that check?
