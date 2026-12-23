@@ -115,8 +115,6 @@ u16 ChooseMoveAndTargetInBattlePalace(void)
     s32 percent = Random() % 100;
 
     // Heavy variable re-use here makes this hard to read without defines
-    // Possibly just optimization? might still match with additional vars
-    #define maxGroupNum var1
     #define minGroupNum var2
     #define selectedGroup percent
     #define selectedMoves var2
@@ -127,23 +125,23 @@ u16 ChooseMoveAndTargetInBattlePalace(void)
 
     // If battler is < 50% HP and not asleep, use second set of move group likelihoods
     // otherwise use first set
-    i = (gBattleStruct->palaceFlags & gBitTable[gActiveBattler]) ? 2 : 0;
-    minGroupNum = i;
-
-    maxGroupNum = i + 2; // + 2 because there are two percentages per set of likelihoods
+    minGroupNum = 0;
+    if (gBattleStruct->palaceFlags & gBitTable[gActiveBattler])
+        minGroupNum = 2;
 
     // Each nature has a different percent chance to select a move from one of 3 move groups
     // If percent is less than 1st check, use move from "Attack" group
     // If percent is less than 2nd check, use move from "Defense" group
     // Otherwise use move from "Support" group
-    for (; i < maxGroupNum; i++)
+    for (i = minGroupNum; i < minGroupNum + 2; i++) // + 2 because there are two percentages per set of likelihoods
     {
         if (gBattlePalaceNatureToMoveGroupLikelihood[GetNatureFromPersonality(gBattleMons[gActiveBattler].personality)][i] > percent)
             break;
     }
-    selectedGroup = i - minGroupNum;
-    if (i == maxGroupNum)
+    if (i == minGroupNum + 2)
         selectedGroup = PALACE_MOVE_GROUP_SUPPORT;
+    else
+        selectedGroup = i - minGroupNum;
 
     // Flag moves that match selected group, to be passed to AI
     for (selectedMoves = 0, i = 0; i < MAX_MON_MOVES; i++)
@@ -284,7 +282,6 @@ u16 ChooseMoveAndTargetInBattlePalace(void)
     return chosenMoveId;
 }
 
-#undef maxGroupNum
 #undef minGroupNum
 #undef selectedGroup
 #undef selectedMoves
