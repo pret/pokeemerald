@@ -227,7 +227,7 @@ void ClearPlayerLinkBattleRecords(void)
 
 static void IncTrainerCardWins(s32 battler)
 {
-    u16 *wins = &gTrainerCards[battler].linkBattleWins;
+    u16 *wins = &gTrainerCards[battler].rse.linkBattleWins;
     (*wins)++;
     if (*wins > 9999)
         *wins = 9999;
@@ -235,7 +235,7 @@ static void IncTrainerCardWins(s32 battler)
 
 static void IncTrainerCardLosses(s32 battler)
 {
-    u16 *losses = &gTrainerCards[battler].linkBattleLosses;
+    u16 *losses = &gTrainerCards[battler].rse.linkBattleLosses;
     (*losses)++;
     if (*losses > 9999)
         *losses = 9999;
@@ -263,8 +263,8 @@ void UpdatePlayerLinkBattleRecords(s32 battler)
         UpdateTrainerCardWinsLosses(battler);
         UpdateLinkBattleRecords(
             &gSaveBlock1Ptr->linkBattleRecords,
-            gTrainerCards[battler].playerName,
-            gTrainerCards[battler].trainerId,
+            gTrainerCards[battler].rse.playerName,
+            gTrainerCards[battler].rse.trainerId,
             gBattleOutcome,
             battler);
     }
