@@ -815,6 +815,8 @@ static void GetChallengeStatus(void)
     }
 }
 
+// gSpecialVar_0x8005 selects the FRONTIER_DATA_* field, the value is returned in gSpecialVar_Result.
+// A facility's symbol count of 2 (silver and gold) is treated as 1 (gold) to index sBattledBrainBitFlags.
 static void GetFrontierData(void)
 {
     u8 facility = VarGet(VAR_FRONTIER_FACILITY);
@@ -849,6 +851,7 @@ static void GetFrontierData(void)
     }
 }
 
+// gSpecialVar_0x8005 selects the FRONTIER_DATA_* field, gSpecialVar_0x8006 is the value to store.
 static void SetFrontierData(void)
 {
     s32 i;
@@ -904,20 +907,22 @@ static void SetFrontierTrainers(void)
     gFacilityTrainers = gBattleFrontierTrainers;
 }
 
+// selectedPartyMons holds 1-based party slots (0 = unused).
+// Writes the (possibly modified) battle mons back to the party slots they were chosen from.
 static void SaveSelectedParty(void)
 {
     u8 i;
 
     for (i = 0; i < MAX_FRONTIER_PARTY_SIZE; i++)
     {
-        u16 monId = gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1;
-        if (monId < PARTY_SIZE)
+        if (gSaveBlock2Ptr->frontier.selectedPartyMons[i] && gSaveBlock2Ptr->frontier.selectedPartyMons[i] <= PARTY_SIZE)
             gSaveBlock1Ptr->playerParty[gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1] = gPlayerParty[i];
     }
 }
 
 static void ShowFacilityResultsWindow(void)
 {
+    // Out-of-range battle modes are shown as singles
     if (gSpecialVar_0x8006 >= FRONTIER_MODE_COUNT)
         gSpecialVar_0x8006 = 0;
     switch (gSpecialVar_0x8005)
@@ -1527,9 +1532,10 @@ static void ShowLinkContestResultsWindow(void)
     CopyWindowToVram(gRecordsWindowId, COPYWIN_FULL);
 }
 
+// If the current win streak beats the record, save it as the new record
+// and (for streaks of 2 or more) possibly put a Frontier TV show on air.
 static void CheckPutFrontierTVShowOnAir(void)
 {
-    u8 name[32];
     s32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
     s32 facility = VarGet(VAR_FRONTIER_FACILITY);
     s32 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
@@ -1542,14 +1548,16 @@ static void CheckPutFrontierTVShowOnAir(void)
             gSaveBlock2Ptr->frontier.towerRecordWinStreaks[battleMode][lvlMode] = gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode];
             if (battleMode == FRONTIER_MODE_LINK_MULTIS)
             {
+                u8 name[32];
                 StringCopy(name, gLinkPlayers[gBattleScripting.multiplayerId ^ 1].name);
                 StripExtCtrlCodes(name);
                 StringCopy(gSaveBlock2Ptr->frontier.opponentNames[lvlMode], name);
                 SetTrainerId(gLinkPlayers[gBattleScripting.multiplayerId ^ 1].trainerId, gSaveBlock2Ptr->frontier.opponentTrainerIds[lvlMode]);
             }
-            if (gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode] > 1
-                && ShouldAirFrontierTVShow())
+            if (gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode] >= 2)
             {
+                if (!ShouldAirFrontierTVShow())
+                    break;
                 switch (battleMode)
                 {
                 case FRONTIER_MODE_SINGLES:
@@ -1572,9 +1580,10 @@ static void CheckPutFrontierTVShowOnAir(void)
         if (gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode] > gSaveBlock2Ptr->frontier.domeRecordWinStreaks[battleMode][lvlMode])
         {
             gSaveBlock2Ptr->frontier.domeRecordWinStreaks[battleMode][lvlMode] = gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode];
-            if (gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode] > 1
-                && ShouldAirFrontierTVShow())
+            if (gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode] >= 2)
             {
+                if (!ShouldAirFrontierTVShow())
+                    break;
                 if (battleMode == FRONTIER_MODE_SINGLES)
                     TryPutFrontierTVShowOnAir(gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode], FRONTIER_SHOW_DOME_SINGLES);
                 else
@@ -1586,9 +1595,10 @@ static void CheckPutFrontierTVShowOnAir(void)
         if (gSaveBlock2Ptr->frontier.palaceWinStreaks[battleMode][lvlMode] > gSaveBlock2Ptr->frontier.palaceRecordWinStreaks[battleMode][lvlMode])
         {
             gSaveBlock2Ptr->frontier.palaceRecordWinStreaks[battleMode][lvlMode] = gSaveBlock2Ptr->frontier.palaceWinStreaks[battleMode][lvlMode];
-            if (gSaveBlock2Ptr->frontier.palaceWinStreaks[battleMode][lvlMode] > 1
-                && ShouldAirFrontierTVShow())
+            if (gSaveBlock2Ptr->frontier.palaceWinStreaks[battleMode][lvlMode] >= 2)
             {
+                if (!ShouldAirFrontierTVShow())
+                    break;
                 if (battleMode == FRONTIER_MODE_SINGLES)
                     TryPutFrontierTVShowOnAir(gSaveBlock2Ptr->frontier.palaceWinStreaks[battleMode][lvlMode], FRONTIER_SHOW_PALACE_SINGLES);
                 else
@@ -1600,9 +1610,10 @@ static void CheckPutFrontierTVShowOnAir(void)
         if (gSaveBlock2Ptr->frontier.arenaWinStreaks[lvlMode] > gSaveBlock2Ptr->frontier.arenaRecordStreaks[lvlMode])
         {
             gSaveBlock2Ptr->frontier.arenaRecordStreaks[lvlMode] = gSaveBlock2Ptr->frontier.arenaWinStreaks[lvlMode];
-            if (gSaveBlock2Ptr->frontier.arenaWinStreaks[lvlMode] > 1
-                && ShouldAirFrontierTVShow())
+            if (gSaveBlock2Ptr->frontier.arenaWinStreaks[lvlMode] >= 2)
             {
+                if (!ShouldAirFrontierTVShow())
+                    break;
                 TryPutFrontierTVShowOnAir(gSaveBlock2Ptr->frontier.arenaWinStreaks[lvlMode], FRONTIER_SHOW_ARENA);
             }
         }
@@ -1612,9 +1623,10 @@ static void CheckPutFrontierTVShowOnAir(void)
         {
             gSaveBlock2Ptr->frontier.factoryRecordWinStreaks[battleMode][lvlMode] = gSaveBlock2Ptr->frontier.factoryWinStreaks[battleMode][lvlMode];
             gSaveBlock2Ptr->frontier.factoryRecordRentsCount[battleMode][lvlMode] = gSaveBlock2Ptr->frontier.factoryRentsCount[battleMode][lvlMode];
-            if (gSaveBlock2Ptr->frontier.factoryWinStreaks[battleMode][lvlMode] > 1
-                && ShouldAirFrontierTVShow())
+            if (gSaveBlock2Ptr->frontier.factoryWinStreaks[battleMode][lvlMode] >= 2)
             {
+                if (!ShouldAirFrontierTVShow())
+                    break;
                 if (battleMode == FRONTIER_MODE_SINGLES)
                     TryPutFrontierTVShowOnAir(gSaveBlock2Ptr->frontier.factoryWinStreaks[battleMode][lvlMode], FRONTIER_SHOW_FACTORY_SINGLES);
                 else
@@ -1626,9 +1638,10 @@ static void CheckPutFrontierTVShowOnAir(void)
         if (gSaveBlock2Ptr->frontier.pikeWinStreaks[lvlMode] > gSaveBlock2Ptr->frontier.pikeRecordStreaks[lvlMode])
         {
             gSaveBlock2Ptr->frontier.pikeRecordStreaks[lvlMode] = gSaveBlock2Ptr->frontier.pikeWinStreaks[lvlMode];
-            if (gSaveBlock2Ptr->frontier.pikeWinStreaks[lvlMode] > 1
-                && ShouldAirFrontierTVShow())
+            if (gSaveBlock2Ptr->frontier.pikeWinStreaks[lvlMode] >= 2)
             {
+                if (!ShouldAirFrontierTVShow())
+                    break;
                 TryPutFrontierTVShowOnAir(gSaveBlock2Ptr->frontier.pikeWinStreaks[lvlMode], FRONTIER_SHOW_PIKE);
             }
         }
@@ -1637,9 +1650,10 @@ static void CheckPutFrontierTVShowOnAir(void)
         if (gSaveBlock2Ptr->frontier.pyramidWinStreaks[lvlMode] > gSaveBlock2Ptr->frontier.pyramidRecordStreaks[lvlMode])
         {
             gSaveBlock2Ptr->frontier.pyramidRecordStreaks[lvlMode] = gSaveBlock2Ptr->frontier.pyramidWinStreaks[lvlMode];
-            if (gSaveBlock2Ptr->frontier.pyramidWinStreaks[lvlMode] > 1
-                && ShouldAirFrontierTVShow())
+            if (gSaveBlock2Ptr->frontier.pyramidWinStreaks[lvlMode] >= 2)
             {
+                if (!ShouldAirFrontierTVShow())
+                    break;
                 TryPutFrontierTVShowOnAir(gSaveBlock2Ptr->frontier.pyramidWinStreaks[lvlMode], FRONTIER_SHOW_PYRAMID);
             }
         }
@@ -1653,6 +1667,9 @@ static void Script_GetFrontierBrainStatus(void)
     gSpecialVar_Result = GetFrontierBrainStatus();
 }
 
+// Returns FRONTIER_BRAIN_NOT_READY if the Frontier Brain should not be battled, FRONTIER_BRAIN_SILVER or FRONTIER_BRAIN_GOLD
+// if the player is missing that symbol and has reached the streak, or FRONTIER_BRAIN_STREAK(_LONG) for a rematch.
+// sFrontierBrainStreakAppearances[facility] is {silver streak, gold streak, rematch interval, streak offset}.
 u8 GetFrontierBrainStatus(void)
 {
     s32 status = FRONTIER_BRAIN_NOT_READY;
@@ -1675,8 +1692,8 @@ u8 GetFrontierBrainStatus(void)
             status = symbolsCount + 1; // FRONTIER_BRAIN_SILVER and FRONTIER_BRAIN_GOLD
         break;
     // Already received both symbols
-    case 2:
     default:
+    case 2:
         // Silver streak is reached
         if (winStreak == sFrontierBrainStreakAppearances[facility][0])
             status = FRONTIER_BRAIN_STREAK;
@@ -1684,8 +1701,11 @@ u8 GetFrontierBrainStatus(void)
         else if (winStreak == sFrontierBrainStreakAppearances[facility][1])
             status = FRONTIER_BRAIN_STREAK_LONG;
         // Some increment of the gold streak is reached
-        else if (winStreak > sFrontierBrainStreakAppearances[facility][1] && (winStreak - sFrontierBrainStreakAppearances[facility][1]) % sFrontierBrainStreakAppearances[facility][2] == 0)
-            status = FRONTIER_BRAIN_STREAK_LONG;
+        else if (winStreak > sFrontierBrainStreakAppearances[facility][1])
+        {
+            if ((winStreak - sFrontierBrainStreakAppearances[facility][1]) % sFrontierBrainStreakAppearances[facility][2] == 0)
+                status = FRONTIER_BRAIN_STREAK_LONG;
+        }
         break;
     }
 
@@ -1844,12 +1864,15 @@ static void IsTrainerFrontierBrain(void)
         gSpecialVar_Result = FALSE;
 }
 
+// Number of symbols held for the facility: 0 = none, 1 = silver, 2 = silver and gold.
 u8 GetPlayerSymbolCountForFacility(u8 facility)
 {
     return FlagGet(FLAG_SYS_TOWER_SILVER + facility * 2)
          + FlagGet(FLAG_SYS_TOWER_GOLD + facility * 2);
 }
 
+// The streak is converted to a 0-based challenge number to index sBattlePointAwards.
+// Battle Points are added to the total (capped), and to the lifetime record (cardBattlePoints, capped at 0xFFFF).
 static void GiveBattlePoints(void)
 {
     s32 challengeNum = 0;
@@ -1978,30 +2001,37 @@ static void AppendIfValid(u16 species, u16 heldItem, u16 hp, u8 lvlMode, u8 monL
     if (species == SPECIES_EGG || species == SPECIES_NONE)
         return;
 
-    for (i = 0; gFrontierBannedSpecies[i] != 0xFFFF && gFrontierBannedSpecies[i] != species; i++)
-        ;
-
-    if (gFrontierBannedSpecies[i] != 0xFFFF)
-        return;
-    if (lvlMode == FRONTIER_LVL_50 && monLevel > FRONTIER_MAX_LEVEL_50)
-        return;
-
-    for (i = 0; i < *count && speciesArray[i] != species; i++)
-        ;
-    if (i != *count)
-        return;
-
-    if (heldItem != 0)
+    for (i = 0; gFrontierBannedSpecies[i] != 0xFFFF; i++)
     {
-        for (i = 0; i < *count && itemsArray[i] != heldItem; i++)
-            ;
-        if (i != *count)
-            return;
+        if (gFrontierBannedSpecies[i] == species)
+            break;
     }
 
-    speciesArray[*count] = species;
-    itemsArray[*count] = heldItem;
-    (*count)++;
+    if (gFrontierBannedSpecies[i] == 0xFFFF)
+    {
+        if (lvlMode == FRONTIER_LVL_50 && monLevel > FRONTIER_MAX_LEVEL_50)
+            return;
+        for (i = 0; i < *count; i++)
+        {
+            if (speciesArray[i] == species)
+                break;
+        }
+        if (i != *count)
+            return;
+        if (heldItem != 0)
+        {
+            for (i = 0; i < *count; i++)
+            {
+                if (itemsArray[i] == heldItem)
+                    break;
+            }
+            if (i != *count)
+                return;
+        }
+        speciesArray[*count] = species;
+        itemsArray[*count] = heldItem;
+        (*count)++;
+    }
 }
 
 // gSpecialVar_Result is the level mode before and after calls to this function
@@ -2067,11 +2097,14 @@ static void CheckPartyIneligibility(void)
 
     if (numEligibleMons < toChoose)
     {
-        s32 i;
-        s32 caughtBannedMons = 0;
-        s32 species = gFrontierBannedSpecies[0];
-        for (i = 0; species != 0xFFFF; i++, species = gFrontierBannedSpecies[i])
+        s32 caughtBannedMons, i, species;
+
+        // Count the banned species the player has caught
+        caughtBannedMons = 0;
+        for (i = 0; ; i++)
         {
+            if ((species = gFrontierBannedSpecies[i]) == 0xFFFF)
+                break;
             if (GetSetPokedexFlag(SpeciesToNationalPokedexNum(species), FLAG_GET_CAUGHT))
                 caughtBannedMons++;
         }
@@ -2189,14 +2222,14 @@ static void BufferFrontierTrainerName(void)
     }
 }
 
+// Any move the battle mon lost track of (not found in the saved party mon) is replaced by Sketch.
 static void ResetSketchedMoves(void)
 {
     u8 i, j, k;
 
     for (i = 0; i < MAX_FRONTIER_PARTY_SIZE; i++)
     {
-        u16 monId = gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1;
-        if (monId < PARTY_SIZE)
+        if (gSaveBlock2Ptr->frontier.selectedPartyMons[i] && gSaveBlock2Ptr->frontier.selectedPartyMons[i] <= PARTY_SIZE)
         {
             for (j = 0; j < MAX_MON_MOVES; j++)
             {
@@ -2222,8 +2255,8 @@ static void SetFacilityBrainObjectEvent(void)
 // Battle Frontier Ranking Hall records.
 static void Print1PRecord(s32 position, s32 x, s32 y, struct RankingHall1P *hallRecord, s32 hallFacilityId)
 {
+    s32 winStreak;
     u8 text[32];
-    u16 winStreak;
 
     AddTextPrinterParameterized(gRecordsWindowId, FONT_NORMAL, gText_123Dot[position], x * 8, (8 * (y + 5 * position)) + 1, TEXT_SKIP_DRAW, NULL);
     hallRecord->name[PLAYER_NAME_LENGTH] = EOS;
@@ -2232,7 +2265,7 @@ static void Print1PRecord(s32 position, s32 x, s32 y, struct RankingHall1P *hall
         TVShowConvertInternationalString(text, hallRecord->name, hallRecord->language);
         AddTextPrinterParameterized(gRecordsWindowId, FONT_NORMAL, text, (x + 2) * 8, (8 * (y + 5 * position)) + 1, TEXT_SKIP_DRAW, NULL);
         winStreak = hallRecord->winStreak;
-        if (winStreak > MAX_STREAK)
+        if (hallRecord->winStreak > MAX_STREAK)
             winStreak = MAX_STREAK;
         ConvertIntToDecimalStringN(gStringVar2, winStreak, STR_CONV_MODE_RIGHT_ALIGN, 4);
         StringExpandPlaceholders(gStringVar4, sHallFacilityToRecordsText[hallFacilityId]);
@@ -2240,10 +2273,11 @@ static void Print1PRecord(s32 position, s32 x, s32 y, struct RankingHall1P *hall
     }
 }
 
+// The two names are drawn one line above and one line below the record's row.
 static void Print2PRecord(s32 position, s32 x, s32 y, struct RankingHall2P *hallRecord)
 {
+    s32 winStreak;
     u8 text[32];
-    u16 winStreak;
 
     AddTextPrinterParameterized(gRecordsWindowId, FONT_NORMAL, gText_123Dot[position], x * 8, (8 * (y + 5 * position)) + 1, TEXT_SKIP_DRAW, NULL);
     if (hallRecord->winStreak)
@@ -2259,7 +2293,7 @@ static void Print2PRecord(s32 position, s32 x, s32 y, struct RankingHall2P *hall
         AddTextPrinterParameterized(gRecordsWindowId, FONT_NORMAL, text, (x + 4) * 8, (8 * (y + 5 * position + 1)) + 1, TEXT_SKIP_DRAW, NULL);
 
         winStreak = hallRecord->winStreak;
-        if (winStreak > MAX_STREAK)
+        if (hallRecord->winStreak > MAX_STREAK)
             winStreak = MAX_STREAK;
         ConvertIntToDecimalStringN(gStringVar2, winStreak, STR_CONV_MODE_RIGHT_ALIGN, 4);
         StringExpandPlaceholders(gStringVar4, sHallFacilityToRecordsText[RANKING_HALL_TOWER_LINK]);
@@ -2498,8 +2532,8 @@ void CreateFrontierBrainPokemon(void)
 {
     s32 i, j;
     s32 selectedMonBits;
-    s32 monPartyId;
-    s32 monLevel = 0;
+    s32 monPartyId = 0;
+    s32 monLevel;
     u8 friendship;
     s32 facility = VarGet(VAR_FRONTIER_FACILITY);
     s32 symbol = GetFronterBrainSymbol();
@@ -2512,37 +2546,38 @@ void CreateFrontierBrainPokemon(void)
     ZeroEnemyPartyMons();
     monPartyId = 0;
     monLevel = SetFacilityPtrsGetLevel();
-    for (i = 0; i < FRONTIER_PARTY_SIZE; selectedMonBits >>= 1, i++)
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
     {
-        if (!(selectedMonBits & 1))
-            continue;
-
-        do
+        if (selectedMonBits & 1)
         {
             do
             {
-                j = Random32(); //should just be one while loop, but that doesn't match
-            } while (IsShinyOtIdPersonality(FRONTIER_BRAIN_OTID, j));
-        } while (sFrontierBrainsMons[facility][symbol][i].nature != GetNatureFromPersonality(j));
-        CreateMon(&gEnemyParty[monPartyId],
-                  sFrontierBrainsMons[facility][symbol][i].species,
-                  monLevel,
-                  sFrontierBrainsMons[facility][symbol][i].fixedIV,
-                  TRUE, j,
-                  OT_ID_PRESET, FRONTIER_BRAIN_OTID);
-        SetMonData(&gEnemyParty[monPartyId], MON_DATA_HELD_ITEM, &sFrontierBrainsMons[facility][symbol][i].heldItem);
-        for (j = 0; j < NUM_STATS; j++)
-            SetMonData(&gEnemyParty[monPartyId], MON_DATA_HP_EV + j, &sFrontierBrainsMons[facility][symbol][i].evs[j]);
-        friendship = MAX_FRIENDSHIP;
-        for (j = 0; j < MAX_MON_MOVES; j++)
-        {
-            SetMonMoveSlot(&gEnemyParty[monPartyId], sFrontierBrainsMons[facility][symbol][i].moves[j], j);
-            if (sFrontierBrainsMons[facility][symbol][i].moves[j] == MOVE_FRUSTRATION)
-                friendship = 0;
+                do
+                {
+                    j = Random32(); //should just be one while loop, but that doesn't match
+                } while (IsShinyOtIdPersonality(FRONTIER_BRAIN_OTID, j));
+            } while (sFrontierBrainsMons[facility][symbol][i].nature != GetNatureFromPersonality(j));
+            CreateMon(&gEnemyParty[monPartyId],
+                      sFrontierBrainsMons[facility][symbol][i].species,
+                      monLevel,
+                      sFrontierBrainsMons[facility][symbol][i].fixedIV,
+                      TRUE, j,
+                      OT_ID_PRESET, FRONTIER_BRAIN_OTID);
+            SetMonData(&gEnemyParty[monPartyId], MON_DATA_HELD_ITEM, &sFrontierBrainsMons[facility][symbol][i].heldItem);
+            for (j = 0; j < NUM_STATS; j++)
+                SetMonData(&gEnemyParty[monPartyId], MON_DATA_HP_EV + j, &sFrontierBrainsMons[facility][symbol][i].evs[j]);
+            friendship = MAX_FRIENDSHIP;
+            for (j = 0; j < MAX_MON_MOVES; j++)
+            {
+                SetMonMoveSlot(&gEnemyParty[monPartyId], sFrontierBrainsMons[facility][symbol][i].moves[j], j);
+                if (sFrontierBrainsMons[facility][symbol][i].moves[j] == MOVE_FRUSTRATION)
+                    friendship = 0;
+            }
+            SetMonData(&gEnemyParty[monPartyId], MON_DATA_FRIENDSHIP, &friendship);
+            CalculateMonStats(&gEnemyParty[monPartyId]);
+            monPartyId++;
         }
-        SetMonData(&gEnemyParty[monPartyId], MON_DATA_FRIENDSHIP, &friendship);
-        CalculateMonStats(&gEnemyParty[monPartyId]);
-        monPartyId++;
+        selectedMonBits = selectedMonBits >> 1;
     }
 }
 
@@ -2584,6 +2619,7 @@ u8 GetFrontierBrainMonEvs(u8 monId, u8 evStatId)
     return sFrontierBrainsMons[facility][symbol][monId].evs[evStatId];
 }
 
+// Returns which Frontier Brain team is faced: 0 = silver, 1 = gold.
 s32 GetFronterBrainSymbol(void)
 {
     s32 facility = VarGet(VAR_FRONTIER_FACILITY);
@@ -2596,9 +2632,11 @@ s32 GetFronterBrainSymbol(void)
             symbol = 0;
         else if (winStreak + sFrontierBrainStreakAppearances[facility][3] == sFrontierBrainStreakAppearances[facility][1])
             symbol = 1;
-        else if (winStreak + sFrontierBrainStreakAppearances[facility][3] > sFrontierBrainStreakAppearances[facility][1]
-                 && (winStreak + sFrontierBrainStreakAppearances[facility][3] - sFrontierBrainStreakAppearances[facility][1]) % sFrontierBrainStreakAppearances[facility][2] == 0)
-            symbol = 1;
+        else if (winStreak + sFrontierBrainStreakAppearances[facility][3] > sFrontierBrainStreakAppearances[facility][1])
+        {
+            if ((winStreak + sFrontierBrainStreakAppearances[facility][3] - sFrontierBrainStreakAppearances[facility][1]) % sFrontierBrainStreakAppearances[facility][2] == 0)
+                symbol = 1;
+        }
     }
     return symbol;
 }
