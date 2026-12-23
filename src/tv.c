@@ -4912,7 +4912,6 @@ static void DoTVShowPokemonNewsMassOutbreak(void)
 // The show is only generated when the player wins, but can be record mixed to other games
 // Each state buffers any needed data for a message to print from sTVContestLiveUpdatesTextGroup
 // Many cases in this function are identical, and its size can be reduced a good deal by collapsing them
-// Can't get this to match while collapsing them though
 static void DoTVShowPokemonContestLiveUpdates(void)
 {
     TVShow *show;

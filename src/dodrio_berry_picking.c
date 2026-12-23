@@ -1919,74 +1919,79 @@ static void HandlePickBerries(void)
 
     for (j = berryStart; j < berryEnd; j++)
     {
+        u8 playerIdPicked = PLAYER_NONE;
         u8 playerIdMissed = PLAYER_NONE;
+        u8 playerId1;
+        u8 playerId2;
+        u8 delayStage = 0;
+        u8 delay;
+
         column = sActiveColumnMap[0][0][j];
-        if (sGame->berryState[column] == BERRYSTATE_PICKED)
+        if (sGame->berryState[column] != BERRYSTATE_PICKED)
+            continue;
+
+        delayStage = sGame->difficulty[GetPlayerIdAtColumn(column)] / NUM_DIFFICULTIES;
+        if (delayStage >= ARRAY_COUNT(sBerryFallDelays) - 1)
+            delayStage = ARRAY_COUNT(sBerryFallDelays) - 1;
+        delay = sBerryFallDelays[delayStage][sGame->players[0].berries.ids[column]];
+
+        if ((delay - sGame->fallTimer[column]) < 6)
+            sGame->eatTimer[column] += (delay - sGame->fallTimer[column]);
+
+        if (++sGame->eatTimer[column] < 6)
+            continue;
+
+        sGame->eatTimer[column] = 0;
+
+        if (sGame->playersAttemptingPick[column][0] == PLAYER_NONE
+         && sGame->playersAttemptingPick[column][1] == PLAYER_NONE)
         {
-            s32 delayRemaining;
-            u8 playerIdPicked, delayStage = sGame->difficulty[GetPlayerIdAtColumn(column)] / NUM_DIFFICULTIES;
-            if (delayStage >= ARRAY_COUNT(sBerryFallDelays) - 1)
-                delayStage = ARRAY_COUNT(sBerryFallDelays) - 1;
-
-            delayRemaining = sBerryFallDelays[delayStage][sGame->players[0].berries.ids[column]] - sGame->fallTimer[column];
-            if (delayRemaining < 6)
-                sGame->eatTimer[column] += delayRemaining;
-
-            if (++sGame->eatTimer[column] >= 6)
+            // No players attempting to pick this berry
+            continue;
+        }
+        else if (sGame->playersAttemptingPick[column][0] != PLAYER_NONE
+              && sGame->playersAttemptingPick[column][1] == PLAYER_NONE)
+        {
+            // One player attempting to pick this berry
+            playerIdPicked = sGame->playersAttemptingPick[column][0];
+        }
+        else
+        {
+            // Two players attempting to pick this berry
+            // Randomly give it to one of them
+            playerId1 = sGame->playersAttemptingPick[column][0];
+            playerId2 = sGame->playersAttemptingPick[column][1];
+            if ((Random() % 2) == 0)
             {
-                sGame->eatTimer[column] = 0;
-
-                if (sGame->playersAttemptingPick[column][0] == PLAYER_NONE
-                 && sGame->playersAttemptingPick[column][1] == PLAYER_NONE)
-                {
-                    // No players attempting to pick this berry
-                    continue;
-                }
-                else if (sGame->playersAttemptingPick[column][0] != PLAYER_NONE
-                      && sGame->playersAttemptingPick[column][1] == PLAYER_NONE)
-                {
-                    // One player attempting to pick this berry
-                    playerIdPicked = sGame->playersAttemptingPick[column][0];
-                }
-                else
-                {
-                    // Two players attempting to pick this berry
-                    // Randomly give it to one of them
-                    u8 playerId1 = sGame->playersAttemptingPick[column][0];
-                    i = sGame->playersAttemptingPick[column][1]; // playerId2. Have to re-use the variable to match.
-                    if (!(Random() & 1))
-                    {
-                        playerIdPicked = playerId1;
-                        playerIdMissed = i;
-                    }
-                    else
-                    {
-                        playerIdPicked = i;
-                        playerIdMissed = playerId1;
-                    }
-                }
-
-                // Eat berry
-                sGame->player.berries.fallDist[column] = EAT_FALL_DIST;
-                sGame->berryState[column] = BERRYSTATE_EATEN;
-                sGame->inputState[playerIdPicked] = INPUTSTATE_ATE_BERRY;
-                sGame->berryEatenBy[column] = playerIdPicked;
-                sGame->players[playerIdPicked].comm.ateBerry = TRUE;
-#ifdef UBFIX
-                if (playerIdMissed != PLAYER_NONE)
-#endif
-                    sGame->players[playerIdMissed].comm.missedBerry = TRUE; // UB: playerIdMissed can be PLAYER_NONE here, which is out of bounds
-
-                sGame->berriesEaten[playerIdPicked]++;
-                IncrementBerryResult(0, column, playerIdPicked);
-                UpdateBerriesPickedInRow(TRUE);
-                TryIncrementDifficulty(playerIdPicked);
-                sGame->prevBerryIds[column] = sGame->player.berries.ids[column];
-                sGame->player.berries.ids[column] = BERRY_MISSED; // Just to clear berry id, wasn't actually missed
-                sGame->playersAttemptingPick[column][0] = PLAYER_NONE;
-                sGame->playersAttemptingPick[column][1] = PLAYER_NONE;
+                playerIdPicked = playerId1;
+                playerIdMissed = playerId2;
+            }
+            else
+            {
+                playerIdPicked = playerId2;
+                playerIdMissed = playerId1;
             }
         }
+
+        // Eat berry
+        sGame->player.berries.fallDist[column] = EAT_FALL_DIST;
+        sGame->berryState[column] = BERRYSTATE_EATEN;
+        sGame->inputState[playerIdPicked] = INPUTSTATE_ATE_BERRY;
+        sGame->berryEatenBy[column] = playerIdPicked;
+        sGame->players[playerIdPicked].comm.ateBerry = TRUE;
+#ifdef UBFIX
+        if (playerIdMissed != PLAYER_NONE)
+#endif
+            sGame->players[playerIdMissed].comm.missedBerry = TRUE; // UB: playerIdMissed can be PLAYER_NONE here, which is out of bounds
+
+        sGame->berriesEaten[playerIdPicked]++;
+        IncrementBerryResult(0, column, playerIdPicked);
+        UpdateBerriesPickedInRow(TRUE);
+        TryIncrementDifficulty(playerIdPicked);
+        sGame->prevBerryIds[column] = sGame->player.berries.ids[column];
+        sGame->player.berries.ids[column] = BERRY_MISSED; // Just to clear berry id, wasn't actually missed
+        sGame->playersAttemptingPick[column][0] = PLAYER_NONE;
+        sGame->playersAttemptingPick[column][1] = PLAYER_NONE;
     }
 }
 
@@ -4689,7 +4694,7 @@ static void ShowNames(void)
 static void PrintRankedScores(u8 numPlayers_)
 {
     u8 i, ranking = 0, rankedPlayers = 0;
-    u8 numPlayers = numPlayers_; // Needed to match
+    u8 numPlayers = numPlayers_;
     u8 *name;
     u32 x, numWidth;
     u8 numString[32];

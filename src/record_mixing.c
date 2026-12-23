@@ -43,6 +43,7 @@
 // Used by several tasks in this file
 #define tState        data[0]
 
+// The player's saved records plus up to 3 from link partners, to be sorted
 struct RecordMixingHallRecords
 {
     struct RankingHall1P hallRecords1P[HALL_FACILITIES_COUNT][FRONTIER_LVL_MODE_COUNT][HALL_RECORDS_COUNT * 2];
@@ -59,7 +60,8 @@ struct PlayerRecordRS
     struct RecordMixingDaycareMail daycareMail;
     struct RSBattleTowerRecord battleTowerRecord;
     u16 giftItem;
-    u16 filler[50];
+    u8 padding[2];
+    u8 unused[100];
 };
 
 struct PlayerRecordEmerald
@@ -75,7 +77,7 @@ struct PlayerRecordEmerald
     /* 0x1214 */ LilycoveLady lilycoveLady;
     /* 0x1254 */ struct Apprentice apprentices[2];
     /* 0x12DC */ struct PlayerHallRecords hallRecords;
-    /* 0x1434 */ u8 filler_1434[16];
+    /* 0x1434 */ u8 unused[16];
 }; // 0x1444
 
 union PlayerRecord
@@ -183,7 +185,8 @@ static void SetSrcLookupPointers(void)
     sBattleTowerSave_Duplicate = &gSaveBlock2Ptr->frontier.towerPlayer;
 }
 
-static void PrepareUnknownExchangePacket(struct PlayerRecordRS *dest)
+// Only a Japanese Emerald can link with a Japanese Ruby/Sapphire
+static void PrepareExchangePacketForJapaneseRubySapphire(struct PlayerRecordRS *dest)
 {
     memcpy(dest->secretBases, sSecretBasesSave, sizeof(dest->secretBases));
     memcpy(dest->tvShows, sTvShowsSave, sizeof(dest->tvShows));
@@ -225,8 +228,8 @@ static void PrepareExchangePacket(void)
 
     if (Link_AnyPartnersPlayingRubyOrSapphire())
     {
-        if (LinkDummy_Return2() == 0)
-            PrepareUnknownExchangePacket(&sSentRecord->ruby);
+        if (GetLinkLanguageMismatch() == LINK_LANGUAGE_SAME)
+            PrepareExchangePacketForJapaneseRubySapphire(&sSentRecord->ruby);
         else
             PrepareExchangePacketForRubySapphire(&sSentRecord->ruby);
     }
@@ -379,7 +382,10 @@ static void Task_RecordMixing_Main(u8 taskId)
 #define tSentRecord    data[2] // Used to store a ptr, so data[2] and data[3]
 #define tNumChunksSent data[4]
 #define tMultiplayerId data[5]
+#define tNumPlayers    data[6] // Never read
+#define tTimeout       data[8] // Never read
 #define tCopyTaskId    data[10]
+#define tTimer         data[12]
 
 // Task data for Task_CopyReceiveBuffer
 #define tParentTaskId     data[0]
@@ -388,48 +394,52 @@ static void Task_RecordMixing_Main(u8 taskId)
 
 static void Task_MixingRecordsRecv(u8 taskId)
 {
+    u8 players;
+    u8 subTaskId;
     struct Task *task = &gTasks[taskId];
 
     switch (task->tState)
     {
     case 0:
         PrintTextOnRecordMixing(gText_MixingRecords);
-        task->data[8] = 0x708;
+        task->tTimeout = 30 * 60;
         task->tState = 400;
         ClearLinkCallback_2();
         break;
     case 100: // wait 20 frames
-        if (++task->data[12] > 20)
+        task->tTimer++;
+        if (task->tTimer > 20)
         {
-            task->data[12] = 0;
+            task->tTimer = 0;
             task->tState = 101;
         }
         break;
     case 101:
+        players = GetLinkPlayerCount_2();
+        if (IsLinkMaster() == TRUE)
         {
-            u8 players = GetLinkPlayerCount_2();
-            if (IsLinkMaster() == TRUE)
+            if (players == GetSavedPlayerCount())
             {
-                if (players == GetSavedPlayerCount())
-                {
-                    PlaySE(SE_PIN);
-                    task->tState = 201;
-                    task->data[12] = 0;
-                }
+                PlaySE(SE_PIN);
+                task->tState = 201;
+                task->tTimer = 0;
             }
-            else
-            {
-                PlaySE(SE_BOO);
-                task->tState = 301;
-            }
+        }
+        else
+        {
+            PlaySE(SE_BOO);
+            task->tState = 301;
         }
         break;
     case 201:
         // We're the link master. Delay for 30 frames per connected player.
-        if (GetSavedPlayerCount() == GetLinkPlayerCount_2() && ++task->data[12] > (GetLinkPlayerCount_2() * 30))
+        if (GetSavedPlayerCount() == GetLinkPlayerCount_2())
         {
-            CheckShouldAdvanceLinkState();
-            task->tState = 1;
+            if (++task->tTimer > GetLinkPlayerCount_2() * 30)
+            {
+                CheckShouldAdvanceLinkState();
+                task->tState = 1;
+            }
         }
         break;
     case 301:
@@ -437,10 +447,11 @@ static void Task_MixingRecordsRecv(u8 taskId)
             task->tState = 1;
         break;
     case 400: // wait 20 frames
-        if (++task->data[12] > 20)
+        task->tTimer++;
+        if (task->tTimer > 20)
         {
             task->tState = 1;
-            task->data[12] = 0;
+            task->tTimer = 0;
         }
         break;
     case 1: // wait for handshake
@@ -448,40 +459,38 @@ static void Task_MixingRecordsRecv(u8 taskId)
         {
             ConvertIntToDecimalStringN(gStringVar1, GetMultiplayerId_(), STR_CONV_MODE_LEADING_ZEROS, 2);
             task->tState = 5;
+            break;
         }
         break;
     case 2:
+        task->tNumPlayers = GetLinkPlayerCount_2();
+        task->tState = 0;
+        task->tMultiplayerId = GetMultiplayerId_();
+        task->func = Task_SendPacket;
+        if (Link_AnyPartnersPlayingRubyOrSapphire())
         {
-            u8 subTaskId;
-
-            task->data[6] = GetLinkPlayerCount_2();
-            task->tState = 0;
-            task->tMultiplayerId = GetMultiplayerId_();
-            task->func = Task_SendPacket;
-            if (Link_AnyPartnersPlayingRubyOrSapphire())
-            {
-                StorePtrInTaskData(sSentRecord, &task->tSentRecord);
-                subTaskId = CreateTask(Task_CopyReceiveBuffer, 80);
-                task->tCopyTaskId = subTaskId;
-                gTasks[subTaskId].tParentTaskId = taskId;
-                StorePtrInTaskData(sReceivedRecords, &gTasks[subTaskId].tRecvRecords);
-                sRecordStructSize = sizeof(struct PlayerRecordRS);
-            }
-            else
-            {
-                StorePtrInTaskData(sSentRecord, &task->tSentRecord);
-                subTaskId = CreateTask(Task_CopyReceiveBuffer, 80);
-                task->tCopyTaskId = subTaskId;
-                gTasks[subTaskId].tParentTaskId = taskId;
-                StorePtrInTaskData(sReceivedRecords, &gTasks[subTaskId].tRecvRecords);
-                sRecordStructSize = sizeof(struct PlayerRecordEmerald);
-            }
+            StorePtrInTaskData(sSentRecord, &task->tSentRecord);
+            subTaskId = CreateTask(Task_CopyReceiveBuffer, 80);
+            task->tCopyTaskId = subTaskId;
+            gTasks[subTaskId].tParentTaskId = taskId;
+            StorePtrInTaskData(sReceivedRecords, &gTasks[subTaskId].tRecvRecords);
+            sRecordStructSize = sizeof(struct PlayerRecordRS);
+        }
+        else
+        {
+            StorePtrInTaskData(sSentRecord, &task->tSentRecord);
+            subTaskId = CreateTask(Task_CopyReceiveBuffer, 80);
+            task->tCopyTaskId = subTaskId;
+            gTasks[subTaskId].tParentTaskId = taskId;
+            StorePtrInTaskData(sReceivedRecords, &gTasks[subTaskId].tRecvRecords);
+            sRecordStructSize = sizeof(struct PlayerRecordEmerald);
         }
         break;
     case 5: // wait 60 frames
-        if (++task->data[10] > 60)
+        // tCopyTaskId isn't set yet, so it's used as a timer
+        if (++task->tCopyTaskId > 60)
         {
-            task->data[10] = 0;
+            task->tCopyTaskId = 0;
             task->tState = 2;
         }
         break;
@@ -526,23 +535,33 @@ static void Task_SendPacket(u8 taskId)
 
 static void Task_CopyReceiveBuffer(u8 taskId)
 {
-    struct Task *task = &gTasks[taskId];
-    u8 status = GetBlockReceivedStatus();
-    u8 handledPlayers = 0;
+    u8 status, i, handledPlayers;
+    struct Task *task;
+    u32 size;
+    void *src;
+    void *dest;
+
+    task = &gTasks[taskId];
+    status = GetBlockReceivedStatus();
+    handledPlayers = 0;
 
     if (status == GetLinkPlayerCountAsBitFlags())
     {
-        u8 i;
         for (i = 0; i < GetLinkPlayerCount(); i++)
         {
             if ((status >> i) & 1)
             {
-                void *dest = LoadPtrFromTaskData(&task->tRecvRecords) + task->tNumChunksRecv(i) * BUFFER_CHUNK_SIZE + sRecordStructSize * i;
-                void *src = GetPlayerRecvBuffer(i);
+                dest = LoadPtrFromTaskData(&task->tRecvRecords) + task->tNumChunksRecv(i) * BUFFER_CHUNK_SIZE + i * sRecordStructSize;
+                src = GetPlayerRecvBuffer(i);
                 if ((task->tNumChunksRecv(i) + 1) * BUFFER_CHUNK_SIZE > sRecordStructSize)
-                    memcpy(dest, src, sRecordStructSize - task->tNumChunksRecv(i) * BUFFER_CHUNK_SIZE);
+                {
+                    size = sRecordStructSize - task->tNumChunksRecv(i) * BUFFER_CHUNK_SIZE;
+                    memcpy(dest, src, size);
+                }
                 else
+                {
                     memcpy(dest, src, BUFFER_CHUNK_SIZE);
+                }
                 ResetBlockReceivedFlag(i);
                 task->tNumChunksRecv(i)++;
                 if (task->tNumChunksRecv(i) == sRecordStructSize / BUFFER_CHUNK_SIZE + 1)
@@ -601,7 +620,7 @@ static void *GetPlayerRecvBuffer(u8 id)
     return gBlockRecvBuffer[id];
 }
 
-static void ShufflePlayerIndices(u32 *data)
+static void ShufflePlayerIndices(s32 *data)
 {
     u32 i;
     u32 linkTrainerId;
@@ -628,20 +647,23 @@ static void ShufflePlayerIndices(u32 *data)
 
 static void ReceiveOldManData(OldMan *records, size_t recordSize, u8 multiplayerId)
 {
-    u8 version;
-    u16 language;
-    OldMan *oldMan;
-    u32 mixIndices[MAX_LINK_PLAYERS];
+    s32 mixIndices[MAX_LINK_PLAYERS];
 
     ShufflePlayerIndices(mixIndices);
-    oldMan = (void *)records + recordSize * mixIndices[multiplayerId];
-    version = gLinkPlayers[mixIndices[multiplayerId]].version;
-    language = gLinkPlayers[mixIndices[multiplayerId]].language;
+    {
+        s32 mixIdx, version, language;
+        void *oldMan;
 
-    if (Link_AnyPartnersPlayingRubyOrSapphire())
-        SanitizeReceivedRubyOldMan(oldMan, version, language);
-    else
-        SanitizeReceivedEmeraldOldMan(oldMan, version, language);
+        mixIdx = mixIndices[multiplayerId];
+        oldMan = (void *)records + recordSize * mixIdx;
+        version = gLinkPlayers[mixIdx].version & 0xFF;
+        language = gLinkPlayers[mixIdx].language;
+
+        if (Link_AnyPartnersPlayingRubyOrSapphire())
+            SanitizeReceivedRubyOldMan(oldMan, version, language);
+        else
+            SanitizeReceivedEmeraldOldMan(oldMan, version, language);
+    }
 
     memcpy(sOldManSave, (void *)records + recordSize * mixIndices[multiplayerId], sizeof(OldMan));
     ResetMauvilleOldManFlag();
@@ -651,7 +673,7 @@ static void ReceiveBattleTowerData(void *records, size_t recordSize, u8 multipla
 {
     struct EmeraldBattleTowerRecord *battleTowerRecord;
     struct BattleTowerPokemon *btPokemon;
-    u32 mixIndices[MAX_LINK_PLAYERS];
+    s32 mixIndices[MAX_LINK_PLAYERS];
     s32 i;
 
     ShufflePlayerIndices(mixIndices);
@@ -682,7 +704,7 @@ static void ReceiveBattleTowerData(void *records, size_t recordSize, u8 multipla
 static void ReceiveLilycoveLadyData(LilycoveLady *records, size_t recordSize, u8 multiplayerId)
 {
     LilycoveLady *lilycoveLady;
-    u32 mixIndices[MAX_LINK_PLAYERS];
+    s32 mixIndices[MAX_LINK_PLAYERS];
 
     ShufflePlayerIndices(mixIndices);
     memcpy((void *)records + recordSize * multiplayerId, sLilycoveLadySave, sizeof(LilycoveLady));
@@ -723,23 +745,21 @@ enum {
 
 static void SwapDaycareMail(struct RecordMixingDaycareMail *records, size_t recordSize, u8 (*idxs)[2], u8 playerSlot1, u8 playerSlot2)
 {
-    struct DaycareMail temp;
     struct RecordMixingDaycareMail *mixMail1, *mixMail2;
+    struct DaycareMail temp;
 
-    // 1st player's daycare mail --> temp
     mixMail1 = (void *)records + recordSize * idxs[playerSlot1][MULTIPLAYER_ID];
-    memcpy(&temp, &mixMail1->mail[idxs[playerSlot1][DAYCARE_SLOT]], sizeof(struct DaycareMail));
+    temp = mixMail1->mail[idxs[playerSlot1][DAYCARE_SLOT]];
 
-    // 2nd player's daycare mail --> 1st player's daycare mail
     mixMail2 = (void *)records + recordSize * idxs[playerSlot2][MULTIPLAYER_ID];
-    memcpy(&mixMail1->mail[idxs[playerSlot1][DAYCARE_SLOT]], &mixMail2->mail[idxs[playerSlot2][DAYCARE_SLOT]], sizeof(struct DaycareMail));
 
-    // temp --> 2nd player's daycare mail
-    memcpy(&mixMail2->mail[idxs[playerSlot2][DAYCARE_SLOT]], &temp, sizeof(struct DaycareMail));
+    mixMail1->mail[idxs[playerSlot1][DAYCARE_SLOT]] = mixMail2->mail[idxs[playerSlot2][DAYCARE_SLOT]];
+    mixMail2->mail[idxs[playerSlot2][DAYCARE_SLOT]] = temp;
 }
 
 // This sum is used to determine which players will swap daycare mail if there are more than 2 players who can.
-// The TV show data is used to calculate this sum.
+// The TV show data is used to calculate this sum. It's taken before any received data is processed,
+// since that would change the sum.
 static void CalculateDaycareMailRandSum(const u8 *src)
 {
     u8 sum;
@@ -759,20 +779,22 @@ static u8 GetDaycareMailRandSum(void)
 
 static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size_t recordSize, u8 multiplayerId, TVShow *shows)
 {
-    u16 i, j;
-    u8 linkPlayerCount;
-    u8 tableId;
     struct RecordMixingDaycareMail *mixMail;
-    u8 playerSlot1, playerSlot2;
-    void *ptr;
-    u8 unusedArr1[MAX_LINK_PLAYERS];
-    u8 unusedArr2[MAX_LINK_PLAYERS];
-    struct RecordMixingDaycareMail *unusedMixMail[MAX_LINK_PLAYERS];
-    bool8 canHoldItem[MAX_LINK_PLAYERS][DAYCARE_MON_COUNT];
-    u8 idxs[MAX_LINK_PLAYERS][2];
+    u8 hasMail[MAX_LINK_PLAYERS]; // Never read
+    u8 linkPlayerCount;
+    u8 numMailPlayers; // Never read
+    u8 hasDaycareMons[MAX_LINK_PLAYERS]; // Never read
     u8 numDaycareCanHold;
-    u16 oldSeed;
-    bool32 anyRS;
+    u8 tableId;
+    u16 oldSeed, i, j;
+    u8 playerSlot1, playerSlot2;
+    u8 *unusedMixMail[MAX_LINK_PLAYERS];
+    u8 unusedMultiplayerId;
+    u8 canHoldItem[MAX_LINK_PLAYERS][DAYCARE_MON_COUNT];
+    u8 numSlotsCanHold; // Never read
+    u8 idxs[MAX_LINK_PLAYERS][2];
+    u8 itemId1, itemId2;
+    s32 language, anyRS, version, otNameLanguage, nicknameLanguage;
 
     // Seed RNG to the first player's trainer id so that
     // every player has the same random swap occur
@@ -782,8 +804,8 @@ static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size
     linkPlayerCount = GetLinkPlayerCount();
     for (i = 0; i < MAX_LINK_PLAYERS; i++)
     {
-        unusedArr1[i] = 0xFF;
-        unusedArr2[i] = 0;
+        hasMail[i] = 0xFF;
+        hasDaycareMons[i] = 0;
         canHoldItem[i][0] = FALSE;
         canHoldItem[i][1] = FALSE;
     }
@@ -792,17 +814,15 @@ static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size
     anyRS = Link_AnyPartnersPlayingRubyOrSapphire();
     for (i = 0; i < GetLinkPlayerCount(); i++)
     {
-        u32 language, version;
-
         mixMail = (void *)records + i * recordSize;
         language = gLinkPlayers[i].language;
         version = gLinkPlayers[i].version & 0xFF;
 
         for (j = 0; j < mixMail->numDaycareMons; j++)
         {
-            u16 otNameLanguage, nicknameLanguage;
             struct DaycareMail *daycareMail = &mixMail->mail[j];
 
+            // Unused mail has cleared strings, so skip it
             if (daycareMail->message.itemId == ITEM_NONE)
                 continue;
 
@@ -819,7 +839,7 @@ static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size
                     otNameLanguage = language;
                 }
 
-                // Handle nickname langugae
+                // Handle nickname language
                 if (daycareMail->monName[0] == EXT_CTRL_CODE_BEGIN && daycareMail->monName[1] == EXT_CTRL_CODE_JPN)
                 {
                     StripExtCtrlCodes(daycareMail->monName);
@@ -852,6 +872,10 @@ static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size
         }
     }
 
+    numMailPlayers = 0;
+    numDaycareCanHold = 0;
+    numSlotsCanHold = 0;
+
     // For each player, get which of their daycare Pokémon can hold items
     // (can't hold items if already holding one, or if daycare slot is empty).
     // Note that when deposited in the daycare, Pokémon have their mail taken
@@ -859,7 +883,6 @@ static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size
     // have associated mail do not have a held item.
     // Because not holding an item is the only determination for a swap, this also
     // means that a "swap" can occur even if neither Pokémon has associated mail.
-    numDaycareCanHold = 0;
     for (i = 0; i < linkPlayerCount; i++)
     {
         mixMail = (void *)records + i * recordSize;
@@ -869,7 +892,10 @@ static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size
         for (j = 0; j < mixMail->numDaycareMons; j++)
         {
             if (!mixMail->cantHoldItem[j])
+            {
                 canHoldItem[i][j] = TRUE;
+                numSlotsCanHold++;
+            }
         }
     }
 
@@ -904,28 +930,28 @@ static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size
             // Both daycare slots can hold an item, choose which one to use.
             // If either one is the only one to have associated mail, use that one.
             // If both do or don't have associated mail, choose one randomly.
-            u32 itemId1, itemId2;
             idxs[j][MULTIPLAYER_ID] = i;
             itemId1 = GetDaycareMailItemId(&mixMail->mail[0]);
             itemId2 = GetDaycareMailItemId(&mixMail->mail[1]);
 
-            if ((!itemId1 && !itemId2) || (itemId1 && itemId2))
+            if ((itemId1 == ITEM_NONE && itemId2 == ITEM_NONE) || (itemId1 != ITEM_NONE && itemId2 != ITEM_NONE))
                 idxs[j][DAYCARE_SLOT] = Random2() % 2;
-            else if (itemId1 && !itemId2)
+            else if (itemId1 != ITEM_NONE && itemId2 == ITEM_NONE)
                 idxs[j][DAYCARE_SLOT] = 0;
-            else if (!itemId1 && itemId2)
-                 idxs[j][DAYCARE_SLOT] = 1;
-
+            else if (itemId1 == ITEM_NONE && itemId2 != ITEM_NONE)
+                idxs[j][DAYCARE_SLOT] = 1;
             j++;
         }
     }
 
-    // Copy the player's record mix mail 4 times to an array that's never read.
+    // Store the player's record mix mail 4 times to an array that's never read.
+    // This indexes by whole records instead of bytes, so it points past the player's record.
     for (i = 0; i < MAX_LINK_PLAYERS; i++)
     {
-        mixMail = &records[multiplayerId * recordSize];
-        unusedMixMail[i] = mixMail;
+        mixMail = records + recordSize * multiplayerId;
+        unusedMixMail[i] = (u8 *)mixMail;
     }
+    unusedMultiplayerId = multiplayerId;
 
     // Choose a random table id to determine who will
     // swap if there are more than 2 candidate players.
@@ -944,42 +970,41 @@ static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size
         break;
     case 4:
         // 4 players can swap, select which 2 pairings will swap
-        ptr = idxs;
-
-        // Swap pair 1
-        playerSlot1 = sDaycareMailSwapIds_4Player[tableId][0];
-        playerSlot2 = sDaycareMailSwapIds_4Player[tableId][1];
-        SwapDaycareMail(records, recordSize, ptr, playerSlot1, playerSlot2);
-
-        // Swap pair 2
-        playerSlot1 = sDaycareMailSwapIds_4Player[tableId][2];
-        playerSlot2 = sDaycareMailSwapIds_4Player[tableId][3];
-        SwapDaycareMail(records, recordSize, ptr, playerSlot1, playerSlot2);
+        SwapDaycareMail(records, recordSize, idxs, sDaycareMailSwapIds_4Player[tableId][0], sDaycareMailSwapIds_4Player[tableId][1]);
+        SwapDaycareMail(records, recordSize, idxs, sDaycareMailSwapIds_4Player[tableId][2], sDaycareMailSwapIds_4Player[tableId][3]);
         break;
     }
 
     // Save player's record mixed mail to the daycare (in case it has changed)
-    mixMail = (void *)records + multiplayerId * recordSize;
-    memcpy(&gSaveBlock1Ptr->daycare.mons[0].mail, &mixMail->mail[0], sizeof(struct DaycareMail));
-    memcpy(&gSaveBlock1Ptr->daycare.mons[1].mail, &mixMail->mail[1], sizeof(struct DaycareMail));
+    mixMail = (void *)records + recordSize * multiplayerId;
+    gSaveBlock1Ptr->daycare.mons[0].mail = mixMail->mail[0];
+    gSaveBlock1Ptr->daycare.mons[1].mail = mixMail->mail[1];
     SeedRng(oldSeed);
 }
 
 
 static void ReceiveGiftItem(u16 *item, u8 multiplayerId)
 {
-    if (multiplayerId != 0 && *item != ITEM_NONE && GetPocketByItemId(*item) == POCKET_KEY_ITEMS)
+    // The link leader gives out the item, so it doesn't receive one
+    if (multiplayerId == 0)
+        return;
+
+    if (*item != ITEM_NONE)
     {
-        if (!CheckBagHasItem(*item, 1) && !CheckPCHasItem(*item, 1) && AddBagItem(*item, 1))
+        // Only key items are given out
+        if (GetPocketByItemId(*item) == POCKET_KEY_ITEMS)
         {
-            VarSet(VAR_TEMP_RECORD_MIX_GIFT_ITEM, *item);
-            StringCopy(gStringVar1, gLinkPlayers[0].name);
-            if (*item == ITEM_EON_TICKET)
-                FlagSet(FLAG_ENABLE_SHIP_SOUTHERN_ISLAND);
-        }
-        else
-        {
-            VarSet(VAR_TEMP_RECORD_MIX_GIFT_ITEM, ITEM_NONE);
+            if (!CheckBagHasItem(*item, 1) && !CheckPCHasItem(*item, 1) && AddBagItem(*item, 1))
+            {
+                VarSet(VAR_TEMP_RECORD_MIX_GIFT_ITEM, *item);
+                StringCopy(gStringVar1, gLinkPlayers[0].name);
+                if (*item == ITEM_EON_TICKET)
+                    FlagSet(FLAG_ENABLE_SHIP_SOUTHERN_ISLAND);
+            }
+            else
+            {
+                VarSet(VAR_TEMP_RECORD_MIX_GIFT_ITEM, ITEM_NONE);
+            }
         }
     }
 }
@@ -1068,6 +1093,7 @@ static void GetSavedApprentices(struct Apprentice *dst, struct Apprentice *src)
     dst[0].playerName[0] = EOS;
     dst[1].playerName[0] = EOS;
 
+    // Always pass on the player's newest Apprentice
     dst[0] = src[0];
 
     oldPlayerApprenticeSaveId = 0;
@@ -1105,6 +1131,7 @@ static void GetSavedApprentices(struct Apprentice *dst, struct Apprentice *src)
         dst[1] = src[apprenticeSaveId];
         break;
     case 2:
+        // 4 in 5 chance of passing on the older one
         if (Random2() > 0x3333)
             dst[1] = src[gSaveBlock2Ptr->playerApprentice.saveId + 1];
         else
@@ -1170,7 +1197,7 @@ static void ReceiveApprenticeData(struct Apprentice *records, size_t recordSize,
 {
     s32 i, numApprentices, apprenticeId;
     struct Apprentice *mixApprentice;
-    u32 mixIndices[MAX_LINK_PLAYERS];
+    s32 mixIndices[MAX_LINK_PLAYERS];
     u32 apprenticeSaveId;
 
     ShufflePlayerIndices(mixIndices);
@@ -1194,6 +1221,7 @@ static void ReceiveApprenticeData(struct Apprentice *records, size_t recordSize,
         gSaveBlock2Ptr->playerApprentice.saveId = (gSaveBlock2Ptr->playerApprentice.saveId + 1) % (APPRENTICE_COUNT - 1);
         break;
     case 2:
+        // Save them in reverse order, so the sender's own Apprentice is kept the longest
         for (i = 0; i < 2; i++)
         {
             apprenticeSaveId = ((i ^ 1) + gSaveBlock2Ptr->playerApprentice.saveId) % (APPRENTICE_COUNT - 1) + 1;
@@ -1354,8 +1382,11 @@ static void SaveHighestWinStreakRecords(struct RecordMixingHallRecords *mixHallR
 
 static void ReceiveRankingHallRecords(struct PlayerHallRecords *records, size_t recordSize, u32 multiplayerId)
 {
-    u8 linkPlayerCount = GetLinkPlayerCount();
-    struct RecordMixingHallRecords *mixHallRecords = AllocZeroed(sizeof(*mixHallRecords));
+    struct RecordMixingHallRecords *mixHallRecords;
+    s32 linkPlayerCount;
+
+    linkPlayerCount = GetLinkPlayerCount();
+    mixHallRecords = AllocZeroed(sizeof(*mixHallRecords));
 
     GetNewHallRecords(mixHallRecords, records, recordSize, multiplayerId, linkPlayerCount);
     SaveHighestWinStreakRecords(mixHallRecords);
@@ -1390,7 +1421,7 @@ static void SanitizeDaycareMailForRuby(struct RecordMixingDaycareMail *src)
 
 static void SanitizeRubyBattleTowerRecord(struct RSBattleTowerRecord *src)
 {
-
+    // Ruby/Sapphire records are sent as they are
 }
 
 static void SanitizeEmeraldBattleTowerRecord(struct EmeraldBattleTowerRecord *dst)

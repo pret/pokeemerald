@@ -2018,6 +2018,14 @@ static void PrintPartyNicknames(u8 whichParty)
     }
 }
 
+// Tile numbers in the trade menu's BG
+#define TILE_LEVEL_TENS   0x60 // Digits 0-9 for the level's tens place
+#define TILE_LEVEL_ONES   0x70 // Digits 0-9 for the level's ones place
+#define TILE_NO_GENDER    0x83
+#define TILE_MALE         0x84
+#define TILE_FEMALE       0x85
+#define TILE_EGG_NO_LEVEL (0x80 | 0x400) // Blank tile, flipped horizontally
+
 static void PrintLevelAndGender(u8 whichParty, u8 monIdx, u8 x, u8 y, u8 width, u8 height)
 {
     u8 level;
@@ -2036,9 +2044,9 @@ static void PrintLevelAndGender(u8 whichParty, u8 monIdx, u8 x, u8 y, u8 width, 
     if (!sTradeMenu->isEgg[whichParty][monIdx])
     {
         if (level / 10 != 0)
-            sTradeMenu->tilemapBuffer[x + (y * 32)] = (level / 10) + 0x60;
+            sTradeMenu->tilemapBuffer[x + (y * 32)] = TILE_LEVEL_TENS + (level / 10);
 
-        sTradeMenu->tilemapBuffer[x + (y * 32) + 1] = (level % 10) + 0x70;
+        sTradeMenu->tilemapBuffer[x + (y * 32) + 1] = TILE_LEVEL_ONES + (level % 10);
     }
     else
     {
@@ -2048,7 +2056,7 @@ static void PrintLevelAndGender(u8 whichParty, u8 monIdx, u8 x, u8 y, u8 width, 
 
     if (sTradeMenu->isEgg[whichParty][monIdx])
     {
-        symbolTile = 0x480;
+        symbolTile = TILE_EGG_NO_LEVEL;
     }
     else
     {
@@ -2066,13 +2074,13 @@ static void PrintLevelAndGender(u8 whichParty, u8 monIdx, u8 x, u8 y, u8 width, 
         switch (gender)
         {
         case MON_MALE:
-            symbolTile = !NameHasGenderSymbol(nickname, MON_MALE) ? 0x84 : 0x83;
+            symbolTile = !NameHasGenderSymbol(nickname, MON_MALE) ? TILE_MALE : TILE_NO_GENDER;
             break;
         case MON_FEMALE:
-            symbolTile = !NameHasGenderSymbol(nickname, MON_FEMALE) ? 0x85 : 0x83;
+            symbolTile = !NameHasGenderSymbol(nickname, MON_FEMALE) ? TILE_FEMALE : TILE_NO_GENDER;
             break;
         default:
-            symbolTile = 0x83;
+            symbolTile = TILE_NO_GENDER;
             break;
         }
     }

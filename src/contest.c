@@ -1724,6 +1724,8 @@ static void Task_AppealSetup(u8 taskId)
     }
 }
 
+#define APPEAL_STARS_DELAY 20 // Frames to wait after a contestant's stars are drawn
+
 static void Task_DoAppeals(u8 taskId)
 {
     u8 spriteId;
@@ -1958,7 +1960,7 @@ static void Task_DoAppeals(u8 taskId)
         }
         return;
     case APPEALSTATE_WAIT_MOVE_USERS_STARS:
-        if (++gTasks[taskId].tCounter > 20)
+        if (++gTasks[taskId].tCounter > APPEAL_STARS_DELAY)
         {
             gTasks[taskId].tCounter = 0;
             gTasks[taskId].tState = APPEALSTATE_UPDATE_MOVE_USERS_STATUS;
@@ -2044,7 +2046,7 @@ static void Task_DoAppeals(u8 taskId)
         }
         return;
     case APPEALSTATE_WAIT_OPPONENT_STARS:
-        if (++gTasks[taskId].tCounter > 20)
+        if (++gTasks[taskId].tCounter > APPEAL_STARS_DELAY)
         {
             gTasks[taskId].tCounter = 0;
             gTasks[taskId].tState = APPEALSTATE_UPDATE_OPPONENT_STATUS;
@@ -2985,7 +2987,6 @@ u8 GetContestEntryEligibility(struct Pokemon *pkmn)
         return CANT_ENTER_CONTEST;
     }
 
-    // Couldn't get this to match any other way.
     // Returns 2, 1, or 0 respectively if ribbon's rank is above, equal, or below
     // the current contest rank.
     if (ribbon > gSpecialVar_ContestRank)
@@ -3959,13 +3960,19 @@ static void CreateNextTurnSprites(void)
     }
 }
 
+#define APPLAUSE_METER_X 30
+#define APPLAUSE_METER_Y 44
+#define APPLAUSE_METER_HIDDEN_X2 (-(APPLAUSE_METER_X + 40)) // Offset that puts the meter offscreen
+#define APPLAUSE_METER_SLIDE_SPEED 0x680 // 8.8 fixed point
+#define APPLAUSE_METER_UPDATE_DELAY 20
+
 static void CreateApplauseMeterSprite(void)
 {
     u8 spriteId;
 
     LoadCompressedSpriteSheet(&sSpriteSheet_ApplauseMeter);
     LoadSpritePalette(&sSpritePalette_ApplauseMeter);
-    spriteId = CreateSprite(&sSpriteTemplate_ApplauseMeter, 30, 44, 1);
+    spriteId = CreateSprite(&sSpriteTemplate_ApplauseMeter, APPLAUSE_METER_X, APPLAUSE_METER_Y, 1);
     gSprites[spriteId].invisible = TRUE;
     eContest.applauseMeterSpriteId = spriteId;
 }
@@ -4780,7 +4787,7 @@ static void Task_ApplauseOverflowAnimation(u8 taskId)
             gTasks[taskId].data[3] ^= 1;
 
             // Continue the animation until the applause meter is cleared.
-            if (eContest.applauseLevel < 5)
+            if (eContest.applauseLevel < APPLAUSE_METER_SIZE)
             {
                 BlendPalette(OBJ_PLTT_ID(gTasks[taskId].data[2]) + 8, 1, 0, RGB_RED);
                 DestroyTask(taskId);
@@ -4792,7 +4799,7 @@ static void Task_ApplauseOverflowAnimation(u8 taskId)
 static void SlideApplauseMeterIn(void)
 {
     CreateTask(Task_SlideApplauseMeterIn, 10);
-    gSprites[eContest.applauseMeterSpriteId].x2 = -70;
+    gSprites[eContest.applauseMeterSpriteId].x2 = APPLAUSE_METER_HIDDEN_X2;
     gSprites[eContest.applauseMeterSpriteId].invisible = FALSE;
     eContest.applauseMeterIsMoving = TRUE;
 }
@@ -4801,7 +4808,7 @@ static void Task_SlideApplauseMeterIn(u8 taskId)
 {
     struct Sprite *sprite = &gSprites[eContest.applauseMeterSpriteId];
 
-    gTasks[taskId].data[10] += 1664;
+    gTasks[taskId].data[10] += APPLAUSE_METER_SLIDE_SPEED;
     sprite->x2 += gTasks[taskId].data[10] >> 8;
     gTasks[taskId].data[10] = gTasks[taskId].data[10] & 0xFF;
     if (sprite->x2 > 0)
@@ -4831,12 +4838,12 @@ static void Task_SlideApplauseMeterOut(u8 taskId)
 {
     struct Sprite *sprite = &gSprites[eContest.applauseMeterSpriteId];
 
-    gTasks[taskId].data[10] += 1664;
+    gTasks[taskId].data[10] += APPLAUSE_METER_SLIDE_SPEED;
     sprite->x2 -= gTasks[taskId].data[10] >> 8;
     gTasks[taskId].data[10] = gTasks[taskId].data[10] & 0xFF;
-    if (sprite->x2 < -70)
-        sprite->x2 = -70;
-    if (sprite->x2 == -70)
+    if (sprite->x2 < APPLAUSE_METER_HIDDEN_X2)
+        sprite->x2 = APPLAUSE_METER_HIDDEN_X2;
+    if (sprite->x2 == APPLAUSE_METER_HIDDEN_X2)
     {
         sprite->invisible = TRUE;
         eContest.applauseMeterIsMoving = FALSE;
@@ -4867,7 +4874,7 @@ static void Task_ShowAndUpdateApplauseMeter(u8 taskId)
         }
         break;
     case 2:
-        if (gTasks[taskId].data[11]++ > 20)
+        if (gTasks[taskId].data[11]++ > APPLAUSE_METER_UPDATE_DELAY)
         {
             gTasks[taskId].data[11] = 0;
             UpdateApplauseMeter();
@@ -4889,6 +4896,9 @@ static void UNUSED ShowApplauseMeterNoAnim(void)
     gSprites[eContest.applauseMeterSpriteId].invisible = TRUE;
 }
 
+#define AUDIENCE_ANIM_DELAY  7
+#define AUDIENCE_ANIM_CYCLES 9
+
 #define tDelay  data[10]
 #define tFrame  data[11]
 #define tCycles data[12]
@@ -4901,7 +4911,7 @@ static void AnimateAudience(void)
 
 static void Task_AnimateAudience(u8 taskId)
 {
-    if (gTasks[taskId].tDelay++ > 6)
+    if (gTasks[taskId].tDelay++ >= AUDIENCE_ANIM_DELAY)
     {
         gTasks[taskId].tDelay = 0;
         if (gTasks[taskId].tFrame == 0)
@@ -4916,7 +4926,7 @@ static void Task_AnimateAudience(u8 taskId)
 
         gTasks[taskId].tFrame ^= 1;
 
-        if (gTasks[taskId].tCycles == 9)
+        if (gTasks[taskId].tCycles == AUDIENCE_ANIM_CYCLES)
         {
             eContest.animatingAudience = FALSE;
             DestroyTask(taskId);
@@ -4927,6 +4937,9 @@ static void Task_AnimateAudience(u8 taskId)
 #undef tDelay
 #undef tFrame
 #undef tCycles
+
+#define AUDIENCE_BLEND_DELAY 0
+#define AUDIENCE_BLEND_PER_APPLAUSE 3 // How much the audience brightens per level of the applause meter
 
 #define tBlendColor       data[0]
 #define tBlendCoeff       data[1]
@@ -4948,12 +4961,12 @@ static void BlendAudienceBackground(s8 excitementDir, s8 blendDir)
         {
             // Blend to yellow (amount depends on applause meter)
             blendCoeff = 0;
-            targetBlendCoeff = eContest.applauseLevel * 3;
+            targetBlendCoeff = AUDIENCE_BLEND_PER_APPLAUSE * eContest.applauseLevel;
         }
         else
         {
             // Blend back to original
-            blendCoeff = eContest.applauseLevel * 3;
+            blendCoeff = AUDIENCE_BLEND_PER_APPLAUSE * eContest.applauseLevel;
             targetBlendCoeff = 0;
         }
     }
@@ -4985,7 +4998,7 @@ static void BlendAudienceBackground(s8 excitementDir, s8 blendDir)
 
 static void Task_BlendAudienceBackground(u8 taskId)
 {
-    if (gTasks[taskId].tBlendDelay++ >= 0)
+    if (gTasks[taskId].tBlendDelay++ >= AUDIENCE_BLEND_DELAY)
     {
         gTasks[taskId].tBlendDelay = 0;
         if (gTasks[taskId].tBlendDir > 0)
@@ -5202,9 +5215,11 @@ static void Task_UpdateRaiseCurtainAtRoundEnd(u8 taskId)
         gTasks[taskId].func = Task_UpdateContestantBoxOrder;
 }
 
+#define ROUND_END_CURTAIN_DELAY 10
+
 static void Task_WaitRaiseCurtainAtRoundEnd(u8 taskId)
 {
-    if (gTasks[taskId].data[2] < 10)
+    if (gTasks[taskId].data[2] < ROUND_END_CURTAIN_DELAY)
     {
         gTasks[taskId].data[2]++;
     }
@@ -5235,7 +5250,7 @@ static void Task_WaitRaiseCurtainAtRoundEnd(u8 taskId)
 
 static void Task_StartRaiseCurtainAtRoundEnd(u8 taskId)
 {
-    if (gTasks[taskId].data[2] < 10)
+    if (gTasks[taskId].data[2] < ROUND_END_CURTAIN_DELAY)
     {
         gTasks[taskId].data[2]++;
     }
