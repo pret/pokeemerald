@@ -361,43 +361,44 @@ static void Cmd_createsprite(void)
 {
     s32 i;
     const struct SpriteTemplate *template;
-    u8 argVar;
-    u8 argsCount;
+    u8 subpriorityArg;
+    u8 numArgs;
+    s8 subpriorityOffset;
     s16 subpriority;
 
     sBattleAnimScriptPtr++;
     template = (const struct SpriteTemplate *)(T2_READ_32(sBattleAnimScriptPtr));
     sBattleAnimScriptPtr += 4;
 
-    argVar = sBattleAnimScriptPtr[0];
+    subpriorityArg = sBattleAnimScriptPtr[0];
     sBattleAnimScriptPtr++;
 
-    argsCount = sBattleAnimScriptPtr[0];
+    numArgs = sBattleAnimScriptPtr[0];
     sBattleAnimScriptPtr++;
-    for (i = 0; i < argsCount; i++)
+    for (i = 0; i < numArgs; i++)
     {
         gBattleAnimArgs[i] = T1_READ_16(sBattleAnimScriptPtr);
         sBattleAnimScriptPtr += 2;
     }
 
-    if (argVar & ANIMSPRITE_IS_TARGET)
+    if (subpriorityArg & ANIMSPRITE_IS_TARGET)
     {
-        argVar ^= ANIMSPRITE_IS_TARGET;
-        if (argVar >= 64)
-            argVar -= 64;
+        subpriorityArg ^= ANIMSPRITE_IS_TARGET;
+        if (subpriorityArg >= 64)
+            subpriorityOffset = subpriorityArg - 64;
         else
-            argVar *= -1;
+            subpriorityOffset = -subpriorityArg;
 
-        subpriority = GetBattlerSpriteSubpriority(gBattleAnimTarget) + (s8)(argVar);
+        subpriority = GetBattlerSpriteSubpriority(gBattleAnimTarget) + subpriorityOffset;
     }
     else
     {
-        if (argVar >= 64)
-            argVar -= 64;
+        if (subpriorityArg >= 64)
+            subpriorityOffset = subpriorityArg - 64;
         else
-            argVar *= -1;
+            subpriorityOffset = -subpriorityArg;
 
-        subpriority = GetBattlerSpriteSubpriority(gBattleAnimAttacker) + (s8)(argVar);
+        subpriority = GetBattlerSpriteSubpriority(gBattleAnimAttacker) + subpriorityOffset;
     }
 
     if (subpriority < 3)
@@ -849,6 +850,11 @@ static void Task_UpdateMonBg(u8 taskId)
 #undef t2_InBg2
 #undef t2_BattlerId
 
+// The delay gives the restored sprites one frame before clearing their backgrounds.
+#define tBattlerSelector data[0]
+#define tClearDelay      data[1]
+#define tBattlerId       data[2]
+
 static void Cmd_clearmonbg(void)
 {
     u8 animBattlerId;
@@ -876,38 +882,39 @@ static void Cmd_clearmonbg(void)
         animBattlerId = 0;
 
     taskId = CreateTask(Task_ClearMonBg, 5);
-    gTasks[taskId].data[0] = animBattlerId;
-    gTasks[taskId].data[2] = battler;
+    gTasks[taskId].tBattlerSelector = animBattlerId;
+    gTasks[taskId].tBattlerId = battler;
 
     sBattleAnimScriptPtr++;
 }
 
 static void Task_ClearMonBg(u8 taskId)
 {
-    gTasks[taskId].data[1]++;
-    if (gTasks[taskId].data[1] != 1)
-    {
-        u8 to_BG2;
-        u8 position = GetBattlerPosition(gTasks[taskId].data[2]);
-        if (position == B_POSITION_OPPONENT_LEFT || position == B_POSITION_PLAYER_RIGHT || IsContest())
-            to_BG2 = FALSE;
-        else
-            to_BG2 = TRUE;
+    u8 toBg2;
+    u8 position;
 
-        if (sMonAnimTaskIdArray[0] != TASK_NONE)
-        {
-            ResetBattleAnimBg(to_BG2);
-            DestroyTask(sMonAnimTaskIdArray[0]);
-            sMonAnimTaskIdArray[0] = TASK_NONE;
-        }
-        if (gTasks[taskId].data[0] > 1)
-        {
-            ResetBattleAnimBg(to_BG2 ^ 1);
-            DestroyTask(sMonAnimTaskIdArray[1]);
-            sMonAnimTaskIdArray[1] = TASK_NONE;
-        }
-        DestroyTask(taskId);
+    if (gTasks[taskId].tClearDelay++ == 0)
+        return;
+
+    position = GetBattlerPosition(gTasks[taskId].tBattlerId);
+    if (position == B_POSITION_OPPONENT_LEFT || position == B_POSITION_PLAYER_RIGHT || IsContest())
+        toBg2 = FALSE;
+    else
+        toBg2 = TRUE;
+
+    if (sMonAnimTaskIdArray[0] != TASK_NONE)
+    {
+        ResetBattleAnimBg(toBg2);
+        DestroyTask(sMonAnimTaskIdArray[0]);
+        sMonAnimTaskIdArray[0] = TASK_NONE;
     }
+    if (gTasks[taskId].tBattlerSelector > 1)
+    {
+        ResetBattleAnimBg(toBg2 ^ 1);
+        DestroyTask(sMonAnimTaskIdArray[1]);
+        sMonAnimTaskIdArray[1] = TASK_NONE;
+    }
+    DestroyTask(taskId);
 }
 
 // Equivalent to Cmd_monbg but never creates Task_InitUpdateMonBg / Task_UpdateMonBg
@@ -984,43 +991,51 @@ static void Cmd_clearmonbg_static(void)
         animBattlerId = 0;
 
     taskId = CreateTask(Task_ClearMonBgStatic, 5);
-    gTasks[taskId].data[0] = animBattlerId;
-    gTasks[taskId].data[2] = battler;
+    gTasks[taskId].tBattlerSelector = animBattlerId;
+    gTasks[taskId].tBattlerId = battler;
 
     sBattleAnimScriptPtr++;
 }
 
 static void Task_ClearMonBgStatic(u8 taskId)
 {
-    gTasks[taskId].data[1]++;
-    if (gTasks[taskId].data[1] != 1)
-    {
-        bool8 toBG_2;
-        u8 battler = gTasks[taskId].data[2];
-        u8 position = GetBattlerPosition(battler);
-        if (position == B_POSITION_OPPONENT_LEFT || position == B_POSITION_PLAYER_RIGHT || IsContest())
-            toBG_2 = FALSE;
-        else
-            toBG_2 = TRUE;
+    bool8 toBg2;
+    u8 battler;
+    u8 position;
 
-        if (IsBattlerSpriteVisible(battler))
-            ResetBattleAnimBg(toBG_2);
-        if (gTasks[taskId].data[0] > 1 && IsBattlerSpriteVisible(BATTLE_PARTNER(battler)))
-            ResetBattleAnimBg(toBG_2 ^ 1);
+    if (gTasks[taskId].tClearDelay++ == 0)
+        return;
 
-        DestroyTask(taskId);
-    }
+    battler = gTasks[taskId].tBattlerId;
+    position = GetBattlerPosition(battler);
+    if (position == B_POSITION_OPPONENT_LEFT || position == B_POSITION_PLAYER_RIGHT || IsContest())
+        toBg2 = FALSE;
+    else
+        toBg2 = TRUE;
+
+    if (IsBattlerSpriteVisible(battler))
+        ResetBattleAnimBg(toBg2);
+    if (gTasks[taskId].tBattlerSelector > 1 && IsBattlerSpriteVisible(BATTLE_PARTNER(battler)))
+        ResetBattleAnimBg(toBg2 ^ 1);
+
+    DestroyTask(taskId);
 }
+
+#undef tBattlerSelector
+#undef tClearDelay
+#undef tBattlerId
 
 static void Cmd_setalpha(void)
 {
-    u16 half1, half2;
+    u16 sourceAlpha, shiftedDestinationAlpha;
 
     sBattleAnimScriptPtr++;
-    half1 = *(sBattleAnimScriptPtr++);
-    half2 = *(sBattleAnimScriptPtr++) << 8;
+    sourceAlpha = *sBattleAnimScriptPtr;
+    sBattleAnimScriptPtr++;
+    shiftedDestinationAlpha = *sBattleAnimScriptPtr << 8;
+    sBattleAnimScriptPtr++;
     SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL);
-    SetGpuReg(REG_OFFSET_BLDALPHA, half1 | half2);
+    SetGpuReg(REG_OFFSET_BLDALPHA, sourceAlpha | shiftedDestinationAlpha);
 }
 
 static void Cmd_setbldcnt(void)
@@ -1120,22 +1135,22 @@ static void Cmd_fadetobg(void)
 
 static void Cmd_fadetobgfromset(void)
 {
-    u8 bg1, bg2, bg3;
+    u8 playerSideBg, opponentSideBg, contestBg;
     u8 taskId;
 
     sBattleAnimScriptPtr++;
-    bg1 = sBattleAnimScriptPtr[0];
-    bg2 = sBattleAnimScriptPtr[1];
-    bg3 = sBattleAnimScriptPtr[2];
+    playerSideBg = sBattleAnimScriptPtr[0];
+    opponentSideBg = sBattleAnimScriptPtr[1];
+    contestBg = sBattleAnimScriptPtr[2];
     sBattleAnimScriptPtr += 3;
     taskId = CreateTask(Task_FadeToBg, 5);
 
     if (IsContest())
-        gTasks[taskId].tBackgroundId = bg3;
+        gTasks[taskId].tBackgroundId = contestBg;
     else if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
-        gTasks[taskId].tBackgroundId = bg2;
+        gTasks[taskId].tBackgroundId = opponentSideBg;
     else
-        gTasks[taskId].tBackgroundId = bg1;
+        gTasks[taskId].tBackgroundId = playerSideBg;
 
     sAnimBackgroundFadeState = 1;
 }
@@ -1148,14 +1163,12 @@ static void Task_FadeToBg(u8 taskId)
         gTasks[taskId].tState++;
         return;
     }
-    if (gPaletteFade.active)
-        return;
-    if (gTasks[taskId].tState == 1)
+    if (!gPaletteFade.active && gTasks[taskId].tState == 1)
     {
         gTasks[taskId].tState++;
         sAnimBackgroundFadeState = 2;
     }
-    else if (gTasks[taskId].tState == 2)
+    else if (!gPaletteFade.active && gTasks[taskId].tState == 2)
     {
         s16 bgId = gTasks[taskId].tBackgroundId;
 
@@ -1168,9 +1181,7 @@ static void Task_FadeToBg(u8 taskId)
         gTasks[taskId].tState++;
         return;
     }
-    if (gPaletteFade.active)
-        return;
-    if (gTasks[taskId].tState == 3)
+    if (!gPaletteFade.active && gTasks[taskId].tState == 3)
     {
         DestroyTask(taskId);
         sAnimBackgroundFadeState = 0;
@@ -1314,15 +1325,12 @@ s8 BattleAnimAdjustPanning2(s8 pan)
     return pan;
 }
 
-s16 KeepPanInRange(s16 panArg, int oldPan)
+s16 KeepPanInRange(s16 pan)
 {
-    s16 pan = panArg;
-
     if (pan > SOUND_PAN_TARGET)
         pan = SOUND_PAN_TARGET;
     else if (pan < SOUND_PAN_ATTACKER)
         pan = SOUND_PAN_ATTACKER;
-
     return pan;
 }
 
@@ -1371,21 +1379,21 @@ static void Cmd_setpan(void)
 
 static void Cmd_panse(void)
 {
-    u16 songNum;
-    s8 currentPanArg, incrementPan, incrementPanArg, currentPan, targetPan;
+    u16 songId;
+    s8 currentPan, targetPan, incrementPan;
     u8 framesToWait;
     u8 taskId;
 
     sBattleAnimScriptPtr++;
-    songNum = T1_READ_16(sBattleAnimScriptPtr);
-    currentPanArg = sBattleAnimScriptPtr[2];
-    incrementPan = sBattleAnimScriptPtr[3]; // targetPan, var is re-used
-    incrementPanArg = sBattleAnimScriptPtr[4];
+    songId = T1_READ_16(sBattleAnimScriptPtr);
+    currentPan = sBattleAnimScriptPtr[2];
+    targetPan = sBattleAnimScriptPtr[3];
+    incrementPan = sBattleAnimScriptPtr[4];
     framesToWait = sBattleAnimScriptPtr[5];
 
-    currentPan = BattleAnimAdjustPanning(currentPanArg);
-    targetPan = BattleAnimAdjustPanning(incrementPan);
-    incrementPan = CalculatePanIncrement(currentPan, targetPan, incrementPanArg);
+    currentPan = BattleAnimAdjustPanning(currentPan);
+    targetPan = BattleAnimAdjustPanning(targetPan);
+    incrementPan = CalculatePanIncrement(currentPan, targetPan, incrementPan);
 
     taskId = CreateTask(Task_PanFromInitialToTarget, 1);
     gTasks[taskId].tInitialPan = currentPan;
@@ -1394,7 +1402,7 @@ static void Cmd_panse(void)
     gTasks[taskId].tFramesToWait = framesToWait;
     gTasks[taskId].tCurrentPan = currentPan;
 
-    PlaySE12WithPanning(songNum, currentPan);
+    PlaySE12WithPanning(songId, currentPan);
 
     gAnimSoundTaskCount++;
     sBattleAnimScriptPtr += 6;
@@ -1403,43 +1411,43 @@ static void Cmd_panse(void)
 void Task_PanFromInitialToTarget(u8 taskId)
 {
     bool32 destroyTask = FALSE;
-    if (gTasks[taskId].tFrameCounter++ >= gTasks[taskId].tFramesToWait)
+    s16 pan;
+    s16 initialPanning, targetPanning, currentPan, incrementPan;
+
+    if (gTasks[taskId].tFrameCounter++ < gTasks[taskId].tFramesToWait)
+        return;
+
+    gTasks[taskId].tFrameCounter = 0;
+    initialPanning = gTasks[taskId].tInitialPan;
+    targetPanning = gTasks[taskId].tTargetPan;
+    currentPan = gTasks[taskId].tCurrentPan;
+    incrementPan = gTasks[taskId].tIncrementPan;
+    pan = currentPan + incrementPan;
+    gTasks[taskId].tCurrentPan = pan;
+
+    if (incrementPan == 0) // If we're not incrementing, just cancel the task immediately.
     {
-        s16 pan;
-        s16 initialPanning, targetPanning, currentPan, incrementPan;
-
-        gTasks[taskId].tFrameCounter = 0;
-        initialPanning = gTasks[taskId].tInitialPan;
-        targetPanning = gTasks[taskId].tTargetPan;
-        currentPan = gTasks[taskId].tCurrentPan;
-        incrementPan = gTasks[taskId].tIncrementPan;
-        pan = currentPan + incrementPan;
-        gTasks[taskId].tCurrentPan = pan;
-
-        if (incrementPan == 0) // If we're not incrementing, just cancel the task immediately.
-        {
-            destroyTask = TRUE;
-        }
-        else if (initialPanning < targetPanning) // Panning increasing.
-        {
-            if (pan >= targetPanning) // Target reached.
-                destroyTask = TRUE;
-        }
-        else // Panning decreasing.
-        {
-            if (pan <= targetPanning) // Target reached.
-                destroyTask = TRUE;
-        }
-
-        if (destroyTask)
-        {
-            pan = targetPanning;
-            DestroyTask(taskId);
-            gAnimSoundTaskCount--;
-        }
-
-        SE12PanpotControl(pan);
+        destroyTask = TRUE;
     }
+    else if (initialPanning < targetPanning) // Panning increasing.
+    {
+        if (pan >= targetPanning) // Target reached.
+            destroyTask = TRUE;
+    }
+    else // Panning decreasing.
+    {
+        if (pan <= targetPanning) // Target reached.
+            destroyTask = TRUE;
+    }
+
+    if (destroyTask)
+    {
+        pan = targetPanning;
+        DestroyTask(taskId);
+        gAnimSoundTaskCount--;
+    }
+
+    SE12PanpotControl(pan);
 }
 
 static void Cmd_panse_adjustnone(void)
@@ -1541,22 +1549,22 @@ static void Cmd_loopsewithpan(void)
 
 static void Task_LoopAndPlaySE(u8 taskId)
 {
-    if (gTasks[taskId].tFrameCounter++ >= gTasks[taskId].tFramesToWait)
-    {
-        u16 songId;
-        s8 panning;
-        u8 numberOfPlays;
+    u16 songId;
+    s8 panning;
+    u8 numberOfPlays;
 
-        gTasks[taskId].tFrameCounter = 0;
-        songId = gTasks[taskId].tSongId;
-        panning = gTasks[taskId].tPanning;
-        numberOfPlays = --gTasks[taskId].tNumberOfPlays;
-        PlaySE12WithPanning(songId, panning);
-        if (numberOfPlays == 0)
-        {
-            DestroyTask(taskId);
-            gAnimSoundTaskCount--;
-        }
+    if (gTasks[taskId].tFrameCounter++ < gTasks[taskId].tFramesToWait)
+        return;
+
+    gTasks[taskId].tFrameCounter = 0;
+    songId = gTasks[taskId].tSongId;
+    panning = gTasks[taskId].tPanning;
+    numberOfPlays = --gTasks[taskId].tNumberOfPlays;
+    PlaySE12WithPanning(songId, panning);
+    if (numberOfPlays == 0)
+    {
+        DestroyTask(taskId);
+        gAnimSoundTaskCount--;
     }
 }
 
@@ -1770,7 +1778,6 @@ static void Cmd_teamattack_moveback(void)
 
     wantedBattler = sBattleAnimScriptPtr[1];
     sBattleAnimScriptPtr += 2;
-
     // Apply to double battles when attacking own side
     if (!IsContest() && IsDoubleBattle()
      && GetBattlerSide(gBattleAnimAttacker) == GetBattlerSide(gBattleAnimTarget))
@@ -1790,7 +1797,6 @@ static void Cmd_teamattack_moveback(void)
             gSprites[spriteId].invisible = FALSE;
             if (priorityRank == 2)
                 gSprites[spriteId].oam.priority = 3;
-
             if (priorityRank == 1)
                 ResetBattleAnimBg(FALSE);
             else
@@ -1807,7 +1813,6 @@ static void Cmd_teamattack_movefwd(void)
 
     wantedBattler = sBattleAnimScriptPtr[1];
     sBattleAnimScriptPtr += 2;
-
     // Apply to double battles when attacking own side
     if (!IsContest() && IsDoubleBattle()
      && GetBattlerSide(gBattleAnimAttacker) == GetBattlerSide(gBattleAnimTarget))
@@ -1822,7 +1827,6 @@ static void Cmd_teamattack_movefwd(void)
             priorityRank = GetBattlerSpriteBGPriorityRank(gBattleAnimTarget);
             spriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
         }
-
         if (spriteId != SPRITE_NONE && priorityRank == 2)
             gSprites[spriteId].oam.priority = 2;
     }

@@ -135,6 +135,7 @@ SECTIONS {
         src/sound.o(.text);
         src/battle_anim.o(.text);
         src/battle_anim_mons.o(.text);
+        src/battle_anim_flicker.o(.text);
         src/task.o(.text);
         src/reshow_battle_screen.o(.text);
         src/battle_anim_status_effects.o(.text);
@@ -198,6 +199,7 @@ SECTIONS {
         src/battle_anim_ghost.o(.text);
         src/battle_anim_dragon.o(.text);
         src/battle_anim_dark.o(.text);
+        src/battle_anim_steel.o(.text);
         src/battle_anim_ground.o(.text);
         src/battle_anim_normal.o(.text);
         src/battle_anim_utility_funcs.o(.text);
@@ -519,6 +521,7 @@ SECTIONS {
         src/battle_anim_mons.o(.rodata);
         data/map_events.o(.rodata);
         src/reshow_battle_screen.o(.rodata);
+        src/battle_anim_flicker.o(.rodata);
         src/battle_anim_status_effects.o(.rodata);
         src/title_screen.o(.rodata);
         src/field_weather.o(.rodata);
@@ -576,6 +579,7 @@ SECTIONS {
         src/battle_anim_ghost.o(.rodata);
         src/battle_anim_dragon.o(.rodata);
         src/battle_anim_dark.o(.rodata);
+        src/battle_anim_steel.o(.rodata);
         src/battle_anim_ground.o(.rodata);
         src/battle_anim_normal.o(.rodata);
         src/battle_anim_utility_funcs.o(.rodata);

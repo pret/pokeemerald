@@ -254,6 +254,12 @@ const struct SpriteTemplate gPersistHitSplatSpriteTemplate =
     .callback = AnimHitSplatPersistent,
 };
 
+#define sAngle          data[0]
+#define sAngleSpeed     data[1]
+#define sTimer          data[2]
+#define sDuration       data[3]
+#define sOnOpponentSide data[4] // Never read
+
 // Moves a spinning duck around the mon's head.
 static void AnimConfusionDuck(struct Sprite *sprite)
 {
@@ -261,38 +267,44 @@ static void AnimConfusionDuck(struct Sprite *sprite)
 
     sprite->x += cmd->x;
     sprite->y += cmd->y;
-    sprite->data[0] = cmd->waveOffset;
+    sprite->sAngle = cmd->waveOffset;
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
     {
-        sprite->data[1] = -cmd->wavePeriod;
-        sprite->data[4] = 1;
+        sprite->sAngleSpeed = -cmd->wavePeriod;
+        sprite->sOnOpponentSide = 1;
     }
     else
     {
-        sprite->data[1] = cmd->wavePeriod;
-        sprite->data[4] = 0;
+        sprite->sAngleSpeed = cmd->wavePeriod;
+        sprite->sOnOpponentSide = 0;
         StartSpriteAnim(sprite, 1);
     }
 
-    sprite->data[3] = cmd->duration;
+    sprite->sDuration = cmd->duration;
     sprite->callback = AnimConfusionDuck_Step;
     sprite->callback(sprite);
 }
 
 static void AnimConfusionDuck_Step(struct Sprite *sprite)
 {
-    sprite->x2 = Cos(sprite->data[0], 30);
-    sprite->y2 = Sin(sprite->data[0], 10);
+    sprite->x2 = Cos(sprite->sAngle, 30);
+    sprite->y2 = Sin(sprite->sAngle, 10);
 
-    if ((u16)sprite->data[0] < 128)
+    if ((u16)sprite->sAngle < 128)
         sprite->oam.priority = 1;
     else
         sprite->oam.priority = 3;
 
-    sprite->data[0] = (sprite->data[0] + sprite->data[1]) & 0xFF;
-    if (++sprite->data[2] == sprite->data[3])
+    sprite->sAngle = (sprite->sAngle + sprite->sAngleSpeed) & 0xFF;
+    if (++sprite->sTimer == sprite->sDuration)
         DestroyAnimSprite(sprite);
 }
+
+#undef sAngle
+#undef sAngleSpeed
+#undef sTimer
+#undef sDuration
+#undef sOnOpponentSide
 
 // Performs a simple color blend on a specified sprite.
 static void AnimSimplePaletteBlend(struct Sprite *sprite)
@@ -419,12 +431,12 @@ static void AnimCirclingSparkle(struct Sprite *sprite)
 
     sprite->x += cmd->x;
     sprite->y += cmd->y;
-    sprite->data[0] = 0;
-    sprite->data[1] = 10;
-    sprite->data[2] = 8;
-    sprite->data[3] = 40;
-    sprite->data[4] = 112;
-    sprite->data[5] = 0;
+    sprite->sCircle_Pos = 0;
+    sprite->sCircle_Amplitude = 10;
+    sprite->sCircle_Speed = 8;
+    sprite->sCircle_Duration = 40;
+    sprite->sCircle_AmplitudeSpeed = 112;
+    sprite->sCircle_AmplitudeChange = 0;
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
     sprite->callback = TranslateSpriteInGrowingCircle;
     sprite->callback(sprite);
@@ -508,12 +520,12 @@ static void AnimTask_BlendColorCycleLoop(u8 taskId)
 // See AnimTask_BlendColorCycle. Same, but excludes Attacker and Target
 void AnimTask_BlendColorCycleExclude(u8 taskId)
 {
-    CMD_ARGS(unk0, delay, numBlends, initialBlendY, targetBlendY, color);
+    CMD_ARGS(includeBg, delay, numBlends, initialBlendY, targetBlendY, color);
 
     int battler;
     u32 selectedPalettes = 0;
 
-    gTasks[taskId].data[0] = cmd->unk0;
+    gTasks[taskId].tPalSelector = cmd->includeBg;
     gTasks[taskId].tDelay = cmd->delay;
     gTasks[taskId].tNumBlends = cmd->numBlends;
     gTasks[taskId].tInitialBlendY = cmd->initialBlendY;
@@ -527,7 +539,7 @@ void AnimTask_BlendColorCycleExclude(u8 taskId)
             selectedPalettes |= 1 << (battler + 16);
     }
 
-    if (cmd->unk0 == 1)
+    if (cmd->includeBg == 1)
         selectedPalettes |= 0xE;
 
     gTasks[taskId].tPalSelectorHi = selectedPalettes >> 16;
@@ -1028,7 +1040,7 @@ static void AnimHitSplatPersistent(struct Sprite *sprite)
     else
         InitSpritePosToAnimTarget(sprite, TRUE);
 
-    sprite->data[0] = cmd->duration;
+    sprite->sWait_Duration = cmd->duration;
     sprite->callback = RunStoredCallbackWhenAffineAnimEnds;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSpriteAfterTimer);
 }
@@ -1066,19 +1078,23 @@ static void AnimHitSplatRandom(struct Sprite *sprite)
     sprite->callback = RunStoredCallbackWhenAffineAnimEnds;
 }
 
+#define sBattlerSpriteId data[0]
+
 static void AnimHitSplatOnMonEdge(struct Sprite *sprite)
 {
     CMD_ARGS(relativeTo, x, y, animation);
 
-    sprite->data[0] = GetAnimBattlerSpriteId(cmd->relativeTo);
-    sprite->x = gSprites[sprite->data[0]].x + gSprites[sprite->data[0]].x2;
-    sprite->y = gSprites[sprite->data[0]].y + gSprites[sprite->data[0]].y2;
+    sprite->sBattlerSpriteId = GetAnimBattlerSpriteId(cmd->relativeTo);
+    sprite->x = gSprites[sprite->sBattlerSpriteId].x + gSprites[sprite->sBattlerSpriteId].x2;
+    sprite->y = gSprites[sprite->sBattlerSpriteId].y + gSprites[sprite->sBattlerSpriteId].y2;
     sprite->x2 = cmd->x;
     sprite->y2 = cmd->y;
     StartSpriteAffineAnim(sprite, cmd->animation);
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
     sprite->callback = RunStoredCallbackWhenAffineAnimEnds;
 }
+
+#undef sBattlerSpriteId
 
 static void AnimCrossImpact(struct Sprite *sprite)
 {
@@ -1089,7 +1105,7 @@ static void AnimCrossImpact(struct Sprite *sprite)
     else
         InitSpritePosToAnimTarget(sprite, TRUE);
 
-    sprite->data[0] = cmd->duration;
+    sprite->sWait_Duration = cmd->duration;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     sprite->callback = WaitAnimForDuration;
 }
@@ -1107,9 +1123,13 @@ static void AnimFlashingHitSplat(struct Sprite *sprite)
     sprite->callback = AnimFlashingHitSplat_Step;
 }
 
+#define sTimer data[0]
+
 static void AnimFlashingHitSplat_Step(struct Sprite *sprite)
 {
     sprite->invisible ^= 1;
-    if (sprite->data[0]++ > 12)
+    if (sprite->sTimer++ > 12)
         DestroyAnimSprite(sprite);
 }
+
+#undef sTimer

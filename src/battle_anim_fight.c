@@ -1,5 +1,6 @@
 #include "global.h"
 #include "battle_anim.h"
+#include "battle_anim_internal.h"
 #include "gpu_regs.h"
 #include "random.h"
 #include "task.h"
@@ -411,32 +412,38 @@ const struct SpriteTemplate gFocusPunchFistSpriteTemplate =
 
 static void AnimUnusedHumanoidFoot(struct Sprite *sprite)
 {
-    SetAnimSpriteInitialXOffset(sprite, gBattleAnimArgs[0]);
-    sprite->y += gBattleAnimArgs[1];
-    sprite->data[0] = 15;
+    CMD_ARGS(x, y);
+
+    SetAnimSpriteInitialXOffset(sprite, cmd->x);
+    sprite->y += cmd->y;
+    sprite->sWait_Duration = 15;
     sprite->callback = WaitAnimForDuration;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
 static void AnimSlideHandOrFootToTarget(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[7] == 1 && GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
+    CMD_ARGS(x, y, targetX, targetY, duration, relativeTo, animation, flipIfOpponent);
+
+    if (cmd->flipIfOpponent == 1 && GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
     {
-        gBattleAnimArgs[1] = -gBattleAnimArgs[1];
-        gBattleAnimArgs[3] = -gBattleAnimArgs[3];
+        cmd->y = -cmd->y;
+        cmd->targetY = -cmd->targetY;
     }
 
-    StartSpriteAnim(sprite, gBattleAnimArgs[6]);
-    gBattleAnimArgs[6] = 0;
+    StartSpriteAnim(sprite, cmd->animation);
+    cmd->animation = 0;
     AnimTravelDiagonally(sprite);
 }
 
 static void AnimJumpKick(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY);
+
     if (IsContest())
     {
-        gBattleAnimArgs[1] = -gBattleAnimArgs[1];
-        gBattleAnimArgs[3] = -gBattleAnimArgs[3];
+        cmd->y = -cmd->y;
+        cmd->targetY = -cmd->targetY;
     }
 
     AnimSlideHandOrFootToTarget(sprite);
@@ -451,33 +458,40 @@ static void AnimJumpKick(struct Sprite *sprite)
 // arg 4: anim num
 static void AnimBasicFistOrFoot(struct Sprite *sprite)
 {
-    StartSpriteAnim(sprite, gBattleAnimArgs[4]);
+    CMD_ARGS(x, y, duration, relativeTo, animation);
 
-    if (gBattleAnimArgs[3] == 0)
+    StartSpriteAnim(sprite, cmd->animation);
+
+    if (cmd->relativeTo == 0)
         InitSpritePosToAnimAttacker(sprite, TRUE);
     else
         InitSpritePosToAnimTarget(sprite, TRUE);
 
-    sprite->data[0] = gBattleAnimArgs[2];
+    sprite->sWait_Duration = cmd->duration;
     sprite->callback = WaitAnimForDuration;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
+#define sDuration         data[0]
+#define sHitSplatSpriteId data[7]
+
 static void AnimFistOrFootRandomPos(struct Sprite *sprite)
 {
+    CMD_ARGS(relativeTo, duration, animation);
+
     u8 battler;
     s16 xMod, yMod;
     s16 x, y;
 
-    if (gBattleAnimArgs[0] == 0)
+    if (cmd->relativeTo == 0)
         battler = gBattleAnimAttacker;
     else
         battler = gBattleAnimTarget;
 
-    if (gBattleAnimArgs[2] < 0)
-        gBattleAnimArgs[2] = Random2() % 5;
+    if (cmd->animation < 0)
+        cmd->animation = Random2() % 5;
 
-    StartSpriteAnim(sprite, gBattleAnimArgs[2]);
+    StartSpriteAnim(sprite, cmd->animation);
     sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET);
 
@@ -498,12 +512,12 @@ static void AnimFistOrFootRandomPos(struct Sprite *sprite)
     sprite->x += x;
     sprite->y += y;
 
-    sprite->data[0] = gBattleAnimArgs[1];
-    sprite->data[7] = CreateSprite(&gBasicHitSplatSpriteTemplate, sprite->x, sprite->y, sprite->subpriority + 1);
-    if (sprite->data[7] != MAX_SPRITES)
+    sprite->sDuration = cmd->duration;
+    sprite->sHitSplatSpriteId = CreateSprite(&gBasicHitSplatSpriteTemplate, sprite->x, sprite->y, sprite->subpriority + 1);
+    if (sprite->sHitSplatSpriteId != MAX_SPRITES)
     {
-        StartSpriteAffineAnim(&gSprites[sprite->data[7]], 0);
-        gSprites[sprite->data[7]].callback = SpriteCallbackDummy;
+        StartSpriteAffineAnim(&gSprites[sprite->sHitSplatSpriteId], 0);
+        gSprites[sprite->sHitSplatSpriteId].callback = SpriteCallbackDummy;
     }
 
     sprite->callback = AnimFistOrFootRandomPos_Step;
@@ -511,49 +525,56 @@ static void AnimFistOrFootRandomPos(struct Sprite *sprite)
 
 static void AnimFistOrFootRandomPos_Step(struct Sprite *sprite)
 {
-    if (sprite->data[0] == 0)
+    if (sprite->sDuration == 0)
     {
-        if (sprite->data[7] != MAX_SPRITES)
+        if (sprite->sHitSplatSpriteId != MAX_SPRITES)
         {
-            FreeOamMatrix(gSprites[sprite->data[7]].oam.matrixNum);
-            DestroySprite(&gSprites[sprite->data[7]]);
+            FreeOamMatrix(gSprites[sprite->sHitSplatSpriteId].oam.matrixNum);
+            DestroySprite(&gSprites[sprite->sHitSplatSpriteId]);
         }
 
         DestroyAnimSprite(sprite);
     }
     else
     {
-        sprite->data[0]--;
+        sprite->sDuration--;
     }
 }
 
+#undef sDuration
+#undef sHitSplatSpriteId
+
 static void AnimCrossChopHand(struct Sprite *sprite)
 {
-    InitSpritePosToAnimTarget(sprite, TRUE);
-    sprite->data[0] = 30;
+    CMD_ARGS(x, y, flipped);
 
-    if (gBattleAnimArgs[2] == 0)
+    InitSpritePosToAnimTarget(sprite, TRUE);
+    sprite->sTransl_Duration = 30;
+
+    if (cmd->flipped == 0)
     {
-        sprite->data[2] = sprite->x - 20;
+        sprite->sTransl_DestX = sprite->x - 20;
     }
     else
     {
-        sprite->data[2] = sprite->x + 20;
+        sprite->sTransl_DestX = sprite->x + 20;
         sprite->hFlip = 1;
     }
 
-    sprite->data[4] = sprite->y - 20;
+    sprite->sTransl_DestY = sprite->y - 20;
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, AnimCrossChopHand_Step);
 }
 
+#define sTimer data[5]
+
 static void AnimCrossChopHand_Step(struct Sprite *sprite)
 {
-    if (++sprite->data[5] == 11)
+    if (++sprite->sTimer == 11)
     {
-        sprite->data[2] = sprite->x - sprite->x2;
-        sprite->data[4] = sprite->y - sprite->y2;
-        sprite->data[0] = 8;
+        sprite->sTransl_DestX = sprite->x - sprite->x2;
+        sprite->sTransl_DestY = sprite->y - sprite->y2;
+        sprite->sTransl_Duration = 8;
         sprite->x += sprite->x2;
         sprite->y += sprite->y2;
         sprite->y2 = 0;
@@ -564,29 +585,36 @@ static void AnimCrossChopHand_Step(struct Sprite *sprite)
     }
 }
 
+#undef sTimer
+
+#define sAmplitude  data[5]
+#define sAngleSpeed data[6]
+#define sAngle      data[7] // 8 bits of fraction
+
 // Rolling Kick / Low Kick
 static void AnimSlidingKick(struct Sprite *sprite)
 {
-    if (BATTLE_PARTNER(gBattleAnimAttacker) == gBattleAnimTarget && GetBattlerPosition(gBattleAnimTarget) < B_POSITION_PLAYER_RIGHT)
-        gBattleAnimArgs[0] *= -1;
+    CMD_ARGS(x, y, targetX, duration, angleSpeed, amplitude);
 
+    // Flip the offset when attacking an ally on the left
+    if (BATTLE_PARTNER(gBattleAnimAttacker) == gBattleAnimTarget)
+    {
+        u8 position = GetBattlerPosition(gBattleAnimTarget);
+        if (position == B_POSITION_PLAYER_LEFT || position == B_POSITION_OPPONENT_LEFT)
+            cmd->x *= -1;
+    }
     InitSpritePosToAnimTarget(sprite, TRUE);
-
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        gBattleAnimArgs[2] = -gBattleAnimArgs[2];
-
-    sprite->data[0] = gBattleAnimArgs[3];
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = sprite->x + gBattleAnimArgs[2];
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = sprite->y;
-
+        cmd->targetX = -cmd->targetX;
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = sprite->x + cmd->targetX;
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = sprite->y;
     InitAnimLinearTranslation(sprite);
-
-    sprite->data[5] = gBattleAnimArgs[5];
-    sprite->data[6] = gBattleAnimArgs[4];
-    sprite->data[7] = 0;
-
+    sprite->sAmplitude = cmd->amplitude;
+    sprite->sAngleSpeed = cmd->angleSpeed;
+    sprite->sAngle = 0;
     sprite->callback = AnimSlidingKick_Step;
 }
 
@@ -594,14 +622,18 @@ static void AnimSlidingKick_Step(struct Sprite *sprite)
 {
     if (!AnimTranslateLinear(sprite))
     {
-        sprite->y2 += Sin(sprite->data[7] >> 8, sprite->data[5]);
-        sprite->data[7] += sprite->data[6];
+        sprite->y2 += Sin(sprite->sAngle >> 8, sprite->sAmplitude);
+        sprite->sAngle += sprite->sAngleSpeed;
     }
     else
     {
         DestroyAnimSprite(sprite);
     }
 }
+
+#undef sAmplitude
+#undef sAngleSpeed
+#undef sAngle
 
 // Animates the spinning, shrinking kick or punch, which then
 // reappears at full size. Used by moves such as MOVE_MEGA_PUNCH and MOVE_MEGA_KICK.
@@ -611,9 +643,11 @@ static void AnimSlidingKick_Step(struct Sprite *sprite)
 // arg 3: spin duration
 static void AnimSpinningKickOrPunch(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, animation, spinDuration);
+
     InitSpritePosToAnimTarget(sprite, TRUE);
-    StartSpriteAnim(sprite, gBattleAnimArgs[2]);
-    sprite->data[0] = gBattleAnimArgs[3];
+    StartSpriteAnim(sprite, cmd->animation);
+    sprite->sWait_Duration = cmd->spinDuration;
 
     sprite->callback = WaitAnimForDuration;
     StoreSpriteCallbackInData6(sprite, AnimSpinningKickOrPunchFinish);
@@ -623,11 +657,13 @@ static void AnimSpinningKickOrPunchFinish(struct Sprite *sprite)
 {
     StartSpriteAffineAnim(sprite, 0);
     sprite->affineAnimPaused = 1;
-    sprite->data[0] = 20;
+    sprite->sWait_Duration = 20;
 
     sprite->callback = WaitAnimForDuration;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
+
+#define sDelay data[0]
 
 // Animates MOVE_STOMP's foot that slides downward.
 // arg 0: initial x pixel offset
@@ -635,61 +671,86 @@ static void AnimSpinningKickOrPunchFinish(struct Sprite *sprite)
 // arg 2: initial wait duration
 static void AnimStompFoot(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, delay);
+
     InitSpritePosToAnimTarget(sprite, TRUE);
-    sprite->data[0] = gBattleAnimArgs[2];
+    sprite->sDelay = cmd->delay;
 
     sprite->callback = AnimStompFoot_Step;
 }
 
 static void AnimStompFoot_Step(struct Sprite *sprite)
 {
-    if (--sprite->data[0] == -1)
+    if (--sprite->sDelay == -1)
     {
-        sprite->data[0] = 6;
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+        sprite->sTransl_Duration = 6;
+        sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+        sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
 
         sprite->callback = StartAnimLinearTranslation;
         StoreSpriteCallbackInData6(sprite, AnimStompFoot_End);
     }
 }
 
+#undef sDelay
+
 static void AnimStompFoot_End(struct Sprite *sprite)
 {
-    sprite->data[0] = 15;
+    sprite->sWait_Duration = 15;
 
     sprite->callback = WaitAnimForDuration;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
+#define sInitialized data[0]
+#define sSpeedX      data[1]
+#define sAmplitude   data[2]
+#define sAngle       data[3]
+#define sX           data[4] // 8 bits of fraction
+
 static void AnimDizzyPunchDuck(struct Sprite *sprite)
 {
-    if (sprite->data[0] == 0)
+    CMD_ARGS(x, y, speedX, amplitude);
+
+    if (sprite->sInitialized == 0)
     {
         InitSpritePosToAnimTarget(sprite, TRUE);
-        sprite->data[1] = gBattleAnimArgs[2];
-        sprite->data[2] = gBattleAnimArgs[3];
-        sprite->data[0]++;
+        sprite->sSpeedX = cmd->speedX;
+        sprite->sAmplitude = cmd->amplitude;
+        sprite->sInitialized++;
     }
     else
     {
-        sprite->data[4] += sprite->data[1];
-        sprite->x2 = sprite->data[4] >> 8;
-        sprite->y2 = Sin(sprite->data[3], sprite->data[2]);
-        sprite->data[3] = (sprite->data[3] + 3) & 0xFF;
+        sprite->sX += sprite->sSpeedX;
+        sprite->x2 = sprite->sX >> 8;
+        sprite->y2 = Sin(sprite->sAngle, sprite->sAmplitude);
+        sprite->sAngle = (sprite->sAngle + 3) & 0xFF;
 
-        if (sprite->data[3] > 100)
-            sprite->invisible = sprite->data[3] % 2;
+        if (sprite->sAngle > 100)
+            sprite->invisible = sprite->sAngle % 2;
 
-        if (sprite->data[3] > 120)
+        if (sprite->sAngle > 120)
             DestroyAnimSprite(sprite);
     }
 }
 
+#undef sInitialized
+#undef sSpeedX
+#undef sAmplitude
+#undef sAngle
+#undef sX
+
+#define sState         data[0]
+#define sTimer         data[1]
+#define sShakeDuration data[2]
+#define sShakeCount    data[3]
+
 // The wall that appears when Brick Break is going to shatter the target's defensive wall
 static void AnimBrickBreakWall(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+    CMD_ARGS(relativeTo, x, y, delay, shakeDuration);
+
+    if (cmd->relativeTo == ANIM_ATTACKER)
     {
         sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X);
         sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y);
@@ -700,80 +761,91 @@ static void AnimBrickBreakWall(struct Sprite *sprite)
         sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y);
     }
 
-    sprite->x += gBattleAnimArgs[1];
-    sprite->y += gBattleAnimArgs[2];
+    sprite->x += cmd->x;
+    sprite->y += cmd->y;
 
-    sprite->data[0] = 0;
-    sprite->data[1] = gBattleAnimArgs[3];
-    sprite->data[2] = gBattleAnimArgs[4];
-    sprite->data[3] = 0;
+    sprite->sState = 0;
+    sprite->sTimer = cmd->delay;
+    sprite->sShakeDuration = cmd->shakeDuration;
+    sprite->sShakeCount = 0;
     sprite->callback = AnimBrickBreakWall_Step;
 }
 
 static void AnimBrickBreakWall_Step(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
-        if (--sprite->data[1] == 0)
+        if (--sprite->sTimer == 0)
         {
-            if (sprite->data[2] == 0)
+            if (sprite->sShakeDuration == 0)
                 DestroyAnimSprite(sprite);
             else
-                sprite->data[0]++;
+                sprite->sState++;
         }
         break;
     case 1:
-        if (++sprite->data[1] > 1)
+        if (++sprite->sTimer > 1)
         {
-            sprite->data[1] = 0;
-            sprite->data[3]++;
-            if (sprite->data[3] & 1)
+            sprite->sTimer = 0;
+            sprite->sShakeCount++;
+            if (sprite->sShakeCount & 1)
                 sprite->x2 = 2;
             else
                 sprite->x2 = -2;
         }
 
-        if (--sprite->data[2] == 0)
+        if (--sprite->sShakeDuration == 0)
             DestroyAnimSprite(sprite);
         break;
     }
 }
 
+#undef sState
+#undef sTimer
+#undef sShakeDuration
+#undef sShakeCount
+
+#define sTimer  data[0]
+#define sSpeedX data[6]
+#define sSpeedY data[7]
+
 // Piece of shattered defensive wall flies off. Used by Brick Break when the target has a defensive wall
 static void AnimBrickBreakWallShard(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+    CMD_ARGS(relativeTo, corner, x, y);
+
+    if (cmd->relativeTo == ANIM_ATTACKER)
     {
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X) + gBattleAnimArgs[2];
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + gBattleAnimArgs[3];
+        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X) + cmd->x;
+        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + cmd->y;
     }
     else
     {
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) + gBattleAnimArgs[2];
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + gBattleAnimArgs[3];
+        sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) + cmd->x;
+        sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + cmd->y;
     }
 
-    sprite->oam.tileNum += gBattleAnimArgs[1] * 16;
-    sprite->data[0] = 0;
+    sprite->oam.tileNum += cmd->corner * 16;
+    sprite->sTimer = 0;
 
-    switch (gBattleAnimArgs[1])
+    switch (cmd->corner)
     {
     case 0:
-        sprite->data[6] = -3;
-        sprite->data[7] = -3;
+        sprite->sSpeedX = -3;
+        sprite->sSpeedY = -3;
         break;
     case 1:
-        sprite->data[6] = 3;
-        sprite->data[7] = -3;
+        sprite->sSpeedX = 3;
+        sprite->sSpeedY = -3;
         break;
     case 2:
-        sprite->data[6] = -3;
-        sprite->data[7] = 3;
+        sprite->sSpeedX = -3;
+        sprite->sSpeedY = 3;
         break;
     case 3:
-        sprite->data[6] = 3;
-        sprite->data[7] = 3;
+        sprite->sSpeedX = 3;
+        sprite->sSpeedY = 3;
         break;
     default:
         DestroyAnimSprite(sprite);
@@ -785,29 +857,38 @@ static void AnimBrickBreakWallShard(struct Sprite *sprite)
 
 static void AnimBrickBreakWallShard_Step(struct Sprite *sprite)
 {
-    sprite->x += sprite->data[6];
-    sprite->y += sprite->data[7];
+    sprite->x += sprite->sSpeedX;
+    sprite->y += sprite->sSpeedY;
 
-    if (++sprite->data[0] > 40)
+    if (++sprite->sTimer > 40)
         DestroyAnimSprite(sprite);
 }
 
+#undef sTimer
+#undef sSpeedX
+#undef sSpeedY
+
+#define sTimer         data[0]
+#define sTargetBattler data[7]
+
 static void AnimSuperpowerOrb(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+    CMD_ARGS(relativeTo);
+
+    if (cmd->relativeTo == ANIM_ATTACKER)
     {
         sprite->x = GetBattlerSpriteCoord(gBattlerAttacker, BATTLER_COORD_X_2);
         sprite->y = GetBattlerSpriteCoord(gBattlerAttacker, BATTLER_COORD_Y_PIC_OFFSET);
         sprite->oam.priority = GetBattlerSpriteBGPriority(gBattleAnimAttacker);
-        sprite->data[7] = gBattleAnimTarget;
+        sprite->sTargetBattler = gBattleAnimTarget;
     }
     else
     {
         sprite->oam.priority = GetBattlerSpriteBGPriority(gBattleAnimTarget);
-        sprite->data[7] = gBattleAnimAttacker;
+        sprite->sTargetBattler = gBattleAnimAttacker;
     }
 
-    sprite->data[0] = 0;
+    sprite->sTimer = 0;
     sprite->data[1] = 12;
     sprite->data[2] = 8;
     sprite->callback = AnimSuperpowerOrb_Step;
@@ -815,15 +896,15 @@ static void AnimSuperpowerOrb(struct Sprite *sprite)
 
 static void AnimSuperpowerOrb_Step(struct Sprite *sprite)
 {
-    if (++sprite->data[0] == 180)
+    if (++sprite->sTimer == 180)
     {
         SetGpuReg(REG_OFFSET_BLDCNT, 0);
 
-        sprite->data[0] = 16;
-        sprite->data[1] = sprite->x;
-        sprite->data[2] = GetBattlerSpriteCoord(sprite->data[7], BATTLER_COORD_X_2);
-        sprite->data[3] = sprite->y;
-        sprite->data[4] = GetBattlerSpriteCoord(sprite->data[7], BATTLER_COORD_Y_PIC_OFFSET);
+        sprite->sTransl_Duration = 16;
+        sprite->sTransl_InitX = sprite->x;
+        sprite->sTransl_DestX = GetBattlerSpriteCoord(sprite->sTargetBattler, BATTLER_COORD_X_2);
+        sprite->sTransl_InitY = sprite->y;
+        sprite->sTransl_DestY = GetBattlerSpriteCoord(sprite->sTargetBattler, BATTLER_COORD_Y_PIC_OFFSET);
 
         InitAnimLinearTranslation(sprite);
         StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
@@ -831,50 +912,63 @@ static void AnimSuperpowerOrb_Step(struct Sprite *sprite)
     }
 }
 
+#undef sTimer
+#undef sTargetBattler
+
+#define sDuration  data[0]
+#define sSpeedX    data[0]
+#define sSpeedY    data[1]
+#define sX         data[2] // 4 bits of fraction
+#define sY         data[3] // 4 bits of fraction
+#define sRiseYLo   data[4]
+#define sRiseYHi   data[5] // Together with sRiseYLo, 8 bits of fraction
+#define sRiseSpeed data[6]
+
 // Floating rock that flies off to hit the target. Used by Superpower
 static void AnimSuperpowerRock(struct Sprite *sprite)
 {
-    sprite->x = gBattleAnimArgs[0];
+    CMD_ARGS(x, riseSpeed, tileOffset, duration);
+
+    sprite->x = cmd->x;
     sprite->y = 120;
 
-    sprite->data[0] = gBattleAnimArgs[3];
-    StorePointerInVars(&sprite->data[4], &sprite->data[5], (void *)(sprite->y << 8));
+    sprite->sDuration = cmd->duration;
+    StoreWordInVars(&sprite->sRiseYLo, &sprite->sRiseYHi, sprite->y << 8);
 
-    sprite->data[6] = gBattleAnimArgs[1];
-    sprite->oam.tileNum += gBattleAnimArgs[2] * 4;
+    sprite->sRiseSpeed = cmd->riseSpeed;
+    sprite->oam.tileNum += cmd->tileOffset * 4;
 
     sprite->callback = AnimSuperpowerRock_Step1;
 }
 
 static void AnimSuperpowerRock_Step1(struct Sprite *sprite)
 {
-    void *var0;
-
-    if (sprite->data[0] != 0)
+    if (sprite->sDuration != 0)
     {
-        var0 = LoadPointerFromVars(sprite->data[4], sprite->data[5]);
-        var0 -= sprite->data[6];
-        StorePointerInVars(&sprite->data[4], &sprite->data[5], var0);
+        s32 y;
 
-        var0 = (void *)(((intptr_t)var0) >> 8);
-        sprite->y = (intptr_t)var0;
+        y = LoadWordFromVars(sprite->sRiseYLo, sprite->sRiseYHi);
+        y -= sprite->sRiseSpeed;
+        StoreWordInVars(&sprite->sRiseYLo, &sprite->sRiseYHi, y);
+        sprite->y = y >> 8;
         if (sprite->y < -8)
+        {
             DestroyAnimSprite(sprite);
-        else
-            sprite->data[0]--;
+            return;
+        }
+        sprite->sDuration--;
     }
     else
     {
-        s16 pos0 = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-        s16 pos1 = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-        s16 pos2 = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        s16 pos3 = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+        s16 attackerX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+        s16 attackerY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
+        s16 targetX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+        s16 targetY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
 
-        sprite->data[0] = pos2 - pos0;
-        sprite->data[1] = pos3 - pos1;
-        sprite->data[2] = sprite->x << 4;
-        sprite->data[3] = sprite->y << 4;
-
+        sprite->sSpeedX = targetX - attackerX;
+        sprite->sSpeedY = targetY - attackerY;
+        sprite->sX = sprite->x << 4;
+        sprite->sY = sprite->y << 4;
         sprite->callback = AnimSuperpowerRock_Step2;
     }
 }
@@ -883,21 +977,32 @@ static void AnimSuperpowerRock_Step2(struct Sprite *sprite)
 {
     u16 edgeX;
 
-    sprite->data[2] += sprite->data[0];
-    sprite->data[3] += sprite->data[1];
-    sprite->x = sprite->data[2] >> 4;
-    sprite->y = sprite->data[3] >> 4;
+    sprite->sX += sprite->sDuration;
+    sprite->sY += sprite->sSpeedY;
+    sprite->x = sprite->sX >> 4;
+    sprite->y = sprite->sY >> 4;
 
     edgeX = sprite->x + 8;
     if (edgeX > 256 || sprite->y < -8 || sprite->y > 120)
         DestroyAnimSprite(sprite);
 }
 
+#undef sDuration
+#undef sSpeedX
+#undef sSpeedY
+#undef sX
+#undef sY
+#undef sRiseYLo
+#undef sRiseYHi
+#undef sRiseSpeed
+
 static void AnimSuperpowerFireball(struct Sprite *sprite)
 {
+    CMD_ARGS(relativeTo);
+
     u8 battler;
 
-    if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+    if (cmd->relativeTo == ANIM_ATTACKER)
     {
         sprite->x = GetBattlerSpriteCoord(gBattlerAttacker, BATTLER_COORD_X_2);
         sprite->y = GetBattlerSpriteCoord(gBattlerAttacker, BATTLER_COORD_Y_PIC_OFFSET);
@@ -915,35 +1020,44 @@ static void AnimSuperpowerFireball(struct Sprite *sprite)
     else if (GetBattlerSide(battler) == B_SIDE_PLAYER)
         sprite->oam.matrixNum |= (ST_OAM_HFLIP | ST_OAM_VFLIP);
 
-    sprite->data[0] = 16;
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2);
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_Duration = 16;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2);
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET);
 
     InitAnimLinearTranslation(sprite);
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     sprite->callback = AnimTranslateLinear_WithFollowup;
 }
 
+#define sHitTimer               data[0]
+#define sHitAnimNum             data[1]
+#define sHitXOffset             data[2]
+#define sHitYOffset             data[3]
+#define sHitDuration            data[4]
+
 static void AnimArmThrustHit_Step(struct Sprite *sprite)
 {
-    if (sprite->data[0] == sprite->data[4])
+    if (sprite->sHitTimer == sprite->sHitDuration)
         DestroyAnimSprite(sprite);
 
-    sprite->data[0]++;
+    sprite->sHitTimer++;
 }
 
+// Args 0 and 1 are the hit offsets, arg 2 is its duration, and arg 3 is its animation.
 static void AnimArmThrustHit(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, duration, animation);
+
     u8 turn;
 
     sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    sprite->data[1] = gBattleAnimArgs[3];
-    sprite->data[2] = gBattleAnimArgs[0];
-    sprite->data[3] = gBattleAnimArgs[1];
-    sprite->data[4] = gBattleAnimArgs[2];
+    sprite->sHitAnimNum = cmd->animation;
+    sprite->sHitXOffset = cmd->x;
+    sprite->sHitYOffset = cmd->y;
+    sprite->sHitDuration = cmd->duration;
 
     turn = gAnimMoveTurn;
     if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
@@ -951,19 +1065,27 @@ static void AnimArmThrustHit(struct Sprite *sprite)
 
     if (turn & 1)
     {
-        sprite->data[2] = -sprite->data[2];
-        sprite->data[1]++;
+        sprite->sHitXOffset = -sprite->sHitXOffset;
+        sprite->sHitAnimNum++;
     }
 
-    StartSpriteAnim(sprite, sprite->data[1]);
-    sprite->x2 = sprite->data[2];
-    sprite->y2 = sprite->data[3];
+    StartSpriteAnim(sprite, sprite->sHitAnimNum);
+    sprite->x2 = sprite->sHitXOffset;
+    sprite->y2 = sprite->sHitYOffset;
     sprite->callback = AnimArmThrustHit_Step;
 }
 
+#undef sHitTimer
+#undef sHitAnimNum
+#undef sHitXOffset
+#undef sHitYOffset
+#undef sHitDuration
+
 static void AnimRevengeScratch(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[2] == ANIM_ATTACKER)
+    CMD_ARGS(x, y, relativeTo);
+
+    if (cmd->relativeTo == ANIM_ATTACKER)
         InitSpritePosToAnimAttacker(sprite, FALSE);
     else
         InitSpritePosToAnimTarget(sprite, FALSE);
@@ -981,49 +1103,62 @@ static void AnimRevengeScratch(struct Sprite *sprite)
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
+#define sTimer data[0]
+#define sAngle data[1]
+
 // Fist shrinks toward target and shakes
 static void AnimFocusPunchFist(struct Sprite *sprite)
 {
     if (sprite->affineAnimEnded)
     {
-        sprite->data[1] = (sprite->data[1] + 40) & 0xFF;
-        sprite->x2 = Sin(sprite->data[1], 2);
-        if (++sprite->data[0] > 40)
+        sprite->sAngle = (sprite->sAngle + 40) & 0xFF;
+        sprite->x2 = Sin(sprite->sAngle, 2);
+        if (++sprite->sTimer > 40)
             DestroyAnimSprite(sprite);
     }
 }
 
+#undef sTimer
+#undef sAngle
+
+#define tState   data[0]
+#define tDelay   data[8]
+#define tScrollX data[9]
+#define tScrollY data[10]
+
 void AnimTask_MoveSkyUppercutBg(u8 taskId)
 {
+    CMD_ARGS(delay);
+
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
         UpdateAnimBg3ScreenSize(FALSE);
-        task->data[8] = gBattleAnimArgs[0];
-        task->data[0]++;
+        task->tDelay = cmd->delay;
+        task->tState++;
         break;
     case 1:
-        if (--task->data[8] == -1)
-            task->data[0]++;
+        if (--task->tDelay == -1)
+            task->tState++;
         break;
     case 2:
     default:
-        task->data[9] += 1280;
+        task->tScrollX += 1280;
         break;
     }
 
-    task->data[10] += 2816;
+    task->tScrollY += 2816;
 
     if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
-        gBattle_BG3_X += task->data[9] >> 8;
+        gBattle_BG3_X += task->tScrollX >> 8;
     else
-        gBattle_BG3_X -= task->data[9] >> 8;
+        gBattle_BG3_X -= task->tScrollX >> 8;
 
-    gBattle_BG3_Y += task->data[10] >> 8;
-    task->data[9] &= 0xFF;
-    task->data[10] &= 0xFF;
+    gBattle_BG3_Y += task->tScrollY >> 8;
+    task->tScrollX &= 0xFF;
+    task->tScrollY &= 0xFF;
 
     if (gBattleAnimArgs[7] == -1)
     {
@@ -1033,3 +1168,8 @@ void AnimTask_MoveSkyUppercutBg(u8 taskId)
         DestroyAnimVisualTask(taskId);
     }
 }
+
+#undef tState
+#undef tDelay
+#undef tScrollX
+#undef tScrollY

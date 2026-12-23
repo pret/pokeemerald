@@ -1,6 +1,7 @@
 #include "global.h"
 #include "battle.h"
 #include "battle_anim.h"
+#include "battle_anim_internal.h"
 #include "contest.h"
 #include "sound.h"
 #include "task.h"
@@ -13,6 +14,14 @@ static void SoundTask_PlayDoubleCry_Step(u8 taskId);
 static void SoundTask_PlayCryWithEcho_Step(u8 taskId);
 static void SoundTask_AdjustPanningVar_Step(u8 taskId);
 
+#define tLoopSongId   data[0]
+#define tEndSongId    data[1]
+#define tPan          data[2]
+#define tTargetPan    data[3]
+#define tPanIncrement data[4]
+#define tTimer        data[10]
+#define tCounter      data[11]
+
 // Loops the specified sound effect and pans from the
 // attacker to the target. The second specified sound effect
 // is played at the very end. This task is effectively
@@ -22,82 +31,105 @@ static void SoundTask_AdjustPanningVar_Step(u8 taskId);
 // arg 1: ending sound effect
 void SoundTask_FireBlast(u8 taskId)
 {
+    CMD_ARGS(loopSongId, endSongId);
+
     s8 pan1, pan2, panIncrement;
 
-    gTasks[taskId].data[0] = gBattleAnimArgs[0];
-    gTasks[taskId].data[1] = gBattleAnimArgs[1];
+    gTasks[taskId].tLoopSongId = cmd->loopSongId;
+    gTasks[taskId].tEndSongId = cmd->endSongId;
 
     pan1 = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
     pan2 = BattleAnimAdjustPanning(SOUND_PAN_TARGET);
     panIncrement = CalculatePanIncrement(pan1, pan2, 2);
 
-    gTasks[taskId].data[2] = pan1;
-    gTasks[taskId].data[3] = pan2;
-    gTasks[taskId].data[4] = panIncrement;
-    gTasks[taskId].data[10] = 10;
+    gTasks[taskId].tPan = pan1;
+    gTasks[taskId].tTargetPan = pan2;
+    gTasks[taskId].tPanIncrement = panIncrement;
+    gTasks[taskId].tTimer = 10;
 
     gTasks[taskId].func = SoundTask_FireBlast_Step1;
 }
 
 static void SoundTask_FireBlast_Step1(u8 taskId)
 {
-    s16 pan = gTasks[taskId].data[2];
-    s8 panIncrement = gTasks[taskId].data[4];
-    if (++gTasks[taskId].data[11] == 111)
+    s16 pan = gTasks[taskId].tPan;
+    s8 panIncrement = gTasks[taskId].tPanIncrement;
+
+    if (gTasks[taskId].tCounter++ == 110)
     {
-        gTasks[taskId].data[10] = 5;
-        gTasks[taskId].data[11] = 0;
+        gTasks[taskId].tTimer = 5;
+        gTasks[taskId].tCounter = 0;
         gTasks[taskId].func = SoundTask_FireBlast_Step2;
+        return;
     }
-    else
+    if (gTasks[taskId].tTimer++ == 10)
     {
-        if (++gTasks[taskId].data[10] == 11)
-        {
-            gTasks[taskId].data[10] = 0;
-            PlaySE12WithPanning(gTasks[taskId].data[0], pan);
-        }
-        pan += panIncrement;
-        gTasks[taskId].data[2] = KeepPanInRange(pan, panIncrement);
+        gTasks[taskId].tTimer = 0;
+        PlaySE12WithPanning(gTasks[taskId].tLoopSongId, pan);
     }
+    pan += panIncrement;
+    pan = KeepPanInRange(pan);
+    gTasks[taskId].tPan = pan;
 }
 
 static void SoundTask_FireBlast_Step2(u8 taskId)
 {
-    if (++gTasks[taskId].data[10] == 6)
+    if (++gTasks[taskId].tTimer == 6)
     {
         s8 pan;
 
-        gTasks[taskId].data[10] = 0;
+        gTasks[taskId].tTimer = 0;
         pan = BattleAnimAdjustPanning(SOUND_PAN_TARGET);
-        PlaySE12WithPanning(gTasks[taskId].data[1], pan);
-        if (++gTasks[taskId].data[11] == 2)
+        PlaySE12WithPanning(gTasks[taskId].tEndSongId, pan);
+        if (++gTasks[taskId].tCounter == 2)
             DestroyAnimSoundTask(taskId);
     }
 }
 
+#undef tLoopSongId
+#undef tEndSongId
+#undef tPan
+#undef tTargetPan
+#undef tPanIncrement
+#undef tTimer
+#undef tCounter
+
+#define tSongId       data[0]
+#define tSourcePan    data[1]
+#define tTargetPan    data[2]
+#define tPanIncrement data[3]
+#define tNumPlays     data[4]
+#define tPanStepDelay data[5]
+#define tPlayDelay    data[6]
+#define tPanTimer     data[10]
+#define tPan          data[11]
+#define tPlayTimer    data[12]
+
 void SoundTask_LoopSEAdjustPanning(u8 taskId)
 {
-    u16 songId = gBattleAnimArgs[0];
-    s8 targetPan = gBattleAnimArgs[2];
-    s8 panIncrement = gBattleAnimArgs[3];
-    u8 r10 = gBattleAnimArgs[4];
-    u8 r7 = gBattleAnimArgs[5];
-    u8 r9 = gBattleAnimArgs[6];
-    s8 sourcePan = BattleAnimAdjustPanning(gBattleAnimArgs[1]);
+    CMD_ARGS(songId, sourcePan, targetPan, panIncrement, numPlays, panStepDelay, playDelay);
+
+    u16 songId = cmd->songId;
+    s8 targetPan = cmd->targetPan;
+    s8 panIncrement = cmd->panIncrement;
+    u8 numPlays = cmd->numPlays;
+    u8 panStepDelay = cmd->panStepDelay;
+    u8 playDelay = cmd->playDelay;
+    s8 sourcePan = BattleAnimAdjustPanning(cmd->sourcePan);
 
     targetPan = BattleAnimAdjustPanning(targetPan);
     panIncrement = CalculatePanIncrement(sourcePan, targetPan, panIncrement);
 
-    gTasks[taskId].data[0] = songId;
-    gTasks[taskId].data[1] = sourcePan;
-    gTasks[taskId].data[2] = targetPan;
-    gTasks[taskId].data[3] = panIncrement;
-    gTasks[taskId].data[4] = r10;
-    gTasks[taskId].data[5] = r7;
-    gTasks[taskId].data[6] = r9;
-    gTasks[taskId].data[10] = 0;
-    gTasks[taskId].data[11] = sourcePan;
-    gTasks[taskId].data[12] = r9;
+    gTasks[taskId].tSongId = songId;
+    gTasks[taskId].tSourcePan = sourcePan;
+    gTasks[taskId].tTargetPan = targetPan;
+    gTasks[taskId].tPanIncrement = panIncrement;
+    gTasks[taskId].tNumPlays = numPlays;
+    gTasks[taskId].tPanStepDelay = panStepDelay;
+    gTasks[taskId].tPlayDelay = playDelay;
+    gTasks[taskId].tPanTimer = 0;
+    gTasks[taskId].tPan = sourcePan;
+    gTasks[taskId].tPlayTimer = playDelay;
 
     gTasks[taskId].func = SoundTask_LoopSEAdjustPanning_Step;
     gTasks[taskId].func(taskId);
@@ -105,35 +137,44 @@ void SoundTask_LoopSEAdjustPanning(u8 taskId)
 
 static void SoundTask_LoopSEAdjustPanning_Step(u8 taskId)
 {
-    if (gTasks[taskId].data[12]++ == gTasks[taskId].data[6])
+    if (gTasks[taskId].tPlayTimer++ == gTasks[taskId].tPlayDelay)
     {
-        gTasks[taskId].data[12] = 0;
-        PlaySE12WithPanning(gTasks[taskId].data[0], gTasks[taskId].data[11]);
-        if (--gTasks[taskId].data[4] == 0)
+        gTasks[taskId].tPlayTimer = 0;
+        PlaySE12WithPanning(gTasks[taskId].tSongId, gTasks[taskId].tPan);
+        if (--gTasks[taskId].tNumPlays == 0)
         {
             DestroyAnimSoundTask(taskId);
             return;
         }
     }
-
-    if (gTasks[taskId].data[10]++ == gTasks[taskId].data[5])
+    if (gTasks[taskId].tPanTimer++ == gTasks[taskId].tPanStepDelay)
     {
-        u16 dPan, oldPan;
-        gTasks[taskId].data[10] = 0;
-        dPan = gTasks[taskId].data[3];
-        oldPan = gTasks[taskId].data[11];
-        gTasks[taskId].data[11] = dPan + oldPan;
-        gTasks[taskId].data[11] = KeepPanInRange(gTasks[taskId].data[11], oldPan);
+        gTasks[taskId].tPanTimer = 0;
+        gTasks[taskId].tPan += gTasks[taskId].tPanIncrement;
+        gTasks[taskId].tPan = KeepPanInRange(gTasks[taskId].tPan);
     }
 }
 
+#undef tSongId
+#undef tSourcePan
+#undef tTargetPan
+#undef tPanIncrement
+#undef tNumPlays
+#undef tPanStepDelay
+#undef tPlayDelay
+#undef tPanTimer
+#undef tPan
+#undef tPlayTimer
+
 void SoundTask_PlayCryHighPitch(u8 taskId)
 {
+    CMD_ARGS(battler);
+
     u16 species = 0;
     s8 pan = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
     if (IsContest())
     {
-        if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+        if (cmd->battler == ANIM_ATTACKER)
             species = gContestResources->moveAnim->species;
     // Destroying the task twice (here and at end of function)
     // results in an incorrect value for gAnimVisualTaskCount
@@ -147,17 +188,17 @@ void SoundTask_PlayCryHighPitch(u8 taskId)
         u8 battler;
 
         // Get wanted battler.
-        if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+        if (cmd->battler == ANIM_ATTACKER)
             battler = gBattleAnimAttacker;
-        else if (gBattleAnimArgs[0] == ANIM_TARGET)
+        else if (cmd->battler == ANIM_TARGET)
             battler = gBattleAnimTarget;
-        else if (gBattleAnimArgs[0] == ANIM_ATK_PARTNER)
+        else if (cmd->battler == ANIM_ATK_PARTNER)
             battler = BATTLE_PARTNER(gBattleAnimAttacker);
         else
             battler = BATTLE_PARTNER(gBattleAnimTarget);
 
         // Check if battler is visible.
-        if ((gBattleAnimArgs[0] == ANIM_TARGET || gBattleAnimArgs[0] == ANIM_DEF_PARTNER) && !IsBattlerSpriteVisible(battler))
+        if ((cmd->battler == ANIM_TARGET || cmd->battler == ANIM_DEF_PARTNER) && !IsBattlerSpriteVisible(battler))
         {
             DestroyAnimVisualTask(taskId);
             return;
@@ -175,13 +216,20 @@ void SoundTask_PlayCryHighPitch(u8 taskId)
     DestroyAnimVisualTask(taskId);
 }
 
+#define tMode    data[0]
+#define tSpecies data[1]
+#define tPan     data[2]
+#define tTimer   data[9]
+
 void SoundTask_PlayDoubleCry(u8 taskId)
 {
+    CMD_ARGS(battler, mode);
+
     u16 species = 0;
     s8 pan = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
     if (IsContest())
     {
-        if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+        if (cmd->battler == ANIM_ATTACKER)
             species = gContestResources->moveAnim->species;
     // Destroying the task twice (here and at end of function)
     // results in an incorrect value for gAnimVisualTaskCount
@@ -195,17 +243,17 @@ void SoundTask_PlayDoubleCry(u8 taskId)
         u8 battler;
 
         // Get wanted battler.
-        if (gBattleAnimArgs[0] == ANIM_ATTACKER)
+        if (cmd->battler == ANIM_ATTACKER)
             battler = gBattleAnimAttacker;
-        else if (gBattleAnimArgs[0] == ANIM_TARGET)
+        else if (cmd->battler == ANIM_TARGET)
             battler = gBattleAnimTarget;
-        else if (gBattleAnimArgs[0] == ANIM_ATK_PARTNER)
+        else if (cmd->battler == ANIM_ATK_PARTNER)
             battler = BATTLE_PARTNER(gBattleAnimAttacker);
         else
             battler = BATTLE_PARTNER(gBattleAnimTarget);
 
         // Check if battler is visible.
-        if ((gBattleAnimArgs[0] == ANIM_TARGET || gBattleAnimArgs[0] == ANIM_DEF_PARTNER) && !IsBattlerSpriteVisible(battler))
+        if ((cmd->battler == ANIM_TARGET || cmd->battler == ANIM_DEF_PARTNER) && !IsBattlerSpriteVisible(battler))
         {
             DestroyAnimVisualTask(taskId);
             return;
@@ -217,13 +265,13 @@ void SoundTask_PlayDoubleCry(u8 taskId)
             species = GetMonData(&gPlayerParty[gBattlerPartyIndexes[battler]], MON_DATA_SPECIES);
     }
 
-    gTasks[taskId].data[0] = gBattleAnimArgs[1];
-    gTasks[taskId].data[1] = species;
-    gTasks[taskId].data[2] = pan;
+    gTasks[taskId].tMode = cmd->mode;
+    gTasks[taskId].tSpecies = species;
+    gTasks[taskId].tPan = pan;
 
     if (species != SPECIES_NONE)
     {
-        if (gBattleAnimArgs[1] == DOUBLE_CRY_GROWL)
+        if (cmd->mode == DOUBLE_CRY_GROWL)
             PlayCry_ByMode(species, pan, CRY_MODE_GROWL_1);
         else // DOUBLE_CRY_ROAR
             PlayCry_ByMode(species, pan, CRY_MODE_ROAR_1);
@@ -238,16 +286,16 @@ void SoundTask_PlayDoubleCry(u8 taskId)
 
 static void SoundTask_PlayDoubleCry_Step(u8 taskId)
 {
-    u16 species = gTasks[taskId].data[1];
-    s8 pan = gTasks[taskId].data[2];
+    u16 species = gTasks[taskId].tSpecies;
+    s8 pan = gTasks[taskId].tPan;
 
-    if (gTasks[taskId].data[9] < 2)
+    if (gTasks[taskId].tTimer < 2)
     {
-        gTasks[taskId].data[9]++;
+        gTasks[taskId].tTimer++;
     }
     else
     {
-        if (gTasks[taskId].data[0] == DOUBLE_CRY_GROWL)
+        if (gTasks[taskId].tMode == DOUBLE_CRY_GROWL)
         {
             if (!IsCryPlaying())
             {
@@ -268,9 +316,9 @@ static void SoundTask_PlayDoubleCry_Step(u8 taskId)
 
 void SoundTask_WaitForCry(u8 taskId)
 {
-    if (gTasks[taskId].data[9] < 2)
+    if (gTasks[taskId].tTimer < 2)
     {
-        gTasks[taskId].data[9]++;
+        gTasks[taskId].tTimer++;
     }
     else
     {
@@ -278,6 +326,11 @@ void SoundTask_WaitForCry(u8 taskId)
             DestroyAnimVisualTask(taskId);
     }
 }
+
+#undef tMode
+#undef tSpecies
+#undef tPan
+#undef tTimer
 
 
 #define tSpecies data[1]
@@ -287,10 +340,12 @@ void SoundTask_WaitForCry(u8 taskId)
 
 void SoundTask_PlayCryWithEcho(u8 taskId)
 {
+    CMD_ARGS(lastCry);
+
     u16 species;
     s8 pan;
 
-    gTasks[taskId].tLastCry = gBattleAnimArgs[0];
+    gTasks[taskId].tLastCry = cmd->lastCry;
     pan = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
 
     if (IsContest())
@@ -312,9 +367,12 @@ static void SoundTask_PlayCryWithEcho_Step(u8 taskId)
     u16 species = gTasks[taskId].tSpecies;
     s8 pan = gTasks[taskId].tPan;
 
-    // Note the cases are not in order of execution
     switch (gTasks[taskId].tState)
     {
+    case 0:
+        StopCryAndClearCrySongs();
+        gTasks[taskId].tState++;
+        break;
     case 2:
         PlayCry_DuckNoRestore(species, pan, CRY_MODE_ECHO_START);
         gTasks[taskId].tState++;
@@ -322,23 +380,23 @@ static void SoundTask_PlayCryWithEcho_Step(u8 taskId)
     case 1:
     case 3:
     case 4:
+        // Wait a few frames before checking whether the cry is still playing
         gTasks[taskId].tState++;
         break;
     case 5:
-        if (IsCryPlaying())
-            break;
-    case 0:
-        StopCryAndClearCrySongs();
-        gTasks[taskId].tState++;
+        if (!IsCryPlaying())
+        {
+            StopCryAndClearCrySongs();
+            gTasks[taskId].tState++;
+        }
         break;
     default:
         if (!gTasks[taskId].tLastCry)
             PlayCry_DuckNoRestore(species, pan, CRY_MODE_ECHO_END);
         else
             PlayCry_ByMode(species, pan, CRY_MODE_ECHO_END);
-
         DestroyAnimVisualTask(taskId);
-        break;
+        return;
     }
 }
 
@@ -349,8 +407,10 @@ static void SoundTask_PlayCryWithEcho_Step(u8 taskId)
 
 void SoundTask_PlaySE1WithPanning(u8 taskId)
 {
-    u16 songId = gBattleAnimArgs[0];
-    s8 pan = BattleAnimAdjustPanning(gBattleAnimArgs[1]);
+    CMD_ARGS(songId, pan);
+
+    u16 songId = cmd->songId;
+    s8 pan = BattleAnimAdjustPanning(cmd->pan);
 
     PlaySE1WithPanning(songId, pan);
     DestroyAnimVisualTask(taskId);
@@ -358,31 +418,42 @@ void SoundTask_PlaySE1WithPanning(u8 taskId)
 
 void SoundTask_PlaySE2WithPanning(u8 taskId)
 {
-    u16 songId = gBattleAnimArgs[0];
-    s8 pan = BattleAnimAdjustPanning(gBattleAnimArgs[1]);
+    CMD_ARGS(songId, pan);
+
+    u16 songId = cmd->songId;
+    s8 pan = BattleAnimAdjustPanning(cmd->pan);
 
     PlaySE2WithPanning(songId, pan);
     DestroyAnimVisualTask(taskId);
 }
 
+#define tSourcePan    data[1]
+#define tTargetPan    data[2]
+#define tPanIncrement data[3]
+#define tPanStepDelay data[5]
+#define tPanTimer     data[10]
+#define tPan          data[11]
+
 // Adjusts panning and assigns it to gAnimCustomPanning. Doesnt play sound.
 // Used by Confuse Ray and Will-O-Wisp (see uses of gAnimCustomPanning)
 void SoundTask_AdjustPanningVar(u8 taskId)
 {
-    s8 targetPan = gBattleAnimArgs[1];
-    s8 panIncrement = gBattleAnimArgs[2];
-    u16 r9 = gBattleAnimArgs[3];
-    s8 sourcePan = BattleAnimAdjustPanning(gBattleAnimArgs[0]);
+    CMD_ARGS(sourcePan, targetPan, panIncrement, panStepDelay);
+
+    s8 targetPan = cmd->targetPan;
+    s8 panIncrement = cmd->panIncrement;
+    u16 panStepDelay = cmd->panStepDelay;
+    s8 sourcePan = BattleAnimAdjustPanning(cmd->sourcePan);
 
     targetPan = BattleAnimAdjustPanning(targetPan);
     panIncrement = CalculatePanIncrement(sourcePan, targetPan, panIncrement);
 
-    gTasks[taskId].data[1] = sourcePan;
-    gTasks[taskId].data[2] = targetPan;
-    gTasks[taskId].data[3] = panIncrement;
-    gTasks[taskId].data[5] = r9;
-    gTasks[taskId].data[10] = 0;
-    gTasks[taskId].data[11] = sourcePan;
+    gTasks[taskId].tSourcePan = sourcePan;
+    gTasks[taskId].tTargetPan = targetPan;
+    gTasks[taskId].tPanIncrement = panIncrement;
+    gTasks[taskId].tPanStepDelay = panStepDelay;
+    gTasks[taskId].tPanTimer = 0;
+    gTasks[taskId].tPan = sourcePan;
 
     gTasks[taskId].func = SoundTask_AdjustPanningVar_Step;
     gTasks[taskId].func(taskId);
@@ -390,18 +461,25 @@ void SoundTask_AdjustPanningVar(u8 taskId)
 
 static void SoundTask_AdjustPanningVar_Step(u8 taskId)
 {
-    u16 panIncrement = gTasks[taskId].data[3];
+    // These are unused, but loading them is needed to match
+    s16 UNUSED pan = gTasks[taskId].tPan;
+    s16 UNUSED targetPan = gTasks[taskId].tTargetPan;
+    s8 UNUSED panIncrement = gTasks[taskId].tPanIncrement;
 
-    if (gTasks[taskId].data[10]++ == gTasks[taskId].data[5])
+    if (gTasks[taskId].tPanTimer++ == gTasks[taskId].tPanStepDelay)
     {
-        u16 oldPan;
-        gTasks[taskId].data[10] = 0;
-        oldPan = gTasks[taskId].data[11];
-        gTasks[taskId].data[11] = panIncrement + oldPan;
-        gTasks[taskId].data[11] = KeepPanInRange(gTasks[taskId].data[11], oldPan);
+        gTasks[taskId].tPanTimer = 0;
+        gTasks[taskId].tPan += gTasks[taskId].tPanIncrement;
+        gTasks[taskId].tPan = KeepPanInRange(gTasks[taskId].tPan);
     }
-
-    gAnimCustomPanning = gTasks[taskId].data[11];
-    if (gTasks[taskId].data[11] == gTasks[taskId].data[2])
+    gAnimCustomPanning = gTasks[taskId].tPan;
+    if (gTasks[taskId].tPan == gTasks[taskId].tTargetPan)
         DestroyAnimVisualTask(taskId);
 }
+
+#undef tSourcePan
+#undef tTargetPan
+#undef tPanIncrement
+#undef tPanStepDelay
+#undef tPanTimer
+#undef tPan

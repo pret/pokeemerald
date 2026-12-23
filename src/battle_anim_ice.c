@@ -1,5 +1,6 @@
 #include "global.h"
 #include "battle_anim.h"
+#include "battle_anim_internal.h"
 #include "bg.h"
 #include "field_weather.h"
 #include "gpu_regs.h"
@@ -533,9 +534,17 @@ const struct SpriteTemplate gIceBallImpactShardSpriteTemplate =
     .callback = InitIceBallParticle,
 };
 
+#define sAmplitude  data[3]
+#define sAngleSpeed data[4]
+#define sOffsetX    data[5]
+#define sOffsetY    data[6]
+#define sAngle      data[7]
+
 // Unused
 static void AnimUnusedIceCrystalThrow(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY, speed, amplitude, angleSpeed);
+
     s16 targetX, targetY, attackerX, attackerY;
 
     sprite->oam.tileNum += 7;
@@ -543,48 +552,59 @@ static void AnimUnusedIceCrystalThrow(struct Sprite *sprite)
     targetY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     attackerX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     attackerY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    sprite->data[0] = gBattleAnimArgs[4];
-    sprite->data[1] = gBattleAnimArgs[0] + attackerX;
-    sprite->data[2] = gBattleAnimArgs[2] + targetX;
-    sprite->data[3] = gBattleAnimArgs[1] + attackerY;
-    sprite->data[4] = gBattleAnimArgs[3] + targetY;
+    sprite->sLinear_StepX = cmd->speed;
+    sprite->sTransl_InitX = cmd->x + attackerX;
+    sprite->sTransl_DestX = cmd->targetX + targetX;
+    sprite->sTransl_InitY = cmd->y + attackerY;
+    sprite->sTransl_DestY = cmd->targetY + targetY;
     ConvertPosDataToTranslateLinearData(sprite);
+    while (TRUE)
+    {
+        if (targetX > DISPLAY_WIDTH + 32 || targetX < -32)
+            break;
+        if (targetY > DISPLAY_HEIGHT + 32 || targetY < -32)
+            break;
+        targetX += sprite->sLinear_SpeedX;
+        targetY += sprite->sLinear_SpeedY;
+    }
+    sprite->sLinear_SpeedX = -sprite->sLinear_SpeedX;
+    sprite->sLinear_SpeedY = -sprite->sLinear_SpeedY;
 
-    for (;(targetX >= -32 && targetX <= DISPLAY_WIDTH + 32) && (targetY >= -32 && targetY <= DISPLAY_HEIGHT + 32);
-           targetX += sprite->data[1], targetY += sprite->data[2])
-        ;
-
-    sprite->data[1] = -sprite->data[1];
-    sprite->data[2] = -sprite->data[2];
-    for (;(attackerX >= -32 && attackerX <= DISPLAY_WIDTH + 32) && (attackerY >= -32 && attackerY <= DISPLAY_HEIGHT + 32);
-           attackerX += sprite->data[1], attackerY += sprite->data[2])
-        ;
+    while (TRUE)
+    {
+        if (attackerX > DISPLAY_WIDTH + 32 || attackerX < -32)
+            break;
+        if (attackerY > DISPLAY_HEIGHT + 32 || attackerY < -32)
+            break;
+        attackerX += sprite->sLinear_SpeedX;
+        attackerY += sprite->sLinear_SpeedY;
+    }
 
     sprite->x = attackerX;
     sprite->y = attackerY;
-    sprite->data[0] = gBattleAnimArgs[4];
-    sprite->data[1] = attackerX;
-    sprite->data[2] = targetX;
-    sprite->data[3] = attackerY;
-    sprite->data[4] = targetY;
+    sprite->sLinear_StepX = cmd->speed;
+    sprite->sTransl_InitX = attackerX;
+    sprite->sTransl_DestX = targetX;
+    sprite->sTransl_InitY = attackerY;
+    sprite->sTransl_DestY = targetY;
     ConvertPosDataToTranslateLinearData(sprite);
-    sprite->data[3] = gBattleAnimArgs[5];
-    sprite->data[4] = gBattleAnimArgs[6];
+    sprite->sAmplitude = cmd->amplitude;
+    sprite->sAngleSpeed = cmd->angleSpeed;
     sprite->callback = AnimUnusedIceCrystalThrow_Step;
 }
 
 static void AnimUnusedIceCrystalThrow_Step(struct Sprite *sprite)
 {
-    if (sprite->data[0] != 0)
+    if (sprite->sLinear_Steps != 0)
     {
-        sprite->data[5] += sprite->data[1];
-        sprite->data[6] += sprite->data[2];
-        sprite->x2 = sprite->data[5];
-        sprite->y2 = sprite->data[6];
-        sprite->x2 += Sin(sprite->data[7], sprite->data[3]);
-        sprite->y2 += Sin(sprite->data[7], sprite->data[3]);
-        sprite->data[7] = (sprite->data[7] + sprite->data[4]) & 0xFF;
-        sprite->data[0]--;
+        sprite->sOffsetX += sprite->sLinear_SpeedX;
+        sprite->sOffsetY += sprite->sLinear_SpeedY;
+        sprite->x2 = sprite->sOffsetX;
+        sprite->y2 = sprite->sOffsetY;
+        sprite->x2 += Sin(sprite->sAngle, sprite->sAmplitude);
+        sprite->y2 += Sin(sprite->sAngle, sprite->sAmplitude);
+        sprite->sAngle = (sprite->sAngle + sprite->sAngleSpeed) & 0xFF;
+        sprite->sLinear_Steps--;
     }
     else
     {
@@ -592,15 +612,23 @@ static void AnimUnusedIceCrystalThrow_Step(struct Sprite *sprite)
     }
 }
 
+#undef sAmplitude
+#undef sAngleSpeed
+#undef sOffsetX
+#undef sOffsetY
+#undef sAngle
+
 // Animates the swirling ice crystals in Ice Punch.
 // arg 0: initial position angle around circle (0-256)
 static void AnimIcePunchSwirlingParticle(struct Sprite *sprite)
 {
-    sprite->data[0] = gBattleAnimArgs[0];
-    sprite->data[1] = 60;
-    sprite->data[2] = 9;
-    sprite->data[3] = 30;
-    sprite->data[4] = -512;
+    CMD_ARGS(angle);
+
+    sprite->sCircle_Pos = cmd->angle;
+    sprite->sCircle_Amplitude = 60;
+    sprite->sCircle_Speed = 9;
+    sprite->sCircle_Duration = 30;
+    sprite->sCircle_AmplitudeSpeed = -512;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     sprite->callback = TranslateSpriteInGrowingCircle;
     sprite->callback(sprite);
@@ -614,16 +642,18 @@ static void AnimIcePunchSwirlingParticle(struct Sprite *sprite)
 // arg 4: duration
 static void AnimIceBeamParticle(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY, duration);
+
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
 
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        sprite->data[2] -= gBattleAnimArgs[2];
+        sprite->sTransl_DestX -= cmd->targetX;
     else
-        sprite->data[2] += gBattleAnimArgs[2];
+        sprite->sTransl_DestX += cmd->targetX;
 
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[3];
-    sprite->data[0] = gBattleAnimArgs[4];
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
+    sprite->sTransl_Duration = cmd->duration;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     sprite->callback = StartAnimLinearTranslation;
 }
@@ -635,7 +665,9 @@ static void AnimIceBeamParticle(struct Sprite *sprite)
 // arg 2: 0 = single target; non-zero = dual targets (average positions + args 0–1).
 static void AnimIceEffectParticle(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[2] == 0)
+    CMD_ARGS(x, y, targetBoth);
+
+    if (cmd->targetBoth == 0)
     {
         InitSpritePosToAnimTarget(sprite, TRUE);
     }
@@ -643,23 +675,27 @@ static void AnimIceEffectParticle(struct Sprite *sprite)
     {
         SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->x, &sprite->y);
         if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-            gBattleAnimArgs[0] = -gBattleAnimArgs[0];
+            cmd->x = -cmd->x;
 
-        sprite->x += gBattleAnimArgs[0];
-        sprite->y += gBattleAnimArgs[1];
+        sprite->x += cmd->x;
+        sprite->y += cmd->y;
     }
 
     StoreSpriteCallbackInData6(sprite, AnimFlickerIceEffectParticle);
     sprite->callback = RunStoredCallbackWhenAffineAnimEnds;
 }
 
+#define sTimer data[0]
+
 static void AnimFlickerIceEffectParticle(struct Sprite *sprite)
 {
     sprite->invisible ^= 1;
-    sprite->data[0] += 1;
-    if (sprite->data[0] == 20)
+    sprite->sTimer += 1;
+    if (sprite->sTimer == 20)
         DestroySpriteAndMatrix(sprite);
 }
+
+#undef sTimer
 
 // Animates the small snowballs that swirl around the target in Blizzard and Icy Wind.
 // arg 0: initial x pixel offset
@@ -670,40 +706,42 @@ static void AnimFlickerIceEffectParticle(struct Sprite *sprite)
 // arg 5: 0 = single target, non-zero = dual targets (average positions)
 static void AnimSwirlingSnowball(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY, speed, targetBoth);
+
     int i;
     s16 tempDataHolder[8];
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
 
-    sprite->data[0] = gBattleAnimArgs[4];
-    sprite->data[1] = sprite->x;
-    sprite->data[3] = sprite->y;
+    sprite->sTransl_Speed = cmd->speed;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_InitY = sprite->y;
 
-    if (!gBattleAnimArgs[5])
+    if (!cmd->targetBoth)
     {
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[3];
+        sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+        sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
     }
     else
     {
-        SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->data[2], &sprite->data[4]);
+        SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->sTransl_DestX, &sprite->sTransl_DestY);
     }
 
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        sprite->data[2] -= gBattleAnimArgs[2];
+        sprite->sTransl_DestX -= cmd->targetX;
     else
-        sprite->data[2] += gBattleAnimArgs[2];
+        sprite->sTransl_DestX += cmd->targetX;
 
     for (i = 0; i < 8; i++)
         tempDataHolder[i] = sprite->data[i];
 
     InitAnimFastLinearTranslationWithSpeed(sprite);
-    sprite->data[1] ^= 1;
-    sprite->data[2] ^= 1;
+    sprite->sTransl_StepX ^= 1;
+    sprite->sTransl_StepY ^= 1;
 
     while (1)
     {
-        sprite->data[0] = 1;
+        sprite->sTransl_Speed = 1;
         AnimFastTranslateLinear(sprite);
 
         if (sprite->x + sprite->x2 > DISPLAY_WIDTH + 16
@@ -724,6 +762,11 @@ static void AnimSwirlingSnowball(struct Sprite *sprite)
     StoreSpriteCallbackInData6(sprite, AnimSwirlingSnowball_Step1);
 }
 
+#define sAngle  data[0]
+#define sStartX data[3]
+#define sStartY data[4]
+#define sTimer  data[5]
+
 static void AnimSwirlingSnowball_Step1(struct Sprite *sprite)
 {
     s16 amplitude;
@@ -731,13 +774,13 @@ static void AnimSwirlingSnowball_Step1(struct Sprite *sprite)
     sprite->x += sprite->x2;
     sprite->y += sprite->y2;
     sprite->x2 = sprite->y2 = 0;
-    sprite->data[0] = 128;
+    sprite->sAngle = 128;
 
     amplitude = GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER ? 20 : -20;
 
-    sprite->data[3] = Sin(sprite->data[0], amplitude);
-    sprite->data[4] = Cos(sprite->data[0], 0xF);
-    sprite->data[5] = 0;
+    sprite->sStartX = Sin(sprite->sAngle, amplitude);
+    sprite->sStartY = Cos(sprite->sAngle, 0xF);
+    sprite->sTimer = 0;
     sprite->callback = AnimSwirlingSnowball_Step2;
     sprite->callback(sprite);
 }
@@ -747,26 +790,31 @@ static void AnimSwirlingSnowball_Step2(struct Sprite *sprite)
     s16 amplitude;
     amplitude = GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER ? 20 : -20;
 
-    if (sprite->data[5] <= 31)
+    if (sprite->sTimer <= 31)
     {
-        sprite->x2 = Sin(sprite->data[0], amplitude) - sprite->data[3];
-        sprite->y2 = Cos(sprite->data[0], 15)      - sprite->data[4];
-        sprite->data[0] = (sprite->data[0] + 16) & 0xFF;
-        sprite->data[5]++;
+        sprite->x2 = Sin(sprite->sAngle, amplitude) - sprite->sStartX;
+        sprite->y2 = Cos(sprite->sAngle, 15)      - sprite->sStartY;
+        sprite->sAngle = (sprite->sAngle + 16) & 0xFF;
+        sprite->sTimer++;
     }
     else
     {
         sprite->x += sprite->x2;
         sprite->y += sprite->y2;
         sprite->x2 = sprite->y2 = 0;
-        sprite->data[3] = sprite->data[4] = 0;
+        sprite->sTransl_X = sprite->sTransl_Y = 0;
         sprite->callback = AnimSwirlingSnowball_End;
     }
 }
 
+#undef sAngle
+#undef sStartX
+#undef sStartY
+#undef sTimer
+
 static void AnimSwirlingSnowball_End(struct Sprite *sprite)
 {
-    sprite->data[0] = 1;
+    sprite->sTransl_Duration = 1;
     AnimFastTranslateLinear(sprite);
 
     if (sprite->x + sprite->x2 > 256
@@ -775,6 +823,10 @@ static void AnimSwirlingSnowball_End(struct Sprite *sprite)
      || sprite->y + sprite->y2 < -16)
         DestroyAnimSprite(sprite);
 }
+
+#define sAmplitude  data[5]
+#define sAngleSpeed data[6]
+#define sAngle      data[7]
 
 // Phase 1: straight move from attacker toward the target, stepping in a loop until the
 // sprite leaves the screen (simulates starting from off-screen). Phase 2: same linear move
@@ -791,41 +843,43 @@ static void AnimSwirlingSnowball_End(struct Sprite *sprite)
 // arg 7: 0 = single target, non-zero = dual targets (average positions)
 static void AnimMoveParticleBeyondTarget(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY, speed, amplitude, angleSpeed, targetBoth);
+
     int i;
     s16 tempDataHolder[8];
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
 
-    sprite->data[0] = gBattleAnimArgs[4];
-    sprite->data[1] = sprite->x;
-    sprite->data[3] = sprite->y;
+    sprite->sTransl_Speed = cmd->speed;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_InitY = sprite->y;
 
-    if (!gBattleAnimArgs[7])
+    if (!cmd->targetBoth)
     {
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+        sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+        sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     }
     else
     {
-        SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->data[2], &sprite->data[4]);
+        SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->sTransl_DestX, &sprite->sTransl_DestY);
     }
 
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        sprite->data[2] -= gBattleAnimArgs[2];
+        sprite->sTransl_DestX -= cmd->targetX;
     else
-        sprite->data[2] += gBattleAnimArgs[2];
+        sprite->sTransl_DestX += cmd->targetX;
 
-    sprite->data[4] += gBattleAnimArgs[3];
+    sprite->sTransl_DestY += cmd->targetY;
     InitAnimFastLinearTranslationWithSpeed(sprite);
     for (i = 0; i < 8; i++)
         tempDataHolder[i] = sprite->data[i];
 
-    sprite->data[1] ^= 1;
-    sprite->data[2] ^= 1;
+    sprite->sTransl_StepX ^= 1;
+    sprite->sTransl_StepY ^= 1;
 
     while (1)
     {
-        sprite->data[0] = 1;
+        sprite->sTransl_Duration = 1;
         AnimFastTranslateLinear(sprite);
         if (sprite->x + sprite->x2 > DISPLAY_WIDTH + 16
          || sprite->x + sprite->x2 < -16
@@ -841,8 +895,8 @@ static void AnimMoveParticleBeyondTarget(struct Sprite *sprite)
     for (i = 0; i < 8; i++)
         sprite->data[i] = tempDataHolder[i];
 
-    sprite->data[5] = gBattleAnimArgs[5];
-    sprite->data[6] = gBattleAnimArgs[6];
+    sprite->sAmplitude = cmd->amplitude;
+    sprite->sAngleSpeed = cmd->angleSpeed;
     sprite->callback = AnimWiggleParticleTowardsTarget;
 }
 
@@ -850,12 +904,12 @@ static void AnimMoveParticleBeyondTarget(struct Sprite *sprite)
 static void AnimWiggleParticleTowardsTarget(struct Sprite *sprite)
 {
     AnimFastTranslateLinear(sprite);
-    if (sprite->data[0] == 0)
-        sprite->data[0] = 1;
+    if (sprite->sTransl_Duration == 0)
+        sprite->sTransl_Duration = 1;
 
-    sprite->y2 += Sin(sprite->data[7], sprite->data[5]);
-    sprite->data[7] = (sprite->data[7] + sprite->data[6]) & 0xFF;
-    if (sprite->data[0] == 1)
+    sprite->y2 += Sin(sprite->sAngle, sprite->sAmplitude);
+    sprite->sAngle = (sprite->sAngle + sprite->sAngleSpeed) & 0xFF;
+    if (sprite->sTransl_Duration == 1)
     {
         if (sprite->x + sprite->x2 > DISPLAY_WIDTH + 16
          || sprite->x + sprite->x2 < -16
@@ -865,15 +919,23 @@ static void AnimWiggleParticleTowardsTarget(struct Sprite *sprite)
     }
 }
 
+#undef sAmplitude
+#undef sAngleSpeed
+#undef sAngle
+
+#define sInitialized data[0]
+
 // Rising ground ice spikes near the end of the Icy Wind move animation.
 // arg 0: x offset (dual-target branch only; flipped for opponent attacker)
 // arg 1: y offset (dual-target branch only)
 // arg 2: 0 = single target (InitSpritePosToAnimTarget), non-zero = dual (average + offsets)
 static void AnimWaveFromCenterOfTarget(struct Sprite *sprite)
 {
-    if (sprite->data[0] == 0)
+    CMD_ARGS(x, y, targetBoth);
+
+    if (sprite->sInitialized == 0)
     {
-        if (gBattleAnimArgs[2] == 0)
+        if (cmd->targetBoth == 0)
         {
             InitSpritePosToAnimTarget(sprite, FALSE);
         }
@@ -882,13 +944,13 @@ static void AnimWaveFromCenterOfTarget(struct Sprite *sprite)
             SetAverageBattlerPositions(gBattleAnimTarget, FALSE, &sprite->x, &sprite->y);
 
             if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-                gBattleAnimArgs[0] = -gBattleAnimArgs[0];
+                cmd->x = -cmd->x;
 
-            sprite->x += gBattleAnimArgs[0];
-            sprite->y += gBattleAnimArgs[1];
+            sprite->x += cmd->x;
+            sprite->y += cmd->y;
         }
 
-        sprite->data[0]++;
+        sprite->sInitialized++;
     }
     else
     {
@@ -896,6 +958,12 @@ static void AnimWaveFromCenterOfTarget(struct Sprite *sprite)
             DestroyAnimSprite(sprite);
     }
 }
+
+#undef sInitialized
+
+#define sAngle     data[5]
+#define sAmplitude data[6]
+#define sBattler   data[7]
 
 // Mist / Smog: fog puffs. First moves in a straight line (InitAnimLinearTranslation) while
 // the callback adds a sine/cos wobble on top; then continues with the wobble callback.
@@ -907,9 +975,11 @@ static void AnimWaveFromCenterOfTarget(struct Sprite *sprite)
 // arg 5: 0 = single target, non-zero = dual targets (average positions; doubles wobble width)
 static void InitSwirlingFogAnim(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[4] == 0)
+    CMD_ARGS(x, y, riseY, duration, onTarget, targetBoth);
+
+    if (cmd->onTarget == 0)
     {
-        if (gBattleAnimArgs[5] == 0)
+        if (cmd->targetBoth == 0)
         {
             InitSpritePosToAnimAttacker(sprite, FALSE);
         }
@@ -917,18 +987,18 @@ static void InitSwirlingFogAnim(struct Sprite *sprite)
         {
             SetAverageBattlerPositions(gBattleAnimAttacker, FALSE, &sprite->x, &sprite->y);
             if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-                sprite->x -= gBattleAnimArgs[0];
+                sprite->x -= cmd->x;
             else
-                sprite->x += gBattleAnimArgs[0];
+                sprite->x += cmd->x;
 
-            sprite->y += gBattleAnimArgs[1];
+            sprite->y += cmd->y;
         }
 
-        sprite->data[7] = gBattleAnimAttacker;
+        sprite->sBattler = gBattleAnimAttacker;
     }
     else
     {
-        if (gBattleAnimArgs[5] == 0)
+        if (cmd->targetBoth == 0)
         {
             InitSpritePosToAnimTarget(sprite, FALSE);
         }
@@ -936,33 +1006,33 @@ static void InitSwirlingFogAnim(struct Sprite *sprite)
         {
             SetAverageBattlerPositions(gBattleAnimTarget, FALSE, &sprite->x, &sprite->y);
             if (GetBattlerSide(gBattleAnimTarget) != B_SIDE_PLAYER)
-                sprite->x -= gBattleAnimArgs[0];
+                sprite->x -= cmd->x;
             else
-                sprite->x += gBattleAnimArgs[0];
+                sprite->x += cmd->x;
 
-            sprite->y += gBattleAnimArgs[1];
+            sprite->y += cmd->y;
         }
 
-        sprite->data[7] = gBattleAnimTarget;
+        sprite->sBattler = gBattleAnimTarget;
     }
 
-    if (gBattleAnimArgs[5] == 0 || !IsDoubleBattle())
-        sprite->data[6] = 0x20;
+    if (cmd->targetBoth == 0 || !IsDoubleBattle())
+        sprite->sAmplitude = 0x20;
     else
-        sprite->data[6] = 0x40;
+        sprite->sAmplitude = 0x40;
 
     if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
         sprite->y += 8;
 
-    sprite->data[0] = gBattleAnimArgs[3];
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = sprite->x;
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = sprite->y + gBattleAnimArgs[2];
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = sprite->x;
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = sprite->y + cmd->riseY;
 
     InitAnimLinearTranslation(sprite);
 
-    sprite->data[5] = 64;
+    sprite->sAngle = 64;
     sprite->callback = AnimSwirlingFogAnim;
     sprite->callback(sprite);
 }
@@ -972,21 +1042,30 @@ static void AnimSwirlingFogAnim(struct Sprite *sprite)
 {
     if (!AnimTranslateLinear(sprite))
     {
-        sprite->x2 += Sin(sprite->data[5], sprite->data[6]);
-        sprite->y2 += Cos(sprite->data[5], -6);
+        sprite->x2 += Sin(sprite->sAngle, sprite->sAmplitude);
+        sprite->y2 += Cos(sprite->sAngle, -6);
 
-        if (sprite->data[5] > 63 && sprite->data[5] < 192)
-            sprite->oam.priority = GetBattlerSpriteBGPriority(sprite->data[7]);
+        if (sprite->sAngle > 63 && sprite->sAngle < 192)
+            sprite->oam.priority = GetBattlerSpriteBGPriority(sprite->sBattler);
         else
-            sprite->oam.priority = GetBattlerSpriteBGPriority(sprite->data[7]) + 1;
+            sprite->oam.priority = GetBattlerSpriteBGPriority(sprite->sBattler) + 1;
 
-        sprite->data[5] = (sprite->data[5] + 3) & 0xFF;
+        sprite->sAngle = (sprite->sAngle + 3) & 0xFF;
     }
     else
     {
         DestroyAnimSprite(sprite);
     }
 }
+
+#undef sAngle
+#undef sAmplitude
+#undef sBattler
+
+#define tBlendIdx   data[9]
+#define tBlendTimer data[10]
+#define tBlend      data[11]
+#define tState      data[12]
 
 // Adds moving foggy overlay. Used by Haze.
 void AnimTask_HazeScrollingFog(u8 taskId)
@@ -1022,41 +1101,41 @@ static void AnimTask_HazeScrollingFog_Step(u8 taskId)
     gBattle_BG1_X += -1;
     gBattle_BG1_Y += 0;
 
-    switch (gTasks[taskId].data[12])
+    switch (gTasks[taskId].tState)
     {
     case 0:
-        if (++gTasks[taskId].data[10] == 4)
+        if (++gTasks[taskId].tBlendTimer == 4)
         {
-            gTasks[taskId].data[10] = 0;
-            gTasks[taskId].data[9]++;
-            gTasks[taskId].data[11] = sHazeBlendAmounts[gTasks[taskId].data[9]];
+            gTasks[taskId].tBlendTimer = 0;
+            gTasks[taskId].tBlendIdx++;
+            gTasks[taskId].tBlend = sHazeBlendAmounts[gTasks[taskId].tBlendIdx];
 
-            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].data[11], 16 - gTasks[taskId].data[11]));
-            if (gTasks[taskId].data[11] == 9)
+            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].tBlend, 16 - gTasks[taskId].tBlend));
+            if (gTasks[taskId].tBlend == 9)
             {
-                gTasks[taskId].data[12]++;
-                gTasks[taskId].data[11] = 0;
+                gTasks[taskId].tState++;
+                gTasks[taskId].tBlend = 0;
             }
         }
         break;
     case 1:
-        if (++gTasks[taskId].data[11] == 0x51)
+        if (++gTasks[taskId].tBlend == 0x51)
         {
-            gTasks[taskId].data[11] = 9;
-            gTasks[taskId].data[12]++;
+            gTasks[taskId].tBlend = 9;
+            gTasks[taskId].tState++;
         }
         break;
     case 2:
-        if (++gTasks[taskId].data[10] == 4)
+        if (++gTasks[taskId].tBlendTimer == 4)
         {
-            gTasks[taskId].data[10] = 0;
-            gTasks[taskId].data[11]--;
+            gTasks[taskId].tBlendTimer = 0;
+            gTasks[taskId].tBlend--;
 
-            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].data[11], 16 - gTasks[taskId].data[11]));
-            if (gTasks[taskId].data[11] == 0)
+            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].tBlend, 16 - gTasks[taskId].tBlend));
+            if (gTasks[taskId].tBlend == 0)
             {
-                gTasks[taskId].data[12]++;
-                gTasks[taskId].data[11] = 0;
+                gTasks[taskId].tState++;
+                gTasks[taskId].tBlend = 0;
             }
         }
         break;
@@ -1064,7 +1143,7 @@ static void AnimTask_HazeScrollingFog_Step(u8 taskId)
         GetBattleAnimBg1Data(&animBg);
         ClearBattleAnimBg(1);
         ClearBattleAnimBg(2);
-        gTasks[taskId].data[12]++;
+        gTasks[taskId].tState++;
         // fall through
     case 4:
         if (!IsContest())
@@ -1080,6 +1159,11 @@ static void AnimTask_HazeScrollingFog_Step(u8 taskId)
     }
 }
 
+#undef tBlendIdx
+#undef tBlendTimer
+#undef tBlend
+#undef tState
+
 // Mist Ball projectile: one frame sets start on the attacker, then TranslateAnimSpriteToTargetMonLocation
 // runs the move to the target. Args 0–5 are consumed there. Arg 5 packs two flags in one u16: low byte
 // picks which target Y coordinate is used; high byte picks whether attacker coords use mon pic offsets.
@@ -1090,6 +1174,12 @@ static void AnimThrowMistBall(struct Sprite *sprite)
     sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
     sprite->callback = TranslateAnimSpriteToTargetMonLocation;
 }
+
+#define tBlendIdx    data[9]
+#define tBlendTimer  data[10]
+#define tBlend       data[11]
+#define tState       data[12]
+#define tScrollSpeed data[15]
 
 // Displays misty background in Mist Ball.
 void AnimTask_MistBallFog(u8 taskId)
@@ -1114,7 +1204,7 @@ void AnimTask_MistBallFog(u8 taskId)
     AnimLoadCompressedBgTilemapHandleContest(&animBg, gBattleAnimFogTilemap, FALSE);
     LoadPalette(&gFogPalette, BG_PLTT_ID(animBg.paletteId), PLTT_SIZE_4BPP);
 
-    gTasks[taskId].data[15] = -1;
+    gTasks[taskId].tScrollSpeed = -1;
     gTasks[taskId].func = AnimTask_MistBallFog_Step;
 }
 
@@ -1122,38 +1212,38 @@ static void AnimTask_MistBallFog_Step(u8 taskId)
 {
     struct BattleAnimBgData animBg;
 
-    gBattle_BG1_X += gTasks[taskId].data[15];
+    gBattle_BG1_X += gTasks[taskId].tScrollSpeed;
     gBattle_BG1_Y += 0;
 
-    switch (gTasks[taskId].data[12])
+    switch (gTasks[taskId].tState)
     {
     case 0:
-        gTasks[taskId].data[9] += 1;
-        gTasks[taskId].data[11] = sMistBlendAmounts[gTasks[taskId].data[9]];
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].data[11], 17 - gTasks[taskId].data[11]));
-        if (gTasks[taskId].data[11] == 5)
+        gTasks[taskId].tBlendIdx += 1;
+        gTasks[taskId].tBlend = sMistBlendAmounts[gTasks[taskId].tBlendIdx];
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].tBlend, 17 - gTasks[taskId].tBlend));
+        if (gTasks[taskId].tBlend == 5)
         {
-            gTasks[taskId].data[12]++;
-            gTasks[taskId].data[11] = 0;
+            gTasks[taskId].tState++;
+            gTasks[taskId].tBlend = 0;
         }
         break;
     case 1:
-        if (++gTasks[taskId].data[11] == 0x51)
+        if (++gTasks[taskId].tBlend == 0x51)
         {
-            gTasks[taskId].data[11] = 5;
-            gTasks[taskId].data[12]++;
+            gTasks[taskId].tBlend = 5;
+            gTasks[taskId].tState++;
         }
         break;
     case 2:
-        if (++gTasks[taskId].data[10] == 4)
+        if (++gTasks[taskId].tBlendTimer == 4)
         {
-            gTasks[taskId].data[10] = 0;
-            gTasks[taskId].data[11] -= 1;
-            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].data[11], 16 - gTasks[taskId].data[11]));
-            if (gTasks[taskId].data[11] == 0)
+            gTasks[taskId].tBlendTimer = 0;
+            gTasks[taskId].tBlend -= 1;
+            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].tBlend, 16 - gTasks[taskId].tBlend));
+            if (gTasks[taskId].tBlend == 0)
             {
-                gTasks[taskId].data[12]++;
-                gTasks[taskId].data[11] = 0;
+                gTasks[taskId].tState++;
+                gTasks[taskId].tBlend = 0;
             }
         }
         break;
@@ -1162,7 +1252,7 @@ static void AnimTask_MistBallFog_Step(u8 taskId)
         ClearBattleAnimBg(1);
         ClearBattleAnimBg(2);
 
-        gTasks[taskId].data[12]++;
+        gTasks[taskId].tState++;
 
         // fall through
     case 4:
@@ -1179,6 +1269,16 @@ static void AnimTask_MistBallFog_Step(u8 taskId)
     }
 }
 
+#undef tBlendIdx
+#undef tBlendTimer
+#undef tBlend
+#undef tState
+#undef tScrollSpeed
+
+#define sAngle            data[5]
+#define sMirrored         data[6] // Moves the angle backwards
+#define sStateAndPriority data[7] // State in the low byte, BG priority above it, bit 15 set if the attacker is left of the target
+
 // Poison Gas purple cloud: straight approach with wobble, then scripted phases in MovePoisonGasCloud.
 // arg 0: timer for first phase (decrements each frame until phase change)
 // arg 1: x offset from attacker start
@@ -1189,44 +1289,46 @@ static void AnimTask_MistBallFog_Step(u8 taskId)
 // arg 7: 0 = target endpoint uses BATTLER_COORD_X / BATTLER_COORD_Y; non-zero uses X_2 / Y pic offset
 static void InitPoisonGasCloudAnim(struct Sprite *sprite)
 {
-    sprite->data[0] = gBattleAnimArgs[0];
+    CMD_ARGS(duration, x, y, targetX, targetY, unused5, unused6, usePicOffsets);
+
+    sprite->sTransl_Duration = cmd->duration;
 
     if (GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) < GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2))
-        sprite->data[7] = 0x8000;
+        sprite->sStateAndPriority = 0x8000;
 
     if (GET_BATTLER_SIDE2(gBattleAnimTarget) == B_SIDE_PLAYER)
     {
-        gBattleAnimArgs[1] = -gBattleAnimArgs[1];
-        gBattleAnimArgs[3] = -gBattleAnimArgs[3];
+        cmd->x = -cmd->x;
+        cmd->targetX = -cmd->targetX;
 
-        if ((sprite->data[7] & 0x8000) && GET_BATTLER_SIDE2(gBattleAnimAttacker) == B_SIDE_PLAYER)
+        if ((sprite->sStateAndPriority & 0x8000) && GET_BATTLER_SIDE2(gBattleAnimAttacker) == B_SIDE_PLAYER)
             sprite->subpriority = gSprites[GetAnimBattlerSpriteId(ANIM_TARGET)].subpriority + 1;
 
-        sprite->data[6] = 1;
+        sprite->sMirrored = 1;
     }
 
     sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    if (gBattleAnimArgs[7])
+    if (cmd->usePicOffsets)
     {
-        sprite->data[1] = sprite->x + gBattleAnimArgs[1];
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + gBattleAnimArgs[3];
-        sprite->data[3] = sprite->y + gBattleAnimArgs[2];
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[4];
-        sprite->data[7] |= GetBattlerSpriteBGPriority(gBattleAnimTarget) << 8;
+        sprite->sTransl_InitX = sprite->x + cmd->x;
+        sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
+        sprite->sTransl_InitY = sprite->y + cmd->y;
+        sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
+        sprite->sStateAndPriority |= GetBattlerSpriteBGPriority(gBattleAnimTarget) << 8;
     }
     else
     {
-        sprite->data[1] = sprite->x + gBattleAnimArgs[1];
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) + gBattleAnimArgs[3];
-        sprite->data[3] = sprite->y + gBattleAnimArgs[2];
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + gBattleAnimArgs[4];
-        sprite->data[7] |= GetBattlerSpriteBGPriority(gBattleAnimTarget) << 8;
+        sprite->sTransl_InitX = sprite->x + cmd->x;
+        sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) + cmd->targetX;
+        sprite->sTransl_InitY = sprite->y + cmd->y;
+        sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + cmd->targetY;
+        sprite->sStateAndPriority |= GetBattlerSpriteBGPriority(gBattleAnimTarget) << 8;
     }
 
     if (IsContest())
     {
-        sprite->data[6] = 1;
+        sprite->sMirrored = 1;
         sprite->subpriority = 0x80;
     }
 
@@ -1236,76 +1338,76 @@ static void InitPoisonGasCloudAnim(struct Sprite *sprite)
 
 static void MovePoisonGasCloud(struct Sprite *sprite)
 {
-    switch (sprite->data[7] & 0xFF)
+    switch (sprite->sStateAndPriority & 0xFF)
     {
     case 0:
         AnimTranslateLinear(sprite);
-        sprite->x2 += Q_24_8_TO_INT(16 * gSineTable[sprite->data[5]]);
-        if (sprite->data[6])
-            sprite->data[5] = (sprite->data[5] - 8) & 0xFF;
+        sprite->x2 += Q_24_8_TO_INT(16 * gSineTable[sprite->sAngle]);
+        if (sprite->sMirrored)
+            sprite->sAngle = (sprite->sAngle - 8) & 0xFF;
         else
-            sprite->data[5] = (sprite->data[5] + 8) & 0xFF;
+            sprite->sAngle = (sprite->sAngle + 8) & 0xFF;
 
-        if (sprite->data[0] <= 0)
+        if (sprite->sTransl_Duration <= 0)
         {
-            sprite->data[0] = 80;
+            sprite->sTransl_Duration = 80;
             sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X);
-            sprite->data[1] = sprite->x;
-            sprite->data[2] = sprite->x;
+            sprite->sTransl_InitX = sprite->x;
+            sprite->sTransl_DestX = sprite->x;
             sprite->y += sprite->y2;
-            sprite->data[3] = sprite->y;
-            sprite->data[4] = sprite->y + 29;
-            sprite->data[7]++;
+            sprite->sTransl_InitY = sprite->y;
+            sprite->sTransl_DestY = sprite->y + 29;
+            sprite->sStateAndPriority++;
             if (IsContest())
-                sprite->data[5] = 80;
+                sprite->sAngle = 80;
             else if (GET_BATTLER_SIDE2(gBattleAnimTarget) != B_SIDE_PLAYER)
-                sprite->data[5] = 204;
+                sprite->sAngle = 204;
             else
-                sprite->data[5] = 80;
+                sprite->sAngle = 80;
 
             sprite->y2 = 0;
-            sprite->x2 = Q_24_8_TO_INT(32 * gSineTable[sprite->data[5]]);
-            sprite->data[5] = (sprite->data[5] + 2) & 0xFF;
+            sprite->x2 = Q_24_8_TO_INT(32 * gSineTable[sprite->sAngle]);
+            sprite->sAngle = (sprite->sAngle + 2) & 0xFF;
             InitAnimLinearTranslation(sprite);
         }
         break;
     case 1:
         AnimTranslateLinear(sprite);
-        sprite->x2 += Q_24_8_TO_INT(32 * gSineTable[sprite->data[5]]);
-        sprite->y2 += Q_24_8_TO_INT(-3 * gSineTable[sprite->data[5] + 0x40]);
+        sprite->x2 += Q_24_8_TO_INT(32 * gSineTable[sprite->sAngle]);
+        sprite->y2 += Q_24_8_TO_INT(-3 * gSineTable[sprite->sAngle + 0x40]);
         if (!IsContest())
         {
-            if (sprite->data[5] > 63 && sprite->data[5] < 192)
-                sprite->oam.priority = sprite->data[7] >> 8;
+            if (sprite->sAngle > 63 && sprite->sAngle < 192)
+                sprite->oam.priority = sprite->sStateAndPriority >> 8;
             else
-                sprite->oam.priority = (sprite->data[7] >> 8) + 1;
+                sprite->oam.priority = (sprite->sStateAndPriority >> 8) + 1;
 
-            sprite->data[5] = (sprite->data[5] + 4) & 0xFF;
+            sprite->sAngle = (sprite->sAngle + 4) & 0xFF;
         }
         else
         {
-            if (sprite->data[5] > 63 && sprite->data[5] < 192)
+            if (sprite->sAngle > 63 && sprite->sAngle < 192)
                 sprite->subpriority = 128;
             else
                 sprite->subpriority = 140;
 
-            sprite->data[5] = (sprite->data[5] - 4) & 0xFF;
+            sprite->sAngle = (sprite->sAngle - 4) & 0xFF;
         }
 
-        if (sprite->data[0] <= 0)
+        if (sprite->sTransl_Duration <= 0)
         {
-            sprite->data[0] = 0x300;
-            sprite->data[1] = sprite->x += sprite->x2;
-            sprite->data[3] = sprite->y += sprite->y2;
-            sprite->data[4] = sprite->y + 4;
+            sprite->sTransl_Speed = 0x300;
+            sprite->sTransl_InitX = sprite->x += sprite->x2;
+            sprite->sTransl_InitY = sprite->y += sprite->y2;
+            sprite->sTransl_DestY = sprite->y + 4;
             if (IsContest())
-                sprite->data[2] = -16;
+                sprite->sTransl_DestX = -16;
             else if (GET_BATTLER_SIDE2(gBattleAnimTarget) != B_SIDE_PLAYER)
-                sprite->data[2] = DISPLAY_WIDTH + 16;
+                sprite->sTransl_DestX = DISPLAY_WIDTH + 16;
             else
-                sprite->data[2] = -16;
+                sprite->sTransl_DestX = -16;
 
-            sprite->data[7]++;
+            sprite->sStateAndPriority++;
             sprite->x2 = sprite->y2 = 0;
             InitAnimLinearTranslationWithSpeed(sprite);
         }
@@ -1325,6 +1427,10 @@ static void MovePoisonGasCloud(struct Sprite *sprite)
         break;
     }
 }
+
+#undef sAngle
+#undef sMirrored
+#undef sStateAndPriority
 
 #define tState             data[0]
 #define tSpriteCount       data[1]
@@ -1405,12 +1511,16 @@ static void AnimTask_Hail2(u8 taskId)
 // Returns TRUE if sprite created.
 static bool8 GenerateHailParticle(u8 hailStructId, u8 affineAnimNum, u8 taskId, u8 c)
 {
+    s16 spriteX, spriteY, battlerX, battlerY;
     u8 id;
-    s16 battlerX, battlerY;
-    s16 spriteX;
     bool8 shouldSpawnImpactEffect = FALSE;
 
-    if (sHailCoordData[hailStructId].type != HAILSTRUCTTYPE_FIXED_POSITION)
+    if (sHailCoordData[hailStructId].type == HAILSTRUCTTYPE_FIXED_POSITION)
+    {
+        battlerX = sHailCoordData[hailStructId].x;
+        battlerY = sHailCoordData[hailStructId].y;
+    }
+    else
     {
         id = GetBattlerAtPosition(sHailCoordData[hailStructId].bPosition);
         if (IsBattlerSpriteVisible(id))
@@ -1436,18 +1546,11 @@ static bool8 GenerateHailParticle(u8 hailStructId, u8 affineAnimNum, u8 taskId, 
             battlerY = sHailCoordData[hailStructId].y;
         }
     }
-    else
-    {
-        battlerX = sHailCoordData[hailStructId].x;
-        battlerY = sHailCoordData[hailStructId].y;
-    }
     spriteX = battlerX - ((battlerY + 8) / 2);
-    id = CreateSprite(&gHailParticleSpriteTemplate, spriteX, -8, 18);
+    spriteY = -8;
+    id = CreateSprite(&gHailParticleSpriteTemplate, spriteX, spriteY, 18);
     if (id == MAX_SPRITES)
-    {
         return FALSE;
-    }
-
     StartSpriteAffineAnim(&gSprites[id], affineAnimNum);
     gSprites[id].sSpawnImpactEffect = shouldSpawnImpactEffect;
     gSprites[id].sTargetX           = battlerX;
@@ -1458,39 +1561,37 @@ static bool8 GenerateHailParticle(u8 hailStructId, u8 affineAnimNum, u8 taskId, 
     return TRUE;
 }
 
+#define sImpactSpriteId data[0] // re-use
+
 static void AnimHailBegin(struct Sprite *sprite)
 {
     sprite->x += 4;
     sprite->y += 8;
-
-    if (sprite->x < sprite->sTargetX && sprite->y < sprite->sTargetY)
-        return;
-
-    if (sprite->sSpawnImpactEffect == 1 && sprite->sAffineAnimNum == 0)
+    if (sprite->x >= sprite->sTargetX || sprite->y >= sprite->sTargetY)
     {
-        sprite->data[0] = CreateSprite(&gIceCrystalHitLargeSpriteTemplate,
-                                sprite->sTargetX, sprite->sTargetY, sprite->subpriority);
-
-        if (sprite->data[0] != MAX_SPRITES)
+        if (sprite->sSpawnImpactEffect == 1 && sprite->sAffineAnimNum == 0)
         {
-            // The sprite template we're using is shared amongst a few other 
-            // places, which make the sprite flicker. That's not what we want 
-            // here, though. Override the callback.
-            gSprites[sprite->data[0]].callback = AnimHailContinue;
-            gSprites[sprite->data[0]].sOwnerTaskId = sprite->sOwnerTaskId;
-            gSprites[sprite->data[0]].sOwnerTaskSpriteCountField = sprite->sOwnerTaskSpriteCountField;
+            sprite->sImpactSpriteId = CreateSprite(&gIceCrystalHitLargeSpriteTemplate,
+                                    sprite->sTargetX, sprite->sTargetY, sprite->subpriority);
+            if (sprite->sImpactSpriteId != MAX_SPRITES)
+            {
+                gSprites[sprite->sImpactSpriteId].callback = AnimHailContinue;
+                gSprites[sprite->sImpactSpriteId].sOwnerTaskId = sprite->sOwnerTaskId;
+                gSprites[sprite->sImpactSpriteId].sOwnerTaskSpriteCountField = sprite->sOwnerTaskSpriteCountField;
+            }
+            FreeOamMatrix(sprite->oam.matrixNum);
+            DestroySprite(sprite);
         }
-
-        FreeOamMatrix(sprite->oam.matrixNum);
-        DestroySprite(sprite);
-    }
-    else
-    {
-        gTasks[sprite->sOwnerTaskId].data[sprite->sOwnerTaskSpriteCountField]--;
-        FreeOamMatrix(sprite->oam.matrixNum);
-        DestroySprite(sprite);
+        else
+        {
+            gTasks[sprite->sOwnerTaskId].data[sprite->sOwnerTaskSpriteCountField]--;
+            FreeOamMatrix(sprite->oam.matrixNum);
+            DestroySprite(sprite);
+        }
     }
 }
+
+#undef sImpactSpriteId
 
 #undef sSpawnImpactEffect
 #undef sTargetX
@@ -1523,6 +1624,8 @@ static void AnimHailContinue(struct Sprite *sprite)
 // arg 5: arc height (negative)
 static void InitIceBallAnim(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY, duration, arcHeight);
+
     u8 animNum = gAnimDisableStructPtr->rolloutTimerStartValue - gAnimDisableStructPtr->rolloutTimer - 1;
 
     if (animNum > 4)
@@ -1531,14 +1634,14 @@ static void InitIceBallAnim(struct Sprite *sprite)
     StartSpriteAffineAnim(sprite, animNum);
     InitSpritePosToAnimAttacker(sprite, TRUE);
 
-    sprite->data[0] = gBattleAnimArgs[4];
+    sprite->sTransl_Duration = cmd->duration;
 
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        gBattleAnimArgs[2] = -gBattleAnimArgs[2];
+        cmd->targetX = -cmd->targetX;
 
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + gBattleAnimArgs[2];
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[3];
-    sprite->data[5] = gBattleAnimArgs[5];
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
+    sprite->sTransl_ArcAmpl = cmd->arcHeight;
 
     InitAnimArcTranslation(sprite);
 
@@ -1556,6 +1659,12 @@ static void AnimThrowIceBall(struct Sprite *sprite)
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
+#define sTimer  data[0]
+#define sSpeedX data[1] // Bit 0 set if moving left
+#define sSpeedY data[2]
+#define sX      data[3] // 8 bits of fraction
+#define sY      data[4] // 8 bits of fraction
+
 // Initializes the particles that scatter at the end of the Ice Ball animation.
 static void InitIceBallParticle(struct Sprite *sprite)
 {
@@ -1570,31 +1679,39 @@ static void InitIceBallParticle(struct Sprite *sprite)
     if (yOffset >= 256)
         yOffset = 256 - yOffset;
 
-    sprite->data[1] = xOffset;
-    sprite->data[2] = yOffset;
+    sprite->sSpeedX = xOffset;
+    sprite->sSpeedY = yOffset;
     sprite->callback = AnimIceBallParticle;
 }
 
 // Animates the particles created by InitIceBallParticle.
 static void AnimIceBallParticle(struct Sprite *sprite)
 {
-    sprite->data[3] += sprite->data[1];
-    sprite->data[4] += sprite->data[2];
+    sprite->sX += sprite->sSpeedX;
+    sprite->sY += sprite->sSpeedY;
 
-    if (sprite->data[1] & 1)
-        sprite->x2 = -(sprite->data[3] >> 8);
+    if (sprite->sSpeedX & 1)
+        sprite->x2 = -(sprite->sX >> 8);
     else
-        sprite->x2 = sprite->data[3] >> 8;
+        sprite->x2 = sprite->sX >> 8;
 
-    sprite->y2 = sprite->data[4] >> 8;
+    sprite->y2 = sprite->sY >> 8;
 
-    if (++sprite->data[0] == 21)
+    if (++sprite->sTimer == 21)
         DestroyAnimSprite(sprite);
 }
 
+#undef sTimer
+#undef sSpeedX
+#undef sSpeedY
+#undef sX
+#undef sY
+
 void AnimTask_GetIceBallCounter(u8 taskId)
 {
-    u8 arg = gBattleAnimArgs[0];
+    CMD_ARGS(argId);
+
+    u8 arg = cmd->argId;
 
     gBattleAnimArgs[arg] = gAnimDisableStructPtr->rolloutTimerStartValue - gAnimDisableStructPtr->rolloutTimer - 1;
     DestroyAnimVisualTask(taskId);

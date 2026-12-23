@@ -1,5 +1,6 @@
 #include "global.h"
 #include "battle_anim.h"
+#include "battle_anim_internal.h"
 #include "random.h"
 #include "scanline_effect.h"
 #include "task.h"
@@ -143,10 +144,10 @@ static void AnimBonemerangProjectile(struct Sprite *sprite)
 {
     sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    sprite->data[0] = 20;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    sprite->data[5] = -40;
+    sprite->sTransl_Duration = 20;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_ArcAmpl = -40;
     InitAnimArcTranslation(sprite);
     sprite->callback = AnimBonemerangProjectile_Step;
 }
@@ -159,10 +160,10 @@ static void AnimBonemerangProjectile_Step(struct Sprite *sprite)
         sprite->y += sprite->y2;
         sprite->y2 = 0;
         sprite->x2 = 0;
-        sprite->data[0] = 20;
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-        sprite->data[5] = 40;
+        sprite->sTransl_Duration = 20;
+        sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+        sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
+        sprite->sTransl_ArcAmpl = 40;
         InitAnimArcTranslation(sprite);
         sprite->callback = AnimBonemerangProjectile_End;
     }
@@ -183,13 +184,15 @@ static void AnimBonemerangProjectile_End(struct Sprite *sprite)
 // arg 4: duration
 static void AnimBoneHitProjectile(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY, duration);
+
     InitSpritePosToAnimTarget(sprite, TRUE);
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        gBattleAnimArgs[2] = -gBattleAnimArgs[2];
+        cmd->targetX = -cmd->targetX;
 
-    sprite->data[0] = gBattleAnimArgs[4];
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + gBattleAnimArgs[2];
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[3];
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
@@ -202,6 +205,8 @@ static void AnimBoneHitProjectile(struct Sprite *sprite)
 // arg 4: target y pixel offset
 static void AnimDirtScatter(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, duration);
+
     u8 targetXPos, targetYPos;
     s16 xOffset, yOffset;
 
@@ -217,12 +222,15 @@ static void AnimDirtScatter(struct Sprite *sprite)
     if (yOffset > 16)
         yOffset = 16 - yOffset;
 
-    sprite->data[0] = gBattleAnimArgs[2];
-    sprite->data[2] = targetXPos + xOffset;
-    sprite->data[4] = targetYPos + yOffset;
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = targetXPos + xOffset;
+    sprite->sTransl_DestY = targetYPos + yOffset;
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
 }
+
+#define sDirectionX data[0] // 1 or -1
+#define sMoveTimer  data[1]
 
 // Moves a particle of dirt in the Mud Sport animation.
 // The dirt can either be rising upward, or falling down.
@@ -231,29 +239,31 @@ static void AnimDirtScatter(struct Sprite *sprite)
 // arg 2: initial y pixel offset
 static void AnimMudSportDirt(struct Sprite *sprite)
 {
+    CMD_ARGS(falling, x, y);
+
     sprite->oam.tileNum++;
-    if (gBattleAnimArgs[0] == 0)
+    if (cmd->falling == 0)
     {
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) + gBattleAnimArgs[1];
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[2];
-        sprite->data[0] = gBattleAnimArgs[1] > 0 ? 1 : -1;
+        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) + cmd->x;
+        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y;
+        sprite->sDirectionX = cmd->x > 0 ? 1 : -1;
         sprite->callback = AnimMudSportDirtRising;
     }
     else
     {
-        sprite->x = gBattleAnimArgs[1];
-        sprite->y = gBattleAnimArgs[2];
-        sprite->y2 = -gBattleAnimArgs[2];
+        sprite->x = cmd->x;
+        sprite->y = cmd->y;
+        sprite->y2 = -cmd->y;
         sprite->callback = AnimMudSportDirtFalling;
     }
 }
 
 static void AnimMudSportDirtRising(struct Sprite *sprite)
 {
-    if (++sprite->data[1] > 1)
+    if (++sprite->sMoveTimer > 1)
     {
-        sprite->data[1] = 0;
-        sprite->x += sprite->data[0];
+        sprite->sMoveTimer = 0;
+        sprite->x += sprite->sDirectionX;
     }
 
     sprite->y -= 4;
@@ -261,35 +271,60 @@ static void AnimMudSportDirtRising(struct Sprite *sprite)
         DestroyAnimSprite(sprite);
 }
 
+#undef sDirectionX
+#undef sMoveTimer
+
+#define sState        data[0]
+#define sFlickerTimer data[1]
+#define sFlickerCount data[2]
+
 static void AnimMudSportDirtFalling(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         sprite->y2 += 4;
         if (sprite->y2 >= 0)
         {
             sprite->y2 = 0;
-            sprite->data[0]++;
+            sprite->sState++;
         }
         break;
     case 1:
-        if (++sprite->data[1] > 0)
+        if (++sprite->sFlickerTimer > 0)
         {
-            sprite->data[1] = 0;
+            sprite->sFlickerTimer = 0;
             sprite->invisible ^= 1;
-            if (++sprite->data[2] == 10)
+            if (++sprite->sFlickerCount == 10)
                 DestroyAnimSprite(sprite);
         }
         break;
     }
 }
 
+#undef sState
+#undef sFlickerTimer
+#undef sFlickerCount
+
+#define tState          data[0]
+#define tSinIndex       data[2]
+#define tDepth          data[3]
+#define tTimer          data[4]
+#define tOffsetY        data[5]
+#define tSpriteId       data[10]
+#define tBgPriorityRank data[11]
+#define tBgX            data[12]
+#define tBgY            data[13]
+#define tScanlineTop    data[14]
+#define tScanlineBottom data[15]
+
 void AnimTask_DigDownMovement(u8 taskId)
 {
+    CMD_ARGS(stage);
+
     struct Task *task = &gTasks[taskId];
 
-    if (gBattleAnimArgs[0] == FALSE)
+    if (cmd->stage == FALSE)
         task->func = AnimTask_DigBounceMovement;
     else
         task->func = AnimTask_DigEndBounceMovementSetInvisible;
@@ -302,68 +337,68 @@ static void AnimTask_DigBounceMovement(u8 taskId)
     u8 y;
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        task->data[10] = GetAnimBattlerSpriteId(ANIM_ATTACKER);
-        task->data[11] = GetBattlerSpriteBGPriorityRank(gBattleAnimAttacker);
-        if (task->data[11] == 1)
+        task->tSpriteId = GetAnimBattlerSpriteId(ANIM_ATTACKER);
+        task->tBgPriorityRank = GetBattlerSpriteBGPriorityRank(gBattleAnimAttacker);
+        if (task->tBgPriorityRank == 1)
         {
-            task->data[12] = gBattle_BG1_X;
-            task->data[13] = gBattle_BG1_Y;
+            task->tBgX = gBattle_BG1_X;
+            task->tBgY = gBattle_BG1_Y;
         }
         else
         {
-            task->data[12] = gBattle_BG2_X;
-            task->data[13] = gBattle_BG2_Y;
+            task->tBgX = gBattle_BG2_X;
+            task->tBgY = gBattle_BG2_Y;
         }
 
         y = GetBattlerYCoordWithElevation(gBattleAnimAttacker);
-        task->data[14] = y - 32;
-        task->data[15] = y + 32;
-        if (task->data[14] < 0)
-            task->data[14] = 0;
+        task->tScanlineTop = y - 32;
+        task->tScanlineBottom = y + 32;
+        if (task->tScanlineTop < 0)
+            task->tScanlineTop = 0;
 
-        gSprites[task->data[10]].invisible = TRUE;
-        task->data[0]++;
+        gSprites[task->tSpriteId].invisible = TRUE;
+        task->tState++;
         break;
     case 1:
-        SetDigScanlineEffect(task->data[11], task->data[14], task->data[15]);
-        task->data[0]++;
+        SetDigScanlineEffect(task->tBgPriorityRank, task->tScanlineTop, task->tScanlineBottom);
+        task->tState++;
         break;
     case 2:
-        task->data[2] = (task->data[2] + 6) & 0x7F;
-        if (++task->data[4] > 2)
+        task->tSinIndex = (task->tSinIndex + 6) & 0x7F;
+        if (++task->tTimer > 2)
         {
-            task->data[4] = 0;
-            task->data[3]++;
+            task->tTimer = 0;
+            task->tDepth++;
         }
 
-        task->data[5] = task->data[3] + (gSineTable[task->data[2]] >> 4);
-        if (task->data[11] == 1)
-            gBattle_BG1_Y = task->data[13] - task->data[5];
+        task->tOffsetY = task->tDepth + (gSineTable[task->tSinIndex] >> 4);
+        if (task->tBgPriorityRank == 1)
+            gBattle_BG1_Y = task->tBgY - task->tOffsetY;
         else
-            gBattle_BG2_Y = task->data[13] - task->data[5];
+            gBattle_BG2_Y = task->tBgY - task->tOffsetY;
 
-        if (task->data[5] > 63)
+        if (task->tOffsetY > 63)
         {
-            task->data[5] = 120 - task->data[14];
-            if (task->data[11] == 1)
-                gBattle_BG1_Y = task->data[13] - task->data[5];
+            task->tOffsetY = 120 - task->tScanlineTop;
+            if (task->tBgPriorityRank == 1)
+                gBattle_BG1_Y = task->tBgY - task->tOffsetY;
             else
-                gBattle_BG2_Y = task->data[13] - task->data[5];
+                gBattle_BG2_Y = task->tBgY - task->tOffsetY;
 
-            gSprites[task->data[10]].x2 = DISPLAY_WIDTH + 32 - gSprites[task->data[10]].x;
-            task->data[0]++;
+            gSprites[task->tSpriteId].x2 = DISPLAY_WIDTH + 32 - gSprites[task->tSpriteId].x;
+            task->tState++;
         }
         break;
     case 3:
         gScanlineEffect.state = 3;
-        task->data[0]++;
+        task->tState++;
         break;
     case 4:
         DestroyAnimVisualTask(taskId);
-        gSprites[task->data[10]].invisible = TRUE;
+        gSprites[task->tSpriteId].invisible = TRUE;
         break;
     }
 }
@@ -385,9 +420,11 @@ static void AnimTask_DigEndBounceMovementSetInvisible(u8 taskId)
 
 void AnimTask_DigUpMovement(u8 taskId)
 {
+    CMD_ARGS(stage);
+
     struct Task *task = &gTasks[taskId];
 
-    if (gBattleAnimArgs[0] == FALSE)
+    if (cmd->stage == FALSE)
         task->func = AnimTask_DigSetVisibleUnderground;
     else
         task->func = AnimTask_DigRiseUpFromHole;
@@ -399,14 +436,14 @@ static void AnimTask_DigSetVisibleUnderground(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        task->data[10] = GetAnimBattlerSpriteId(ANIM_ATTACKER);
-        gSprites[task->data[10]].invisible = FALSE;
-        gSprites[task->data[10]].x2 = 0;
-        gSprites[task->data[10]].y2 = DISPLAY_HEIGHT - gSprites[task->data[10]].y;
-        task->data[0]++;
+        task->tSpriteId = GetAnimBattlerSpriteId(ANIM_ATTACKER);
+        gSprites[task->tSpriteId].invisible = FALSE;
+        gSprites[task->tSpriteId].x2 = 0;
+        gSprites[task->tSpriteId].y2 = DISPLAY_HEIGHT - gSprites[task->tSpriteId].y;
+        task->tState++;
         break;
     case 1:
         DestroyAnimVisualTask(taskId);
@@ -418,35 +455,35 @@ static void AnimTask_DigRiseUpFromHole(u8 taskId)
     u8 y;
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        task->data[10] = GetAnimBattlerSpriteId(ANIM_ATTACKER);
-        task->data[11] = GetBattlerSpriteBGPriorityRank(gBattleAnimAttacker);
-        if (task->data[11] == 1)
-            task->data[12] = gBattle_BG1_X;
+        task->tSpriteId = GetAnimBattlerSpriteId(ANIM_ATTACKER);
+        task->tBgPriorityRank = GetBattlerSpriteBGPriorityRank(gBattleAnimAttacker);
+        if (task->tBgPriorityRank == 1)
+            task->tBgX = gBattle_BG1_X;
         else
-            task->data[12] = gBattle_BG2_X;
+            task->tBgX = gBattle_BG2_X;
 
         y = GetBattlerYCoordWithElevation(gBattleAnimAttacker);
-task->data[14] = y - 32;
-task->data[15] = y + 32;
-        task->data[0]++;
+task->tScanlineTop = y - 32;
+task->tScanlineBottom = y + 32;
+        task->tState++;
         break;
     case 1:
-        SetDigScanlineEffect(task->data[11], 0, task->data[15]);
-        task->data[0]++;
+        SetDigScanlineEffect(task->tBgPriorityRank, 0, task->tScanlineBottom);
+        task->tState++;
         break;
     case 2:
-        gSprites[task->data[10]].y2 = 96;
-        task->data[0]++;
+        gSprites[task->tSpriteId].y2 = 96;
+        task->tState++;
         break;
     case 3:
-        gSprites[task->data[10]].y2 -= 8;
-        if (gSprites[task->data[10]].y2 == 0)
+        gSprites[task->tSpriteId].y2 -= 8;
+        if (gSprites[task->tSpriteId].y2 == 0)
         {
             gScanlineEffect.state = 3;
-            task->data[0]++;
+            task->tState++;
         }
         break;
     case 4:
@@ -454,6 +491,18 @@ task->data[15] = y + 32;
         break;
     }
 }
+
+#undef tState
+#undef tSinIndex
+#undef tDepth
+#undef tTimer
+#undef tOffsetY
+#undef tSpriteId
+#undef tBgPriorityRank
+#undef tBgX
+#undef tBgY
+#undef tScanlineTop
+#undef tScanlineBottom
 
 static void SetDigScanlineEffect(u8 useBG1, s16 y, s16 endY)
 {
@@ -474,11 +523,10 @@ static void SetDigScanlineEffect(u8 useBG1, s16 y, s16 endY)
     if (y < 0)
         y = 0;
 
-    while (y < endY)
+    for (; y < endY; y++)
     {
         gScanlineEffectRegBuffers[0][y] = bgX;
         gScanlineEffectRegBuffers[1][y] = bgX;
-        y++;
     }
 
     while (y < DISPLAY_HEIGHT)
@@ -503,27 +551,29 @@ static void SetDigScanlineEffect(u8 useBG1, s16 y, s16 endY)
 // arg 5: duration
 void AnimDirtPlumeParticle(struct Sprite *sprite)
 {
+    CMD_ARGS(relativeTo, rightSide, targetX, targetY, arcAmplitude, duration);
+
     u16 battler; // Should be u8.
     s16 xOffset;
 
-    if (gBattleAnimArgs[0] == 0)
+    if (cmd->relativeTo == 0)
         battler = gBattleAnimAttacker;
     else
         battler = gBattleAnimTarget;
 
     xOffset = 24;
-    if (gBattleAnimArgs[1] == 1)
+    if (cmd->rightSide == 1)
     {
         xOffset *= -1;
-        gBattleAnimArgs[2] *= -1;
+        cmd->targetX *= -1;
     }
 
     sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2) + xOffset;
     sprite->y = GetBattlerYCoordWithElevation(battler) + 30;
-    sprite->data[0] = gBattleAnimArgs[5];
-    sprite->data[2] = sprite->x + gBattleAnimArgs[2];
-    sprite->data[4] = sprite->y + gBattleAnimArgs[3];
-    sprite->data[5] = gBattleAnimArgs[4];
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = sprite->x + cmd->targetX;
+    sprite->sTransl_DestY = sprite->y + cmd->targetY;
+    sprite->sTransl_ArcAmpl = cmd->arcAmplitude;
     InitAnimArcTranslation(sprite);
     sprite->callback = AnimDirtPlumeParticle_Step;
 }
@@ -542,18 +592,20 @@ static void AnimDirtPlumeParticle_Step(struct Sprite *sprite)
 // arg 2: duration
 static void AnimDigDirtMound(struct Sprite *sprite)
 {
+    CMD_ARGS(relativeTo, rightHalf, duration);
+
     u8 battler;
 
-    if (gBattleAnimArgs[0] == 0)
+    if (cmd->relativeTo == 0)
         battler = gBattleAnimAttacker;
     else
         battler = gBattleAnimTarget;
 
-    sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X) - 16 + (gBattleAnimArgs[1] * 32);
+    sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X) - 16 + (cmd->rightHalf * 32);
     sprite->y = GetBattlerYCoordWithElevation(battler) + 32;
-    sprite->oam.tileNum += gBattleAnimArgs[1] * 8;
+    sprite->oam.tileNum += cmd->rightHalf * 8;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-    sprite->data[0] = gBattleAnimArgs[2];
+    sprite->sWait_Duration = cmd->duration;
     sprite->callback = WaitAnimForDuration;
 }
 
@@ -574,22 +626,23 @@ static void AnimDigDirtMound(struct Sprite *sprite)
 // arg2: Length of time to shake for
 void AnimTask_HorizontalShake(u8 taskId)
 {
-    u16 i;
+    CMD_ARGS(battlerSelector, intensity, duration);
+
     struct Task *task = &gTasks[taskId];
 
-    if (gBattleAnimArgs[1] != 0)
-        task->tHorizOffset = task->tInitHorizOffset = gBattleAnimArgs[1] + 3;
-    else
-        task->tHorizOffset = task->tInitHorizOffset = (gAnimMovePower / 10) + 3;
-
-    task->tMaxTime = gBattleAnimArgs[2];
-    switch (gBattleAnimArgs[0])
+    task->tInitHorizOffset = 3 + (cmd->intensity ? cmd->intensity : gAnimMovePower / 10);
+    task->tHorizOffset = task->tInitHorizOffset;
+    task->tMaxTime = cmd->duration;
+    switch (cmd->battlerSelector)
     {
     case MAX_BATTLERS_COUNT + 1: // Shake platforms
         task->tInitialX = gBattle_BG3_X;
         task->func = AnimTask_ShakePlatforms;
         break;
     case MAX_BATTLERS_COUNT: // Shake all battlers
+    {
+        u16 i;
+
         task->tNumBattlers = 0;
         for (i = 0; i < MAX_BATTLERS_COUNT; i++)
         {
@@ -601,17 +654,16 @@ void AnimTask_HorizontalShake(u8 taskId)
         }
         task->func = AnimTask_ShakeBattlers;
         break;
+    }
     default: // Shake specific battler
-        task->tbattlerSpriteIds(0) = GetAnimBattlerSpriteId(gBattleAnimArgs[0]);
+        task->tbattlerSpriteIds(0) = GetAnimBattlerSpriteId(cmd->battlerSelector);
         if (task->tbattlerSpriteIds(0) == SPRITE_NONE)
         {
             DestroyAnimVisualTask(taskId);
+            return;
         }
-        else
-        {
-            task->tNumBattlers = 1;
-            task->func = AnimTask_ShakeBattlers;
-        }
+        task->tNumBattlers = 1;
+        task->func = AnimTask_ShakeBattlers;
         break;
     }
 }
@@ -741,20 +793,26 @@ void AnimTask_IsPowerOver99(u8 taskId)
     DestroyAnimVisualTask(taskId);
 }
 
+#define tBgX      data[1]
+#define tBgY      data[2]
+#define tEndValue data[3]
+
 void AnimTask_PositionFissureBgOnBattler(u8 taskId)
 {
-    struct Task *newTask;
-    u8 battler = (gBattleAnimArgs[0] & ANIM_TARGET) ? gBattleAnimTarget : gBattleAnimAttacker;
+    CMD_ARGS(battler, taskPriority, endValue);
 
-    if (gBattleAnimArgs[0] > ANIM_TARGET)
+    struct Task *newTask;
+    u8 battler = (cmd->battler & ANIM_TARGET) ? gBattleAnimTarget : gBattleAnimAttacker;
+
+    if (cmd->battler > ANIM_TARGET)
         battler = BATTLE_PARTNER(battler);
 
-    newTask = &gTasks[CreateTask(WaitForFissureCompletion, gBattleAnimArgs[1])];
-    newTask->data[1] = (32 - GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2)) & 0x1FF;
-    newTask->data[2] = (64 - GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET)) & 0xFF;
-    gBattle_BG3_X = newTask->data[1];
-    gBattle_BG3_Y = newTask->data[2];
-    newTask->data[3] = gBattleAnimArgs[2];
+    newTask = &gTasks[CreateTask(WaitForFissureCompletion, cmd->taskPriority)];
+    newTask->tBgX = (32 - GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2)) & 0x1FF;
+    newTask->tBgY = (64 - GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET)) & 0xFF;
+    gBattle_BG3_X = newTask->tBgX;
+    gBattle_BG3_Y = newTask->tBgY;
+    newTask->tEndValue = cmd->endValue;
     DestroyAnimVisualTask(taskId);
 }
 
@@ -764,7 +822,7 @@ static void WaitForFissureCompletion(u8 taskId)
 
     // Holds the BG3 offsets until gBattleAnimArgs[7]
     // is set to a special terminator value.
-    if (gBattleAnimArgs[7] == task->data[3])
+    if (gBattleAnimArgs[7] == task->tEndValue)
     {
         gBattle_BG3_X = 0;
         gBattle_BG3_Y = 0;
@@ -772,7 +830,11 @@ static void WaitForFissureCompletion(u8 taskId)
     }
     else
     {
-        gBattle_BG3_X = task->data[1];
-        gBattle_BG3_Y = task->data[2];
+        gBattle_BG3_X = task->tBgX;
+        gBattle_BG3_Y = task->tBgY;
     }
 }
+
+#undef tBgX
+#undef tBgY
+#undef tEndValue

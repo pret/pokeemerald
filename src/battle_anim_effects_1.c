@@ -71,92 +71,13 @@ static void AnimFlyingParticle(struct Sprite *);
 static void AnimFlyingParticle_Step(struct Sprite *);
 static void AnimNeedleArmSpike(struct Sprite *);
 static void AnimNeedleArmSpike_Step(struct Sprite *);
-static void AnimSlidingHit(struct Sprite *);
-static void AnimWhipHit(struct Sprite *);
-static void AnimFlickeringPunch(struct Sprite *);
-static void AnimCuttingSlice(struct Sprite *);
-static void AnimAirCutterSlice(struct Sprite *);
-static void AnimSlice_Step(struct Sprite *);
-static void AnimCirclingMusicNote(struct Sprite *);
-static void AnimCirclingMusicNote_Step(struct Sprite *);
-static void AnimProtect(struct Sprite *);
-static void AnimProtect_Step(struct Sprite *);
-static void AnimMilkBottle(struct Sprite *);
-static void AnimMilkBottle_Step1(struct Sprite *);
-static void AnimMilkBottle_Step2(struct Sprite *, int, int);
-static void AnimGrantingStars(struct Sprite *);
-static void AnimSparklingStars(struct Sprite *);
-static void AnimBubbleBurst(struct Sprite *);
-static void AnimBubbleBurst_Step(struct Sprite *);
-static void AnimSleepLetterZ(struct Sprite *);
-static void AnimSleepLetterZ_Step(struct Sprite *);
-static void AnimLockOnTarget(struct Sprite *);
-static void AnimLockOnTarget_Step1(struct Sprite *);
-static void AnimLockOnTarget_Step2(struct Sprite *);
-static void AnimLockOnTarget_Step3(struct Sprite *);
-static void AnimLockOnTarget_Step4(struct Sprite *);
-static void AnimLockOnTarget_Step5(struct Sprite *);
-static void AnimLockOnTarget_Step6(struct Sprite *);
-static void AnimLockOnMoveTarget(struct Sprite *);
-static void AnimBowMon(struct Sprite *);
-static void AnimBowMon_Step1(struct Sprite *);
-static void AnimBowMon_Step1_Callback(struct Sprite *);
-static void AnimBowMon_Step2(struct Sprite *);
-static void AnimBowMon_Step3(struct Sprite *);
-static void AnimBowMon_Step4(struct Sprite *);
-static void AnimBowMon_Step3_Callback(struct Sprite *);
-static void AnimTipMon(struct Sprite *);
-static void AnimTipMon_Step(struct Sprite *);
-static void AnimSlashSlice(struct Sprite *);
-static void AnimFalseSwipeSlice(struct Sprite *);
-static void AnimFalseSwipeSlice_Step1(struct Sprite *);
-static void AnimFalseSwipeSlice_Step2(struct Sprite *);
-static void AnimFalseSwipeSlice_Step3(struct Sprite *);
-static void AnimFalseSwipePositionedSlice(struct Sprite *);
-static void AnimEndureEnergy(struct Sprite *);
-static void AnimEndureEnergy_Step(struct Sprite *);
-static void AnimSharpenSphere(struct Sprite *);
-static void AnimSharpenSphere_Step(struct Sprite *);
-static void AnimConversion(struct Sprite *);
-static void AnimConversion2(struct Sprite *);
-static void AnimConversion2_Step(struct Sprite *);
-static void AnimMoon(struct Sprite *);
-static void AnimMoon_Step(struct Sprite *);
-static void AnimMoonlightSparkle(struct Sprite *);
-static void AnimMoonlightSparkle_Step(struct Sprite *);
-static void AnimHornHit(struct Sprite *);
-static void AnimHornHit_Step(struct Sprite *);
-static void AnimSuperFang(struct Sprite *);
-static void AnimWavyMusicNotes(struct Sprite *);
-static void AnimWavyMusicNotes_Step(struct Sprite *);
-static void AnimWavyMusicNotes_CalcVelocity(s16, s16, s16 *, s16 *, s8);
-static void AnimFlyingMusicNotes(struct Sprite *);
-static void AnimFlyingMusicNotes_Step(struct Sprite *);
-static void AnimBellyDrumHand(struct Sprite *);
-static void AnimSlowFlyingMusicNotes(struct Sprite *);
-static void AnimSlowFlyingMusicNotes_Step(struct Sprite *);
-static void AnimThoughtBubble(struct Sprite *);
-static void AnimThoughtBubble_Step(struct Sprite *);
-static void AnimMetronomeFinger(struct Sprite *);
-static void AnimMetronomeFinger_Step(struct Sprite *);
-static void AnimFollowMeFinger(struct Sprite *);
-static void AnimFollowMeFinger_Step1(struct Sprite *);
-static void AnimFollowMeFinger_Step2(struct Sprite *);
-static void AnimTauntFinger(struct Sprite *);
-static void AnimTauntFinger_Step1(struct Sprite *);
-static void AnimTauntFinger_Step2(struct Sprite *);
 static void AnimMoveTwisterParticle_Step(struct Sprite *);
-static void AnimTask_MoonlightEndFade_Step(u8 taskId);
 static void AnimTask_LeafBlade_Step(u8);
 static void AnimTask_DuplicateAndShrinkToPos_Step1(u8);
 static void AnimTask_DuplicateAndShrinkToPos_Step2(u8);
 static s16 LeafBladeGetPosFactor(struct Sprite *);
 static void AnimTask_LeafBlade_Step2(struct Task *, u8);
 static void AnimTask_LeafBlade_Step2_Callback(struct Sprite *);
-static void AnimTask_SkullBashPositionSet(u8);
-static void AnimTask_SkullBashPositionReset(u8);
-static void AnimTask_DoubleTeam_Step(u8);
-static void AnimDoubleTeam(struct Sprite *);
 
 const union AnimCmd gPowderParticlesAnimCmds[] =
 {
@@ -1066,1129 +987,12 @@ const struct SpriteTemplate gNeedleArmSpikeSpriteTemplate =
     .callback = AnimNeedleArmSpike,
 };
 
-static const union AnimCmd sAnim_Whip[] =
-{
-    ANIMCMD_FRAME(64, 3),
-    ANIMCMD_FRAME(80, 3),
-    ANIMCMD_FRAME(96, 3),
-    ANIMCMD_FRAME(112, 6),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_Whip_Flipped[] =
-{
-    ANIMCMD_FRAME(64, 3, .hFlip = TRUE),
-    ANIMCMD_FRAME(80, 3, .hFlip = TRUE),
-    ANIMCMD_FRAME(96, 3, .hFlip = TRUE),
-    ANIMCMD_FRAME(112, 6, .hFlip = TRUE),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd *const sAnims_Whip[] =
-{
-    sAnim_Whip,
-    sAnim_Whip_Flipped,
-};
-
-const struct SpriteTemplate gSlamHitSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_SLAM_HIT,
-    .paletteTag = ANIM_TAG_SLAM_HIT,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = sAnims_Whip,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimWhipHit,
-};
-
-const struct SpriteTemplate gVineWhipSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_WHIP_HIT,
-    .paletteTag = ANIM_TAG_WHIP_HIT,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = sAnims_Whip,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimWhipHit,
-};
-
-static const union AnimCmd sAnim_SlidingHit[] =
-{
-    ANIMCMD_FRAME(0, 4),
-    ANIMCMD_FRAME(16, 4),
-    ANIMCMD_FRAME(32, 4),
-    ANIMCMD_FRAME(48, 4),
-    ANIMCMD_FRAME(64, 5),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd *const sAnims_SlidingHit[] =
-{
-    sAnim_SlidingHit,
-};
-
-// Unused
-static const struct SpriteTemplate sSlidingHit1SpriteTemplate =
-{
-    .tileTag = ANIM_TAG_HIT,
-    .paletteTag = ANIM_TAG_HIT,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = sAnims_SlidingHit,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimSlidingHit,
-};
-
-// Unused
-static const struct SpriteTemplate sSlidingHit2SpriteTemplate =
-{
-    .tileTag = ANIM_TAG_HIT_2,
-    .paletteTag = ANIM_TAG_HIT_2,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = sAnims_SlidingHit,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimSlidingHit,
-};
-
-static const union AffineAnimCmd sAffineAnim_FlickeringPunch_Normal[] = {
-    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd sAffineAnim_FlickeringPunch_TurnedTopLeft[] = {
-    AFFINEANIMCMD_FRAME(256, 256, 32, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd sAffineAnim_FlickeringPunch_TurnedLeft[] = {
-    AFFINEANIMCMD_FRAME(256, 256, 64, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd sAffineAnim_FlickeringPunch_TurnedBottomLeft[] = {
-    AFFINEANIMCMD_FRAME(256, 256, 96, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd sAffineAnim_FlickeringPunch_UpsideDown[] = {
-    AFFINEANIMCMD_FRAME(256, 256, -128, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd sAffineAnim_FlickeringPunch_TurnedBottomRight[] = {
-    AFFINEANIMCMD_FRAME(256, 256, -96, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd sAffineAnim_FlickeringPunch_TurnedRight[] = {
-    AFFINEANIMCMD_FRAME(256, 256, -64, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd sAffineAnim_FlickeringPunch_TurnedTopRight[] = {
-    AFFINEANIMCMD_FRAME(256, 256, -32, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd *const sAffineAnims_FlickeringPunch[] = {
-    sAffineAnim_FlickeringPunch_Normal,
-    sAffineAnim_FlickeringPunch_TurnedTopLeft,
-    sAffineAnim_FlickeringPunch_TurnedLeft,
-    sAffineAnim_FlickeringPunch_TurnedBottomLeft,
-    sAffineAnim_FlickeringPunch_UpsideDown,
-    sAffineAnim_FlickeringPunch_TurnedBottomRight,
-    sAffineAnim_FlickeringPunch_TurnedRight,
-    sAffineAnim_FlickeringPunch_TurnedTopRight,
-};
-
-// Unused
-static const struct SpriteTemplate sFlickeringPunchSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_HANDS_AND_FEET,
-    .paletteTag = ANIM_TAG_HANDS_AND_FEET,
-    .oam = &gOamData_AffineNormal_ObjNormal_32x32,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = sAffineAnims_FlickeringPunch,
-    .callback = AnimFlickeringPunch,
-};
-
-const union AnimCmd gCuttingSliceAnimCmds[] =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_FRAME(16, 5),
-    ANIMCMD_FRAME(32, 5),
-    ANIMCMD_FRAME(48, 5),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gCuttingSliceAnimTable[] =
-{
-    gCuttingSliceAnimCmds,
-};
-
-const struct SpriteTemplate gCuttingSliceSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_CUT,
-    .paletteTag = ANIM_TAG_CUT,
-    .oam = &gOamData_AffineOff_ObjBlend_32x32,
-    .anims = gCuttingSliceAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimCuttingSlice,
-};
-
-const struct SpriteTemplate gAirCutterSliceSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_CUT,
-    .paletteTag = ANIM_TAG_CUT,
-    .oam = &gOamData_AffineOff_ObjBlend_32x32,
-    .anims = gCuttingSliceAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimAirCutterSlice,
-};
-
-static const union AnimCmd sAnim_CirclingMusicNote_Eighth[] =
-{
-    ANIMCMD_FRAME(0, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_CirclingMusicNote_BeamedEighth[] =
-{
-    ANIMCMD_FRAME(4, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_CirclingMusicNote_SlantedBeamedEighth[] =
-{
-    ANIMCMD_FRAME(8, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_CirclingMusicNote_Quarter[] =
-{
-    ANIMCMD_FRAME(12, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_CirclingMusicNote_QuarterRest[] =
-{
-    ANIMCMD_FRAME(16, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_CirclingMusicNote_EighthRest[] =
-{
-    ANIMCMD_FRAME(20, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_CirclingMusicNote_Eighth_Flipped[] =
-{
-    ANIMCMD_FRAME(0, 1, .vFlip = TRUE),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_CirclingMusicNote_BeamedEighth_Flipped[] =
-{
-    ANIMCMD_FRAME(4, 1, .vFlip = TRUE),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_CirclingMusicNote_SlantedBeamedEighth_Flipped[] =
-{
-    ANIMCMD_FRAME(8, 1, .vFlip = TRUE),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_CirclingMusicNote_Quarter_Flipped[] =
-{
-    ANIMCMD_FRAME(12, 1, .vFlip = TRUE),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd *const sAnims_CirclingMusicNote[] =
-{
-    sAnim_CirclingMusicNote_Eighth,
-    sAnim_CirclingMusicNote_BeamedEighth,
-    sAnim_CirclingMusicNote_SlantedBeamedEighth,
-    sAnim_CirclingMusicNote_Quarter,
-    sAnim_CirclingMusicNote_QuarterRest,
-    sAnim_CirclingMusicNote_EighthRest,
-    sAnim_CirclingMusicNote_Eighth_Flipped,
-    sAnim_CirclingMusicNote_BeamedEighth_Flipped,
-    sAnim_CirclingMusicNote_SlantedBeamedEighth_Flipped,
-    sAnim_CirclingMusicNote_Quarter_Flipped,
-};
-
-// Unused
-static const struct SpriteTemplate sCirclingMusicNoteSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_MUSIC_NOTES,
-    .paletteTag = ANIM_TAG_MUSIC_NOTES,
-    .oam = &gOamData_AffineOff_ObjNormal_16x16,
-    .anims = sAnims_CirclingMusicNote,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimCirclingMusicNote,
-};
-
-const struct SpriteTemplate gProtectSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_PROTECT,
-    .paletteTag = ANIM_TAG_PROTECT,
-    .oam = &gOamData_AffineOff_ObjBlend_64x64,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimProtect,
-};
-
-const union AffineAnimCmd gMilkBottleAffineAnimCmds1[] =
-{
-    AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_END,
-};
-
-const union AffineAnimCmd gMilkBottleAffineAnimCmds2[] =
-{
-    AFFINEANIMCMD_FRAME(0x0, 0x0, 2, 12),
-    AFFINEANIMCMD_FRAME(0x0, 0x0, 0, 6),
-    AFFINEANIMCMD_FRAME(0x0, 0x0, -2, 24),
-    AFFINEANIMCMD_FRAME(0x0, 0x0, 0, 6),
-    AFFINEANIMCMD_FRAME(0x0, 0x0, 2, 12),
-    AFFINEANIMCMD_JUMP(0),
-};
-
-const union AffineAnimCmd *const gMilkBottleAffineAnimTable[] =
-{
-    gMilkBottleAffineAnimCmds1,
-    gMilkBottleAffineAnimCmds2,
-};
-
-const struct SpriteTemplate gMilkBottleSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_MILK_BOTTLE,
-    .paletteTag = ANIM_TAG_MILK_BOTTLE,
-    .oam = &gOamData_AffineNormal_ObjBlend_32x32,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gMilkBottleAffineAnimTable,
-    .callback = AnimMilkBottle,
-};
-
-const union AnimCmd gGrantingStarsAnimCmds[] =
-{
-    ANIMCMD_FRAME(0, 7),
-    ANIMCMD_FRAME(16, 7),
-    ANIMCMD_FRAME(32, 7),
-    ANIMCMD_FRAME(48, 7),
-    ANIMCMD_FRAME(64, 7),
-    ANIMCMD_FRAME(80, 7),
-    ANIMCMD_FRAME(96, 7),
-    ANIMCMD_FRAME(112, 7),
-    ANIMCMD_JUMP(0),
-};
-
-const union AnimCmd *const gGrantingStarsAnimTable[] =
-{
-    gGrantingStarsAnimCmds,
-};
-
-const struct SpriteTemplate gGrantingStarsSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_SPARKLE_2,
-    .paletteTag = ANIM_TAG_SPARKLE_2,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gGrantingStarsAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimGrantingStars,
-};
-
-const struct SpriteTemplate gSparklingStarsSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_SPARKLE_2,
-    .paletteTag = ANIM_TAG_SPARKLE_2,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gGrantingStarsAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimSparklingStars,
-};
-
-static const union AnimCmd sAnim_BubbleBurst[] =
-{
-    ANIMCMD_FRAME(0, 10),
-    ANIMCMD_FRAME(4, 10),
-    ANIMCMD_FRAME(8, 10),
-    ANIMCMD_FRAME(12, 10),
-    ANIMCMD_FRAME(16, 26),
-    ANIMCMD_FRAME(16, 5),
-    ANIMCMD_FRAME(20, 5),
-    ANIMCMD_FRAME(24, 15),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sAnim_BubbleBurst_Flipped[] =
-{
-    ANIMCMD_FRAME(0, 10, .hFlip = TRUE),
-    ANIMCMD_FRAME(4, 10, .hFlip = TRUE),
-    ANIMCMD_FRAME(8, 10, .hFlip = TRUE),
-    ANIMCMD_FRAME(12, 10, .hFlip = TRUE),
-    ANIMCMD_FRAME(16, 26, .hFlip = TRUE),
-    ANIMCMD_FRAME(16, 5, .hFlip = TRUE),
-    ANIMCMD_FRAME(20, 5, .hFlip = TRUE),
-    ANIMCMD_FRAME(24, 15, .hFlip = TRUE),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd *const sAnims_BubbleBurst[] =
-{
-    sAnim_BubbleBurst,
-    sAnim_BubbleBurst_Flipped,
-};
-
-// Unused
-static const struct SpriteTemplate sBubbleBurstSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_BUBBLE_BURST,
-    .paletteTag = ANIM_TAG_BUBBLE_BURST,
-    .oam = &gOamData_AffineOff_ObjNormal_16x16,
-    .anims = sAnims_BubbleBurst,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimBubbleBurst,
-};
-
-const union AnimCmd gSleepLetterZAnimCmds[] =
-{
-    ANIMCMD_FRAME(0, 40),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gSleepLetterZAnimTable[] =
-{
-    gSleepLetterZAnimCmds,
-};
-
-const union AffineAnimCmd gSleepLetterZAffineAnimCmds1[] =
-{
-    AFFINEANIMCMD_FRAME(0x14, 0x14, -30, 0),
-    AFFINEANIMCMD_FRAME(0x8, 0x8, 1, 24),
-    AFFINEANIMCMD_END,
-};
-
-const union AffineAnimCmd gSleepLetterZAffineAnimCmds1_2[] =
-{
-    AFFINEANIMCMD_LOOP(0),
-    AFFINEANIMCMD_FRAME(0x0, 0x0, 1, 24),
-    AFFINEANIMCMD_LOOP(10),
-};
-
-const union AffineAnimCmd gSleepLetterZAffineAnimCmds2[] =
-{
-    AFFINEANIMCMD_FRAME(0x14, 0x14, 30, 0),
-    AFFINEANIMCMD_FRAME(0x8, 0x8, -1, 24),
-    AFFINEANIMCMD_END,
-};
-
-const union AffineAnimCmd gSleepLetterZAffineAnimCmds2_2[] =
-{
-    AFFINEANIMCMD_LOOP(0),
-    AFFINEANIMCMD_FRAME(0x0, 0x0, -1, 24),
-    AFFINEANIMCMD_LOOP(10),
-};
-
-const union AffineAnimCmd *const gSleepLetterZAffineAnimTable[] =
-{
-    gSleepLetterZAffineAnimCmds1,
-    gSleepLetterZAffineAnimCmds2,
-};
-
-const struct SpriteTemplate gSleepLetterZSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_LETTER_Z,
-    .paletteTag = ANIM_TAG_LETTER_Z,
-    .oam = &gOamData_AffineNormal_ObjNormal_32x32,
-    .anims = gSleepLetterZAnimTable,
-    .images = NULL,
-    .affineAnims = gSleepLetterZAffineAnimTable,
-    .callback = AnimSleepLetterZ,
-};
-
-const struct SpriteTemplate gLockOnTargetSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_LOCK_ON,
-    .paletteTag = ANIM_TAG_LOCK_ON,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimLockOnTarget,
-};
-
-const struct SpriteTemplate gLockOnMoveTargetSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_LOCK_ON,
-    .paletteTag = ANIM_TAG_LOCK_ON,
-    .oam = &gOamData_AffineOff_ObjNormal_16x16,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimLockOnMoveTarget,
-};
-
-const s8 gInclineMonCoordTable[][2] =
-{
-    { 64,  64},
-    {  0, -64},
-    {-64,  64},
-    { 32, -32},
-};
-
-const struct SpriteTemplate gBowMonSpriteTemplate =
-{
-    .tileTag = 0,
-    .paletteTag = 0,
-    .oam = &gDummyOamData,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimBowMon,
-};
-
-// Unused
-// Same as BowMon above but without backing up
-static const struct SpriteTemplate sTipMonSpriteTemplate =
-{
-    .tileTag = 0,
-    .paletteTag = 0,
-    .oam = &gDummyOamData,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimTipMon,
-};
-
-const union AnimCmd gSlashSliceAnimCmds1[] =
-{
-    ANIMCMD_FRAME(0, 4),
-    ANIMCMD_FRAME(16, 4),
-    ANIMCMD_FRAME(32, 4),
-    ANIMCMD_FRAME(48, 4),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gSlashSliceAnimCmds2[] =
-{
-    ANIMCMD_FRAME(48, 4),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gSlashSliceAnimTable[] =
-{
-    gSlashSliceAnimCmds1,
-    gSlashSliceAnimCmds2,
-};
-
-const struct SpriteTemplate gSlashSliceSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_SLASH,
-    .paletteTag = ANIM_TAG_SLASH,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gSlashSliceAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimSlashSlice,
-};
-
-const struct SpriteTemplate gFalseSwipeSliceSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_SLASH_2,
-    .paletteTag = ANIM_TAG_SLASH_2,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gSlashSliceAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimFalseSwipeSlice,
-};
-
-const struct SpriteTemplate gFalseSwipePositionedSliceSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_SLASH_2,
-    .paletteTag = ANIM_TAG_SLASH_2,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gSlashSliceAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimFalseSwipePositionedSlice,
-};
-
-const union AnimCmd gEndureEnergyAnimCmds[] =
-{
-    ANIMCMD_FRAME(0, 4),
-    ANIMCMD_FRAME(8, 12),
-    ANIMCMD_FRAME(16, 4),
-    ANIMCMD_FRAME(24, 4),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gEndureEnergyAnimTable[] =
-{
-    gEndureEnergyAnimCmds,
-};
-
-const struct SpriteTemplate gEndureEnergySpriteTemplate =
-{
-    .tileTag = ANIM_TAG_FOCUS_ENERGY,
-    .paletteTag = ANIM_TAG_FOCUS_ENERGY,
-    .oam = &gOamData_AffineOff_ObjNormal_16x32,
-    .anims = gEndureEnergyAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimEndureEnergy,
-};
-
-const union AnimCmd gSharpenSphereAnimCmds[] =
-{
-    ANIMCMD_FRAME(0, 18),
-    ANIMCMD_FRAME(0, 6),
-    ANIMCMD_FRAME(16, 18),
-    ANIMCMD_FRAME(0, 6),
-    ANIMCMD_FRAME(16, 6),
-    ANIMCMD_FRAME(32, 18),
-    ANIMCMD_FRAME(16, 6),
-    ANIMCMD_FRAME(32, 6),
-    ANIMCMD_FRAME(48, 18),
-    ANIMCMD_FRAME(32, 6),
-    ANIMCMD_FRAME(48, 6),
-    ANIMCMD_FRAME(64, 18),
-    ANIMCMD_FRAME(48, 6),
-    ANIMCMD_FRAME(64, 54),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gSharpenSphereAnimTable[] =
-{
-    gSharpenSphereAnimCmds,
-};
-
-const struct SpriteTemplate gSharpenSphereSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_SPHERE_TO_CUBE,
-    .paletteTag = ANIM_TAG_SPHERE_TO_CUBE,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gSharpenSphereAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimSharpenSphere,
-};
-
-const struct SpriteTemplate gOctazookaBallSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_BLACK_BALL,
-    .paletteTag = ANIM_TAG_BLACK_BALL,
-    .oam = &gOamData_AffineOff_ObjNormal_8x8,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = TranslateAnimSpriteToTargetMonLocation,
-};
-
-const union AnimCmd gOctazookaAnimCmds[] =
-{
-    ANIMCMD_FRAME(0, 3),
-    ANIMCMD_FRAME(16, 3),
-    ANIMCMD_FRAME(32, 3),
-    ANIMCMD_FRAME(48, 3),
-    ANIMCMD_FRAME(64, 3),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gOctazookaAnimTable[] =
-{
-    gOctazookaAnimCmds,
-};
-
-const struct SpriteTemplate gOctazookaSmokeSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_GRAY_SMOKE,
-    .paletteTag = ANIM_TAG_GRAY_SMOKE,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gOctazookaAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimSpriteOnMonPos,
-};
-
-const union AnimCmd gConversionAnimCmds[] =
-{
-    ANIMCMD_FRAME(3, 5),
-    ANIMCMD_FRAME(2, 5),
-    ANIMCMD_FRAME(1, 5),
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gConversionAnimTable[] =
-{
-    gConversionAnimCmds,
-};
-
-const union AffineAnimCmd gConversionAffineAnimCmds[] =
-{
-    AFFINEANIMCMD_FRAME(0x200, 0x200, 0, 0),
-    AFFINEANIMCMD_END,
-};
-
-const union AffineAnimCmd *const gConversionAffineAnimTable[] =
-{
-    gConversionAffineAnimCmds,
-};
-
-const struct SpriteTemplate gConversionSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_CONVERSION,
-    .paletteTag = ANIM_TAG_CONVERSION,
-    .oam = &gOamData_AffineDouble_ObjBlend_8x8,
-    .anims = gConversionAnimTable,
-    .images = NULL,
-    .affineAnims = gConversionAffineAnimTable,
-    .callback = AnimConversion,
-};
-
-const union AnimCmd gConversion2AnimCmds[] =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_FRAME(1, 5),
-    ANIMCMD_FRAME(2, 5),
-    ANIMCMD_FRAME(3, 5),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gConversion2AnimTable[] =
-{
-    gConversion2AnimCmds,
-};
-
-const struct SpriteTemplate gConversion2SpriteTemplate =
-{
-    .tileTag = ANIM_TAG_CONVERSION,
-    .paletteTag = ANIM_TAG_CONVERSION,
-    .oam = &gOamData_AffineDouble_ObjBlend_8x8,
-    .anims = gConversion2AnimTable,
-    .images = NULL,
-    .affineAnims = gConversionAffineAnimTable,
-    .callback = AnimConversion2,
-};
-
-const struct SpriteTemplate gMoonSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_MOON,
-    .paletteTag = ANIM_TAG_MOON,
-    .oam = &gOamData_AffineOff_ObjBlend_64x64,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimMoon,
-};
-
-const union AnimCmd gMoonlightSparkleAnimCmds[] =
-{
-    ANIMCMD_FRAME(0, 8),
-    ANIMCMD_FRAME(4, 8),
-    ANIMCMD_FRAME(8, 8),
-    ANIMCMD_FRAME(12, 8),
-    ANIMCMD_JUMP(0),
-};
-
-const union AnimCmd *const gMoonlightSparkleAnimTable[] =
-{
-    gMoonlightSparkleAnimCmds,
-};
-
-const struct SpriteTemplate gMoonlightSparkleSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_GREEN_SPARKLE,
-    .paletteTag = ANIM_TAG_GREEN_SPARKLE,
-    .oam = &gOamData_AffineOff_ObjNormal_16x16,
-    .anims = gMoonlightSparkleAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimMoonlightSparkle,
-};
-
-const union AnimCmd gHealingBlueStarAnimCmds[] =
-{
-    ANIMCMD_FRAME(0, 2),
-    ANIMCMD_FRAME(16, 2),
-    ANIMCMD_FRAME(32, 2),
-    ANIMCMD_FRAME(48, 3),
-    ANIMCMD_FRAME(64, 5),
-    ANIMCMD_FRAME(80, 3),
-    ANIMCMD_FRAME(96, 2),
-    ANIMCMD_FRAME(0, 2),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gHealingBlueStarAnimTable[] =
-{
-    gHealingBlueStarAnimCmds,
-};
-
-const struct SpriteTemplate gHealingBlueStarSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_BLUE_STAR,
-    .paletteTag = ANIM_TAG_BLUE_STAR,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gHealingBlueStarAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimSpriteOnMonPos,
-};
-
-const struct SpriteTemplate gHornHitSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_HORN_HIT,
-    .paletteTag = ANIM_TAG_HORN_HIT,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimHornHit,
-};
-
-const union AnimCmd gSuperFangAnimCmds[] =
-{
-    ANIMCMD_FRAME(0, 2),
-    ANIMCMD_FRAME(16, 2),
-    ANIMCMD_FRAME(32, 2),
-    ANIMCMD_FRAME(48, 2),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gSuperFangAnimTable[] =
-{
-    gSuperFangAnimCmds,
-};
-
-const struct SpriteTemplate gSuperFangSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_FANG_ATTACK,
-    .paletteTag = ANIM_TAG_FANG_ATTACK,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gSuperFangAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimSuperFang,
-};
-
-const union AnimCmd gWavyMusicNotesAnimCmds1[] =
-{
-    ANIMCMD_FRAME(0, 10),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gWavyMusicNotesAnimCmds2[] =
-{
-    ANIMCMD_FRAME(4, 10),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gWavyMusicNotesAnimCmds3[] =
-{
-    ANIMCMD_FRAME(8, 41),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gWavyMusicNotesAnimCmds4[] =
-{
-    ANIMCMD_FRAME(12, 10),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gWavyMusicNotesAnimCmds5[] =
-{
-    ANIMCMD_FRAME(16, 10),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gWavyMusicNotesAnimCmds6[] =
-{
-    ANIMCMD_FRAME(20, 10),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gWavyMusicNotesAnimCmds7[] =
-{
-    ANIMCMD_FRAME(0, 10, .vFlip = TRUE),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gWavyMusicNotesAnimCmds8[] =
-{
-    ANIMCMD_FRAME(4, 10, .vFlip = TRUE),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gMusicNotesAnimTable[] =
-{
-    gWavyMusicNotesAnimCmds1,
-    gWavyMusicNotesAnimCmds2,
-    gWavyMusicNotesAnimCmds3,
-    gWavyMusicNotesAnimCmds4,
-    gWavyMusicNotesAnimCmds5,
-    gWavyMusicNotesAnimCmds6,
-    gWavyMusicNotesAnimCmds7,
-    gWavyMusicNotesAnimCmds8,
-};
-
-const union AffineAnimCmd gWavyMusicNotesAffineAnimCmds[] =
-{
-    AFFINEANIMCMD_FRAME(0xC, 0xC, 0, 16),
-    AFFINEANIMCMD_FRAME(0xFFF4, 0xFFF4, 0, 16),
-    AFFINEANIMCMD_JUMP(0),
-};
-
-const union AffineAnimCmd *const gMusicNotesAffineAnimTable[] =
-{
-    gWavyMusicNotesAffineAnimCmds,
-};
-
-const struct SpriteTemplate gWavyMusicNotesSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_MUSIC_NOTES,
-    .paletteTag = ANIM_TAG_MUSIC_NOTES,
-    .oam = &gOamData_AffineDouble_ObjNormal_16x16,
-    .anims = gMusicNotesAnimTable,
-    .images = NULL,
-    .affineAnims = gMusicNotesAffineAnimTable,
-    .callback = AnimWavyMusicNotes,
-};
-
-const u16 gParticlesColorBlendTable[][6] =
-{
-    {ANIM_TAG_MUSIC_NOTES,     RGB_WHITE, RGB(31, 26, 28), RGB(31, 22, 26), RGB(31, 17, 24), RGB(31, 13, 22)},
-    {ANIM_TAG_BENT_SPOON,      RGB_WHITE, RGB(25, 31, 26), RGB(20, 31, 21), RGB(15, 31, 16), RGB(10, 31, 12)},
-    {ANIM_TAG_SPHERE_TO_CUBE,  RGB_WHITE, RGB(31, 31, 24), RGB(31, 31, 17), RGB(31, 31, 10), RGB(31, 31, 3)},
-    {ANIM_TAG_LARGE_FRESH_EGG, RGB_WHITE, RGB(26, 28, 31), RGB(21, 26, 31), RGB(16, 24, 31), RGB(12, 22, 31)},
-};
-
-const struct SpriteTemplate gFastFlyingMusicNotesSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_MUSIC_NOTES,
-    .paletteTag = ANIM_TAG_MUSIC_NOTES,
-    .oam = &gOamData_AffineDouble_ObjNormal_16x16,
-    .anims = gMusicNotesAnimTable,
-    .images = NULL,
-    .affineAnims = gMusicNotesAffineAnimTable,
-    .callback = AnimFlyingMusicNotes,
-};
-
-const struct SpriteTemplate gBellyDrumHandSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_PURPLE_HAND_OUTLINE,
-    .paletteTag = ANIM_TAG_PURPLE_HAND_OUTLINE,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimBellyDrumHand,
-};
-
-const union AffineAnimCmd gSlowFlyingMusicNotesAffineAnimCmds[] =
-{
-    AFFINEANIMCMD_FRAME(0xA0, 0xA0, 0, 0),
-    AFFINEANIMCMD_FRAME(0x4, 0x4, 0, 1),
-    AFFINEANIMCMD_JUMP(1),
-};
-
-const union AffineAnimCmd *const gSlowFlyingMusicNotesAffineAnimTable[] =
-{
-    gSlowFlyingMusicNotesAffineAnimCmds,
-};
-
-const struct SpriteTemplate gSlowFlyingMusicNotesSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_MUSIC_NOTES,
-    .paletteTag = ANIM_TAG_MUSIC_NOTES,
-    .oam = &gOamData_AffineDouble_ObjNormal_16x16,
-    .anims = gMusicNotesAnimTable,
-    .images = NULL,
-    .affineAnims = gSlowFlyingMusicNotesAffineAnimTable,
-    .callback = AnimSlowFlyingMusicNotes,
-};
-
-const union AnimCmd gMetronomeThroughtBubbleAnimCmds1[] =
-{
-    ANIMCMD_FRAME(0, 2, .hFlip = TRUE),
-    ANIMCMD_FRAME(16, 2, .hFlip = TRUE),
-    ANIMCMD_FRAME(32, 2, .hFlip = TRUE),
-    ANIMCMD_FRAME(48, 2, .hFlip = TRUE),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gMetronomeThroughtBubbleAnimCmds3[] =
-{
-    ANIMCMD_FRAME(48, 2, .hFlip = TRUE),
-    ANIMCMD_FRAME(32, 2, .hFlip = TRUE),
-    ANIMCMD_FRAME(16, 2, .hFlip = TRUE),
-    ANIMCMD_FRAME(0, 2, .hFlip = TRUE),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gMetronomeThroughtBubbleAnimCmds2[] =
-{
-    ANIMCMD_FRAME(0, 2),
-    ANIMCMD_FRAME(16, 2),
-    ANIMCMD_FRAME(32, 2),
-    ANIMCMD_FRAME(48, 2),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gMetronomeThroughtBubbleAnimCmds4[] =
-{
-    ANIMCMD_FRAME(48, 2),
-    ANIMCMD_FRAME(32, 2),
-    ANIMCMD_FRAME(16, 2),
-    ANIMCMD_FRAME(0, 2),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gMetronomeThroughtBubbleAnimTable[] =
-{
-    gMetronomeThroughtBubbleAnimCmds1,
-    gMetronomeThroughtBubbleAnimCmds2,
-    gMetronomeThroughtBubbleAnimCmds3,
-    gMetronomeThroughtBubbleAnimCmds4,
-};
-
-const struct SpriteTemplate gThoughtBubbleSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_THOUGHT_BUBBLE,
-    .paletteTag = ANIM_TAG_THOUGHT_BUBBLE,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gMetronomeThroughtBubbleAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimThoughtBubble,
-};
-
-const union AffineAnimCmd gMetronomeFingerAffineAnimCmds1[] =
-{
-    AFFINEANIMCMD_FRAME(0x10, 0x10, 0, 0),
-    AFFINEANIMCMD_FRAME(0x1E, 0x1E, 0, 8),
-    AFFINEANIMCMD_END,
-};
-
-const union AffineAnimCmd gMetronomeFingerAffineAnimCmds2[] =
-{
-    AFFINEANIMCMD_FRAME(0x0, 0x0, 4, 11),
-    AFFINEANIMCMD_FRAME(0x0, 0x0, -4, 11),
-    AFFINEANIMCMD_LOOP(2),
-    AFFINEANIMCMD_FRAME(0xFFE2, 0xFFE2, 0, 8),
-    AFFINEANIMCMD_END,
-};
-
-const union AffineAnimCmd gMetronomeFingerAffineAnimCmds2_2[] =
-{
-    AFFINEANIMCMD_FRAME(16, 16, 0, 0),
-    AFFINEANIMCMD_FRAME(30, 30, 0, 8),
-    AFFINEANIMCMD_FRAME(0, 0, 0, 16),
-    AFFINEANIMCMD_LOOP(0),
-    AFFINEANIMCMD_FRAME(0, 0, 4, 11),
-    AFFINEANIMCMD_FRAME(0, 0, -4, 11),
-    AFFINEANIMCMD_LOOP(2),
-    AFFINEANIMCMD_FRAME(-30, -30, 0, 8),
-    AFFINEANIMCMD_END,
-};
-
-const union AffineAnimCmd *const gMetronomeFingerAffineAnimTable[] =
-{
-    gMetronomeFingerAffineAnimCmds1,
-    gMetronomeFingerAffineAnimCmds2,
-};
-
-const struct SpriteTemplate gMetronomeFingerSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_FINGER,
-    .paletteTag = ANIM_TAG_FINGER,
-    .oam = &gOamData_AffineDouble_ObjNormal_32x32,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gMetronomeFingerAffineAnimTable,
-    .callback = AnimMetronomeFinger,
-};
-
-const struct SpriteTemplate gFollowMeFingerSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_FINGER,
-    .paletteTag = ANIM_TAG_FINGER,
-    .oam = &gOamData_AffineNormal_ObjNormal_32x32,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gMetronomeFingerAffineAnimTable,
-    .callback = AnimFollowMeFinger,
-};
-
-const union AnimCmd gTauntFingerAnimCmds1[] =
-{
-    ANIMCMD_FRAME(0, 1),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gTauntFingerAnimCmds2[] =
-{
-    ANIMCMD_FRAME(0, 1, .hFlip = TRUE),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gTauntFingerAnimCmds3[] =
-{
-    ANIMCMD_FRAME(0, 4),
-    ANIMCMD_FRAME(16, 4),
-    ANIMCMD_FRAME(32, 4),
-    ANIMCMD_FRAME(16, 4),
-    ANIMCMD_FRAME(0, 4),
-    ANIMCMD_FRAME(16, 4),
-    ANIMCMD_FRAME(32, 4),
-    ANIMCMD_END,
-};
-
-const union AnimCmd gTauntFingerAnimCmds4[] =
-{
-    ANIMCMD_FRAME(0, 4, .hFlip = TRUE),
-    ANIMCMD_FRAME(16, 4, .hFlip = TRUE),
-    ANIMCMD_FRAME(32, 4, .hFlip = TRUE),
-    ANIMCMD_FRAME(16, 4, .hFlip = TRUE),
-    ANIMCMD_FRAME(0, 4, .hFlip = TRUE),
-    ANIMCMD_FRAME(16, 4, .hFlip = TRUE),
-    ANIMCMD_FRAME(32, 4, .hFlip = TRUE),
-    ANIMCMD_END,
-};
-
-const union AnimCmd *const gTauntFingerAnimTable[] =
-{
-    gTauntFingerAnimCmds1,
-    gTauntFingerAnimCmds2,
-    gTauntFingerAnimCmds3,
-    gTauntFingerAnimCmds4,
-};
-
-const struct SpriteTemplate gTauntFingerSpriteTemplate =
-{
-    .tileTag = ANIM_TAG_FINGER_2,
-    .paletteTag = ANIM_TAG_FINGER_2,
-    .oam = &gOamData_AffineOff_ObjNormal_32x32,
-    .anims = gTauntFingerAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = AnimTauntFinger,
-};
+#define sDuration   data[0]
+#define sFallSpeed  data[1]
+#define sFallY      data[2] // 8 bits of fraction
+#define sAmplitude  data[3]
+#define sAngleSpeed data[4]
+#define sAngle      data[5]
 
 // Animates the falling particles that horizontally wave back and forth.
 // Used by Sleep Powder, Stun Spore, and Poison Powder.
@@ -2198,27 +1002,27 @@ static void AnimMovePowderParticle(struct Sprite *sprite)
 
     sprite->x += cmd->x;
     sprite->y += cmd->y;
-    sprite->data[0] = cmd->duration;
-    sprite->data[1] = cmd->yVelocity;
+    sprite->sDuration = cmd->duration;
+    sprite->sFallSpeed = cmd->yVelocity;
 
     if (GetBattlerSide(gBattleAnimAttacker))
-        sprite->data[3] = -cmd->waveAmplitude;
+        sprite->sAmplitude = -cmd->waveAmplitude;
     else
-        sprite->data[3] = cmd->waveAmplitude;
+        sprite->sAmplitude = cmd->waveAmplitude;
 
-    sprite->data[4] = cmd->waveSpeed;
+    sprite->sAngleSpeed = cmd->waveSpeed;
     sprite->callback = AnimMovePowderParticle_Step;
 }
 
 static void AnimMovePowderParticle_Step(struct Sprite *sprite)
 {
-    if (sprite->data[0] > 0)
+    if (sprite->sDuration > 0)
     {
-        sprite->data[0]--;
-        sprite->y2 = sprite->data[2] >> 8;
-        sprite->data[2] += sprite->data[1];
-        sprite->x2 = Sin(sprite->data[5], sprite->data[3]);
-        sprite->data[5] = (sprite->data[5] + sprite->data[4]) & 0xFF;
+        sprite->sDuration--;
+        sprite->y2 = sprite->sFallY >> 8;
+        sprite->sFallY += sprite->sFallSpeed;
+        sprite->x2 = Sin(sprite->sAngle, sprite->sAmplitude);
+        sprite->sAngle = (sprite->sAngle + sprite->sAngleSpeed) & 0xFF;
     }
     else
     {
@@ -2226,15 +1030,22 @@ static void AnimMovePowderParticle_Step(struct Sprite *sprite)
     }
 }
 
+#undef sDuration
+#undef sFallSpeed
+#undef sFallY
+#undef sAmplitude
+#undef sAngleSpeed
+#undef sAngle
+
 // Moves an energy orb towards the center of the mon.
 static void AnimPowerAbsorptionOrb(struct Sprite *sprite)
 {
     CMD_ARGS(x, y, duration);
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[0] = cmd->duration;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
 }
@@ -2246,12 +1057,14 @@ static void AnimSolarBeamBigOrb(struct Sprite *sprite)
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
     StartSpriteAnim(sprite, cmd->animation);
-    sprite->data[0] = cmd->duration;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
+
+#define sAngle data[5]
 
 // Moves a small orb in a wavy pattern towards the target mon.
 // The small orb "circles" the big orbs in AnimSolarBeamBigOrb.
@@ -2260,13 +1073,13 @@ static void AnimSolarBeamSmallOrb(struct Sprite *sprite)
     CMD_ARGS(x, y, duration, waveOffset);
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[0] = cmd->duration;
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     InitAnimLinearTranslation(sprite);
-    sprite->data[5] = cmd->waveOffset;
+    sprite->sAngle = cmd->waveOffset;
     sprite->callback = AnimSolarBeamSmallOrb_Step;
     sprite->callback(sprite);
 }
@@ -2279,26 +1092,31 @@ static void AnimSolarBeamSmallOrb_Step(struct Sprite *sprite)
     }
     else
     {
-        if (sprite->data[5] > 0x7F)
+        if (sprite->sAngle > 0x7F)
             sprite->subpriority = GetBattlerSpriteSubpriority(gBattleAnimTarget) + 1;
         else
             sprite->subpriority = GetBattlerSpriteSubpriority(gBattleAnimTarget) + 6;
 
-        sprite->x2 += Sin(sprite->data[5], 5);
-        sprite->y2 += Cos(sprite->data[5], 14);
-        sprite->data[5] = (sprite->data[5] + 15) & 0xFF;
+        sprite->x2 += Sin(sprite->sAngle, 5);
+        sprite->y2 += Cos(sprite->sAngle, 14);
+        sprite->sAngle = (sprite->sAngle + 15) & 0xFF;
     }
 }
+
+#undef sAngle
+
+#define tTimer data[0]
+#define tCount data[1]
 
 // Creates 15 small secondary orbs used in the SolarBeam anim effect.
 // There is a 7-frame delay between each of them.
 // No args.
 void AnimTask_CreateSmallSolarBeamOrbs(u8 taskId)
 {
-    if (--gTasks[taskId].data[0] == -1)
+    if (--gTasks[taskId].tTimer == -1)
     {
-        gTasks[taskId].data[1]++;
-        gTasks[taskId].data[0] = 6;
+        gTasks[taskId].tCount++;
+        gTasks[taskId].tTimer = 6;
         // See AnimSolarBeamSmallOrb for how to interpret these.
         gBattleAnimArgs[0] = 15;
         gBattleAnimArgs[1] = 0;
@@ -2307,9 +1125,12 @@ void AnimTask_CreateSmallSolarBeamOrbs(u8 taskId)
         CreateSpriteAndAnimate(&gSolarBeamSmallOrbSpriteTemplate, 0, 0, GetBattlerSpriteSubpriority(gBattleAnimTarget) + 1);
     }
 
-    if (gTasks[taskId].data[1] == 15)
+    if (gTasks[taskId].tCount == 15)
         DestroyAnimVisualTask(taskId);
 }
+
+#undef tTimer
+#undef tCount
 
 // Moves an orb from the target mon to the attacking mon in an arc-like fashion.
 static void AnimAbsorptionOrb(struct Sprite *sprite)
@@ -2317,10 +1138,10 @@ static void AnimAbsorptionOrb(struct Sprite *sprite)
     CMD_ARGS(x, y, waveAmplitude, wavePeriod);
 
     InitSpritePosToAnimTarget(sprite, TRUE);
-    sprite->data[0] = cmd->wavePeriod;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    sprite->data[5] = cmd->waveAmplitude;
+    sprite->sTransl_Duration = cmd->wavePeriod;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_ArcAmpl = cmd->waveAmplitude;
     InitAnimArcTranslation(sprite);
     sprite->callback = AnimAbsorptionOrb_Step;
 }
@@ -2330,6 +1151,9 @@ static void AnimAbsorptionOrb_Step(struct Sprite *sprite)
     if (TranslateAnimHorizontalArc(sprite))
         DestroyAnimSprite(sprite);
 }
+
+#define sAngle       data[5]
+#define sSubpriority data[6]
 
 // Moves an orb in a wave-like fashion towards the target mon. The wave's
 // properties and the sprite anim are randomly determined.
@@ -2347,14 +1171,14 @@ static void AnimHyperBeamOrb(struct Sprite *sprite)
         sprite->x += 20;
 
     speed = Random2();
-    sprite->data[0] = (speed & 31) + 64;
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_Speed = (speed & 31) + 64;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     InitAnimFastLinearTranslationWithSpeed(sprite);
-    sprite->data[5] = Random2() & 0xFF;
-    sprite->data[6] = sprite->subpriority;
+    sprite->sAngle = Random2() & 0xFF;
+    sprite->sSubpriority = sprite->subpriority;
     sprite->callback = AnimHyperBeamOrb_Step;
     sprite->callback(sprite);
 }
@@ -2367,16 +1191,19 @@ static void AnimHyperBeamOrb_Step(struct Sprite *sprite)
     }
     else
     {
-        sprite->y2 += Cos(sprite->data[5], 12);
-        if (sprite->data[5] < 0x7F)
-            sprite->subpriority = sprite->data[6];
+        sprite->y2 += Cos(sprite->sAngle, 12);
+        if (sprite->sAngle < 0x7F)
+            sprite->subpriority = sprite->sSubpriority;
         else
-            sprite->subpriority = sprite->data[6] + 1;
+            sprite->subpriority = sprite->sSubpriority + 1;
 
-        sprite->data[5] += 24;
-        sprite->data[5] &= 0xFF;
+        sprite->sAngle += 24;
+        sprite->sAngle &= 0xFF;
     }
 }
+
+#undef sAngle
+#undef sSubpriority
 
 // seed (sprouts a sapling from a seed.)
 // Used by Leech Seed.
@@ -2388,10 +1215,10 @@ static void AnimLeechSeed(struct Sprite *sprite)
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
         cmd->targetX = -cmd->targetX;
 
-    sprite->data[0] = cmd->duration;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) + cmd->targetX;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + cmd->targetY;
-    sprite->data[5] = cmd->waveAmplitude;
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) + cmd->targetX;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + cmd->targetY;
+    sprite->sTransl_ArcAmpl = cmd->waveAmplitude;
     InitAnimArcTranslation(sprite);
     sprite->callback = AnimLeechSeed_Step;
 }
@@ -2401,7 +1228,7 @@ static void AnimLeechSeed_Step(struct Sprite *sprite)
     if (TranslateAnimHorizontalArc(sprite))
     {
         sprite->invisible = TRUE;
-        sprite->data[0] = 10;
+        sprite->sWait_Duration = 10;
         sprite->callback = WaitAnimForDuration;
         StoreSpriteCallbackInData6(sprite, AnimLeechSeedSprouts);
     }
@@ -2411,10 +1238,14 @@ static void AnimLeechSeedSprouts(struct Sprite *sprite)
 {
     sprite->invisible = FALSE;
     StartSpriteAnim(sprite, 1);
-    sprite->data[0] = 60;
+    sprite->sWait_Duration = 60;
     sprite->callback = WaitAnimForDuration;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
+
+#define sDuration data[0]
+#define sAngle    data[1]
+#define sFallY    data[2] // 8 bits of fraction
 
 // Moves a spore particle in a halo around the target mon.
 // The sprite's priority is updated to give the effect of going
@@ -2428,17 +1259,17 @@ static void AnimSporeParticle(struct Sprite *sprite)
     if (cmd->blend == TRUE)
         sprite->oam.objMode = ST_OAM_OBJ_BLEND;
 
-    sprite->data[0] = cmd->duration;
-    sprite->data[1] = cmd->waveOffset;
+    sprite->sDuration = cmd->duration;
+    sprite->sAngle = cmd->waveOffset;
     sprite->callback = AnimSporeParticle_Step;
     sprite->callback(sprite);
 }
 
 static void AnimSporeParticle_Step(struct Sprite *sprite)
 {
-    sprite->x2 = Sin(sprite->data[1], 32);
-    sprite->y2 = Cos(sprite->data[1], -3) + ((sprite->data[2] += 24) >> 8);
-    if ((u16)(sprite->data[1] - 0x40) < 0x80)
+    sprite->x2 = Sin(sprite->sAngle, 32);
+    sprite->y2 = Cos(sprite->sAngle, -3) + ((sprite->sFallY += 24) >> 8);
+    if ((u16)(sprite->sAngle - 0x40) < 0x80)
     {
         sprite->oam.priority = GetBattlerSpriteBGPriority(gBattleAnimTarget);
     }
@@ -2451,11 +1282,15 @@ static void AnimSporeParticle_Step(struct Sprite *sprite)
         sprite->oam.priority = priority;
     }
 
-    sprite->data[1] += 2;
-    sprite->data[1] &= 0xFF;
-    if (--sprite->data[0] == -1)
+    sprite->sAngle += 2;
+    sprite->sAngle &= 0xFF;
+    if (--sprite->sDuration == -1)
         DestroyAnimSprite(sprite);
 }
+
+#undef sDuration
+#undef sAngle
+#undef sFallY
 
 // In a double battle, Updates the mon sprite background priorities to allow
 // the circling effect controlled by AnimSporeParticle.
@@ -2477,6 +1312,8 @@ void AnimTask_SporeDoubleBattle(u8 taskId)
     }
 }
 
+#define sAngle data[5]
+
 // Rotates a big flower around the attacking mon, and slowly floats
 // downward.
 static void AnimPetalDanceBigFlower(struct Sprite *sprite)
@@ -2484,13 +1321,13 @@ static void AnimPetalDanceBigFlower(struct Sprite *sprite)
     CMD_ARGS(initialX, initialY, targetY, duration);
 
     InitSpritePosToAnimAttacker(sprite, FALSE);
-    sprite->data[0] = cmd->duration;
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = sprite->x;
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = sprite->x;
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
     InitAnimLinearTranslation(sprite);
-    sprite->data[5] = 0x40;
+    sprite->sAngle = 0x40;
     sprite->callback = AnimPetalDanceBigFlower_Step;
     sprite->callback(sprite);
 }
@@ -2499,14 +1336,14 @@ static void AnimPetalDanceBigFlower_Step(struct Sprite *sprite)
 {
     if (!AnimTranslateLinear(sprite))
     {
-        sprite->x2 += Sin(sprite->data[5], 32);
-        sprite->y2 += Cos(sprite->data[5], -5);
-        if ((u16)(sprite->data[5] - 0x40) < 0x80)
+        sprite->x2 += Sin(sprite->sAngle, 32);
+        sprite->y2 += Cos(sprite->sAngle, -5);
+        if ((u16)(sprite->sAngle - 0x40) < 0x80)
             sprite->subpriority = GetBattlerSpriteSubpriority(gBattleAnimAttacker) - 1;
         else
             sprite->subpriority = GetBattlerSpriteSubpriority(gBattleAnimAttacker) + 1;
 
-        sprite->data[5] = (sprite->data[5] + 5) & 0xFF;
+        sprite->sAngle = (sprite->sAngle + 5) & 0xFF;
     }
     else
     {
@@ -2520,13 +1357,13 @@ static void AnimPetalDanceSmallFlower(struct Sprite *sprite)
     CMD_ARGS(initialX, initialY, targetY, duration);
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[0] = cmd->duration;
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = sprite->x;
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = sprite->x;
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
     InitAnimLinearTranslation(sprite);
-    sprite->data[5] = 0x40;
+    sprite->sAngle = 0x40;
     sprite->callback = AnimPetalDanceSmallFlower_Step;
     sprite->callback(sprite);
 }
@@ -2535,18 +1372,26 @@ static void AnimPetalDanceSmallFlower_Step(struct Sprite *sprite)
 {
     if (!AnimTranslateLinear(sprite))
     {
-        sprite->x2 += Sin(sprite->data[5], 8);
-        if ((u16)(sprite->data[5] - 59) < 5 || (u16)(sprite->data[5] - 187) < 5)
+        sprite->x2 += Sin(sprite->sAngle, 8);
+        if ((u16)(sprite->sAngle - 59) < 5 || (u16)(sprite->sAngle - 187) < 5)
             sprite->oam.matrixNum ^= ST_OAM_HFLIP;
 
-        sprite->data[5] += 5;
-        sprite->data[5] &= 0xFF;
+        sprite->sAngle += 5;
+        sprite->sAngle &= 0xFF;
     }
     else
     {
        DestroyAnimSprite(sprite);
     }
 }
+
+#undef sAngle
+
+#define sSpeedX   data[0]
+#define sAngle    data[0]
+#define sSpeedY   data[1]
+#define sTimer    data[1]
+#define sDuration data[2]
 
 // Shoots a leaf upward, then floats it downward while swaying back and forth.
 static void AnimRazorLeafParticle(struct Sprite *sprite)
@@ -2555,54 +1400,62 @@ static void AnimRazorLeafParticle(struct Sprite *sprite)
 
     sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    sprite->data[0] = cmd->upwardDeltaX;
-    sprite->data[1] = cmd->upwardDeltaY;
-    sprite->data[2] = cmd->upwardDuration;
+    sprite->sSpeedX = cmd->upwardDeltaX;
+    sprite->sSpeedY = cmd->upwardDeltaY;
+    sprite->sDuration = cmd->upwardDuration;
     sprite->callback = AnimRazorLeafParticle_Step1;
 }
 
 static void AnimRazorLeafParticle_Step1(struct Sprite *sprite)
 {
-    if (!sprite->data[2])
+    if (!sprite->sDuration)
     {
-        if (sprite->data[1] & 1)
+        if (sprite->sSpeedY & 1)
         {
-            sprite->data[0] = 0x80;
-            sprite->data[1] = 0;
-            sprite->data[2] = 0;
+            sprite->sAngle = 0x80;
+            sprite->sTimer = 0;
+            sprite->sDuration = 0;
         }
         else
         {
-            sprite->data[0] = 0;
-            sprite->data[1] = 0;
-            sprite->data[2] = 0;
+            sprite->sAngle = 0;
+            sprite->sTimer = 0;
+            sprite->sDuration = 0;
         }
         sprite->callback = AnimRazorLeafParticle_Step2;
     }
     else
     {
-        sprite->data[2]--;
-        sprite->x += sprite->data[0];
-        sprite->y += sprite->data[1];
+        sprite->sDuration--;
+        sprite->x += sprite->sSpeedX;
+        sprite->y += sprite->sSpeedY;
     }
 }
 
 static void AnimRazorLeafParticle_Step2(struct Sprite *sprite)
 {
     if (GetBattlerSide(gBattleAnimAttacker))
-        sprite->x2 = -Sin(sprite->data[0], 25);
+        sprite->x2 = -Sin(sprite->sAngle, 25);
     else
-        sprite->x2 = Sin(sprite->data[0], 25);
+        sprite->x2 = Sin(sprite->sAngle, 25);
 
-    sprite->data[0] += 2;
-    sprite->data[0] &= 0xFF;
-    sprite->data[1]++;
-    if (!(sprite->data[1] & 1))
+    sprite->sAngle += 2;
+    sprite->sAngle &= 0xFF;
+    sprite->sTimer++;
+    if (!(sprite->sTimer & 1))
         sprite->y2++;
 
-    if (sprite->data[1] > 80)
+    if (sprite->sTimer > 80)
         DestroyAnimSprite(sprite);
 }
+
+#undef sSpeedX
+#undef sAngle
+#undef sSpeedY
+#undef sTimer
+#undef sDuration
+
+#define sSameSide data[0] // Flickers out after the first wave if set
 
 // Animates a sprite that moves linearly from one location to another, with a
 // single-cycle sine wave added to the y position along the way.
@@ -2615,25 +1468,25 @@ static void AnimTranslateLinearSingleSineWave(struct Sprite *sprite)
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
         cmd->targetX = -cmd->targetX;
 
-    sprite->data[0] = cmd->duration;
+    sprite->sTransl_Duration = cmd->duration;
     if (!cmd->targetBoth)
     {
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
+        sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
+        sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
     }
     else
     {
-        SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->data[2], &sprite->data[4]);
-        sprite->data[2] += cmd->targetX;
-        sprite->data[4] += cmd->targetY;
+        SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->sTransl_DestX, &sprite->sTransl_DestY);
+        sprite->sTransl_DestX += cmd->targetX;
+        sprite->sTransl_DestY += cmd->targetY;
     }
 
-    sprite->data[5] = cmd->waveAmplitude;
+    sprite->sTransl_ArcAmpl = cmd->waveAmplitude;
     InitAnimArcTranslation(sprite);
     if (GetBattlerSide(gBattleAnimAttacker) == GetBattlerSide(gBattleAnimTarget))
-        sprite->data[0] = 1;
+        sprite->sSameSide = 1;
     else
-        sprite->data[0] = 0;
+        sprite->sSameSide = 0;
 
     sprite->callback = AnimTranslateLinearSingleSineWave_Step;
 }
@@ -2641,18 +1494,18 @@ static void AnimTranslateLinearSingleSineWave(struct Sprite *sprite)
 static void AnimTranslateLinearSingleSineWave_Step(struct Sprite *sprite)
 {
     bool8 destroy = FALSE;
-    s16 a = sprite->data[0];
-    s16 b = sprite->data[7];
-    s16 r0;
+    s16 remainingFrames = sprite->sSameSide;
+    s16 previousArcPhase = sprite->sTransl_ArcPhase;
+    s16 arcPhase;
 
-    sprite->data[0] = 1;
+    sprite->sTransl_Duration = 1;
     TranslateAnimHorizontalArc(sprite);
-    r0 = sprite->data[7];
-    sprite->data[0] = a;
-    if (b > 200 && r0 < 56 && sprite->oam.affineParam == 0)
+    arcPhase = sprite->sTransl_ArcPhase;
+    sprite->sSameSide = remainingFrames;
+    if (previousArcPhase > 200 && arcPhase < 56 && sprite->oam.affineParam == 0)
         sprite->oam.affineParam++;
 
-    if (sprite->oam.affineParam && sprite->data[0])
+    if (sprite->oam.affineParam && sprite->sSameSide)
     {
         sprite->invisible ^= 1;
         sprite->oam.affineParam++;
@@ -2670,6 +1523,15 @@ static void AnimTranslateLinearSingleSineWave_Step(struct Sprite *sprite)
         DestroyAnimSprite(sprite);
 }
 
+#undef sSameSide
+
+#define sDuration     data[0]
+#define sRiseDistance data[1] // 0xFF to keep rising
+#define sAngleSpeed   data[2]
+#define sAmplitude    data[3]
+#define sSpeedUpTime  data[4] // Doubles the speed once sDuration is below this
+#define sAngle        data[5]
+
 // Animates particles in the Twister move animation.
 void AnimMoveTwisterParticle(struct Sprite *sprite)
 {
@@ -2679,41 +1541,54 @@ void AnimMoveTwisterParticle(struct Sprite *sprite)
         SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->x, &sprite->y);
 
     sprite->y += 32;
-    sprite->data[0] = cmd->duration;
-    sprite->data[1] = cmd->distanceY;
-    sprite->data[2] = cmd->wavePeriod;
-    sprite->data[3] = cmd->waveAmplitude;
-    sprite->data[4] = cmd->speedUpOnFrame;
+    sprite->sDuration = cmd->duration;
+    sprite->sRiseDistance = cmd->distanceY;
+    sprite->sAngleSpeed = cmd->wavePeriod;
+    sprite->sAmplitude = cmd->waveAmplitude;
+    sprite->sSpeedUpTime = cmd->speedUpOnFrame;
     sprite->callback = AnimMoveTwisterParticle_Step;
 }
 
 static void AnimMoveTwisterParticle_Step(struct Sprite *sprite)
 {
-    if (sprite->data[1] == 0xFF)
+    if (sprite->sRiseDistance == 0xFF)
     {
         sprite->y -= 2;
     }
-    else if (sprite->data[1] > 0)
+    else if (sprite->sRiseDistance > 0)
     {
         sprite->y -= 2;
-        sprite->data[1] -= 2;
+        sprite->sRiseDistance -= 2;
     }
 
-    sprite->data[5] += sprite->data[2];
-    if (sprite->data[0] < sprite->data[4])
-        sprite->data[5] += sprite->data[2];
+    sprite->sAngle += sprite->sAngleSpeed;
+    if (sprite->sDuration < sprite->sSpeedUpTime)
+        sprite->sAngle += sprite->sAngleSpeed;
 
-    sprite->data[5] &= 0xFF;
-    sprite->x2 = Cos(sprite->data[5], sprite->data[3]);
-    sprite->y2 = Sin(sprite->data[5], 5);
-    if (sprite->data[5] < 0x80)
+    sprite->sAngle &= 0xFF;
+    sprite->x2 = Cos(sprite->sAngle, sprite->sAmplitude);
+    sprite->y2 = Sin(sprite->sAngle, 5);
+    if (sprite->sAngle < 0x80)
         sprite->oam.priority = GetBattlerSpriteBGPriority(gBattleAnimTarget) - 1;
     else
         sprite->oam.priority = GetBattlerSpriteBGPriority(gBattleAnimTarget) + 1;
 
-    if (--sprite->data[0] == 0)
+    if (--sprite->sDuration == 0)
         DestroyAnimSprite(sprite);
 }
+
+#undef sDuration
+#undef sRiseDistance
+#undef sAngleSpeed
+#undef sAmplitude
+#undef sSpeedUpTime
+#undef sAngle
+
+#define sScale         data[0] // Never read
+#define sTimer         data[1]
+#define sShrinking     data[2]
+#define sAffineAnimNum data[6]
+#define sSqueezeCount  data[7]
 
 // Squeezes a constricting "rope" several times via affine animations.
 static void AnimConstrictBinding(struct Sprite *sprite)
@@ -2723,8 +1598,8 @@ static void AnimConstrictBinding(struct Sprite *sprite)
     InitSpritePosToAnimTarget(sprite, FALSE);
     sprite->affineAnimPaused = 1;
     StartSpriteAffineAnim(sprite, cmd->affineAnimation);
-    sprite->data[6] = cmd->affineAnimation;
-    sprite->data[7] = cmd->squeezes;
+    sprite->sAffineAnimNum = cmd->affineAnimation;
+    sprite->sSqueezeCount = cmd->squeezes;
     sprite->callback = AnimConstrictBinding_Step1;
 }
 
@@ -2736,7 +1611,7 @@ static void AnimConstrictBinding_Step1(struct Sprite *sprite)
     {
         sprite->affineAnimPaused = 0;
         spriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
-        sprite->data[0] = 0x100;
+        sprite->sScale = 0x100;
         sprite->callback = AnimConstrictBinding_Step2;
     }
 }
@@ -2744,30 +1619,43 @@ static void AnimConstrictBinding_Step1(struct Sprite *sprite)
 static void AnimConstrictBinding_Step2(struct Sprite *sprite)
 {
     u8 UNUSED spriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
-    if (!sprite->data[2])
-        sprite->data[0] += 11;
+    if (!sprite->sShrinking)
+        sprite->sScale += 11;
     else
-        sprite->data[0] -= 11;
+        sprite->sScale -= 11;
 
-    if (++sprite->data[1] == 6)
+    if (++sprite->sTimer == 6)
     {
-        sprite->data[1] = 0;
-        sprite->data[2] ^= 1;
+        sprite->sTimer = 0;
+        sprite->sShrinking ^= 1;
     }
 
     if (sprite->affineAnimEnded)
     {
-        if (--sprite->data[7] > 0)
-            StartSpriteAffineAnim(sprite, sprite->data[6]);
+        if (--sprite->sSqueezeCount > 0)
+            StartSpriteAffineAnim(sprite, sprite->sAffineAnimNum);
         else
             DestroyAnimSprite(sprite);
     }
 }
 
-// unk1 may be some sort of duration?
+#undef sScale
+#undef sTimer
+#undef sShrinking
+#undef sAffineAnimNum
+#undef sSqueezeCount
+
+#define tSpeedX          data[0]
+#define tState           data[0]
+#define tDuration        data[1]
+#define tX               data[10]
+#define tScale           data[11]
+#define tTargetPriority  data[14]
+#define tPartnerPriority data[15]
+
 void AnimTask_ShrinkTargetCopy(u8 taskId)
 {
-    CMD_ARGS(unk0, unk1);
+    CMD_ARGS(speedX, duration);
 
     u8 spriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
     if (gSprites[spriteId].invisible)
@@ -2777,14 +1665,14 @@ void AnimTask_ShrinkTargetCopy(u8 taskId)
     else
     {
         PrepareBattlerSpriteForRotScale(spriteId, ST_OAM_OBJ_BLEND);
-        gTasks[taskId].data[14] = gSprites[spriteId].oam.priority;
+        gTasks[taskId].tTargetPriority = gSprites[spriteId].oam.priority;
         gSprites[spriteId].oam.priority = GetBattlerSpriteBGPriority(gBattleAnimTarget);
         spriteId = GetAnimBattlerSpriteId(ANIM_DEF_PARTNER);
-        gTasks[taskId].data[15] = gSprites[spriteId].oam.priority;
+        gTasks[taskId].tPartnerPriority = gSprites[spriteId].oam.priority;
         gSprites[spriteId].oam.priority = GetBattlerSpriteBGPriority(BATTLE_PARTNER(gBattleAnimTarget));
-        gTasks[taskId].data[0] = cmd->unk0;
-        gTasks[taskId].data[1] = cmd->unk1;
-        gTasks[taskId].data[11] = 0x100;
+        gTasks[taskId].tSpeedX = cmd->speedX;
+        gTasks[taskId].tDuration = cmd->duration;
+        gTasks[taskId].tScale = 0x100;
         gTasks[taskId].func = AnimTask_DuplicateAndShrinkToPos_Step1;
     }
 }
@@ -2792,17 +1680,17 @@ void AnimTask_ShrinkTargetCopy(u8 taskId)
 static void AnimTask_DuplicateAndShrinkToPos_Step1(u8 taskId)
 {
     u8 spriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
-    gTasks[taskId].data[10] += gTasks[taskId].data[0];
-    gSprites[spriteId].x2 = gTasks[taskId].data[10] >> 8;
+    gTasks[taskId].tX += gTasks[taskId].tSpeedX;
+    gSprites[spriteId].x2 = gTasks[taskId].tX >> 8;
     if (GetBattlerSide(gBattleAnimTarget) != B_SIDE_PLAYER)
         gSprites[spriteId].x2 = -gSprites[spriteId].x2;
 
-    gTasks[taskId].data[11] += 16;
-    SetSpriteRotScale(spriteId, gTasks[taskId].data[11], gTasks[taskId].data[11], 0);
+    gTasks[taskId].tScale += 16;
+    SetSpriteRotScale(spriteId, gTasks[taskId].tScale, gTasks[taskId].tScale, 0);
     SetBattlerSpriteYOffsetFromYScale(spriteId);
-    if (--gTasks[taskId].data[1] == 0)
+    if (--gTasks[taskId].tDuration == 0)
     {
-        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].tSpeedX = 0;
         gTasks[taskId].func = AnimTask_DuplicateAndShrinkToPos_Step2;
     }
 }
@@ -2811,36 +1699,42 @@ static void AnimTask_DuplicateAndShrinkToPos_Step2(u8 taskId)
 {
     if ((u16)gBattleAnimArgs[ARG_RET_ID] == (u16)ANIM_ARG_END)
     {
-        if (gTasks[taskId].data[0] == 0)
+        if (gTasks[taskId].tState == 0)
         {
             u8 spriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
             ResetSpriteRotScale(spriteId);
             gSprites[spriteId].x2 = 0;
             gSprites[spriteId].y2 = 0;
-            gSprites[spriteId].oam.priority = gTasks[taskId].data[14];
+            gSprites[spriteId].oam.priority = gTasks[taskId].tTargetPriority;
             spriteId = GetAnimBattlerSpriteId(ANIM_DEF_PARTNER);
-            gSprites[spriteId].oam.priority = gTasks[taskId].data[15];
-            gTasks[taskId].data[0]++;
+            gSprites[spriteId].oam.priority = gTasks[taskId].tPartnerPriority;
+            gTasks[taskId].tState++;
             return;
         }
     }
-    else
+    if (gTasks[taskId].tState)
     {
-        if (gTasks[taskId].data[0] == 0)
-            return;
+        if (gTasks[taskId].tState++ == 2)
+            DestroyAnimVisualTask(taskId);
     }
-
-    gTasks[taskId].data[0]++;
-    if (gTasks[taskId].data[0] == 3)
-        DestroyAnimVisualTask(taskId);
 }
+
+#undef tSpeedX
+#undef tState
+#undef tDuration
+#undef tX
+#undef tScale
+#undef tTargetPriority
+#undef tPartnerPriority
+
+#define sState data[0]
 
 // Moves an orb from the target mon to the attacking mon.
 static void AnimMimicOrb(struct Sprite *sprite)
 {
     CMD_ARGS(initialX, initialY);
 
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
@@ -2849,16 +1743,16 @@ static void AnimMimicOrb(struct Sprite *sprite)
         sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) + cmd->initialX;
         sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + cmd->initialY;
         sprite->invisible = TRUE;
-        sprite->data[0]++;
+        sprite->sState++;
         break;
     case 1:
         sprite->invisible = FALSE;
         if (sprite->affineAnimEnded)
         {
             ChangeSpriteAffineAnim(sprite, 1);
-            sprite->data[0] = 25;
-            sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-            sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
+            sprite->sTransl_Duration = 25;
+            sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+            sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
             sprite->callback = InitAndRunAnimFastLinearTranslation;
             StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
             break;
@@ -2866,12 +1760,17 @@ static void AnimMimicOrb(struct Sprite *sprite)
     }
 }
 
+#undef sState
+
+#define sTimer    data[0]
+#define sDuration data[2]
+
 // Animates a root that flickers away after some time.
 static void AnimIngrainRoot(struct Sprite *sprite)
 {
     CMD_ARGS(offsetX, offsetY, subpriorityM30, animation, duration);
 
-    if (!sprite->data[0])
+    if (!sprite->sTimer)
     {
         sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
         sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y);
@@ -2879,8 +1778,8 @@ static void AnimIngrainRoot(struct Sprite *sprite)
         sprite->y2 = cmd->offsetY;
         sprite->subpriority = cmd->subpriorityM30 + 30;
         StartSpriteAnim(sprite, cmd->animation);
-        sprite->data[2] = cmd->duration;
-        sprite->data[0]++;
+        sprite->sDuration = cmd->duration;
+        sprite->sTimer++;
         if (sprite->y + sprite->y2 > 120)
             sprite->y += sprite->y2 + sprite->y - 120;
     }
@@ -2905,7 +1804,7 @@ static void AnimFrenzyPlantRoot(struct Sprite *sprite)
     sprite->y2 = cmd->offsetY;
     sprite->subpriority = cmd->subpriorityM30 + 30;
     StartSpriteAnim(sprite, cmd->animation);
-    sprite->data[2] = cmd->duration;
+    sprite->sDuration = cmd->duration;
     sprite->callback = AnimRootFlickerOut;
     sFrenzyPlantRootData.startX = sprite->x;
     sFrenzyPlantRootData.startY = sprite->y;
@@ -2915,106 +1814,130 @@ static void AnimFrenzyPlantRoot(struct Sprite *sprite)
 
 static void AnimRootFlickerOut(struct Sprite *sprite)
 {
-    if (++sprite->data[0] > (sprite->data[2] - 10))
-        sprite->invisible = sprite->data[0] % 2;
+    if (++sprite->sTimer > (sprite->sDuration - 10))
+        sprite->invisible = sprite->sTimer % 2;
 
-    if (sprite->data[0] > sprite->data[2])
+    if (sprite->sTimer > sprite->sDuration)
         DestroyAnimSprite(sprite);
 }
+
+#undef sTimer
+#undef sDuration
+
+#define sTimer     data[0]
+#define sSpeedX    data[1]
+#define sAmplitude data[2]
+#define sDuration  data[3]
 
 // Moves an orb in a fast wavy path.
 static void AnimIngrainOrb(struct Sprite *sprite)
 {
     CMD_ARGS(initialX, initialY, velocityX, waveAmplitude, duration);
 
-    if (!sprite->data[0])
+    if (!sprite->sTimer)
     {
         sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) + cmd->initialX;
         sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + cmd->initialY;
-        sprite->data[1] = cmd->velocityX;
-        sprite->data[2] = cmd->waveAmplitude;
-        sprite->data[3] = cmd->duration;
+        sprite->sSpeedX = cmd->velocityX;
+        sprite->sAmplitude = cmd->waveAmplitude;
+        sprite->sDuration = cmd->duration;
     }
 
-    sprite->data[0]++;
-    sprite->x2 = sprite->data[1] * sprite->data[0];
-    sprite->y2 = Sin((sprite->data[0] * 20) & 0xFF, sprite->data[2]);
-    if (sprite->data[0] > sprite->data[3])
+    sprite->sTimer++;
+    sprite->x2 = sprite->sSpeedX * sprite->sTimer;
+    sprite->y2 = Sin((sprite->sTimer * 20) & 0xFF, sprite->sAmplitude);
+    if (sprite->sTimer > sprite->sDuration)
         DestroyAnimSprite(sprite);
 }
+
+#undef sTimer
+#undef sSpeedX
+#undef sAmplitude
+#undef sDuration
+
+#define sBounceAngle    data[0]
+#define sTimer          data[0]
+#define sBounceCount    data[1]
+#define sBounces        data[3]
+#define sBounceDuration data[4]
+#define sStartPos       data[5] // X in the high byte, Y in the low byte
+#define sDestPos        data[6] // X in the high byte, Y in the low byte
+#define sDestX          data[6]
+#define sTimes          data[7] // Duration in the high byte, timer in the low byte
+#define sDestY          data[7]
 
 static void InitItemBagData(struct Sprite *sprite, s16 c)
 {
     int a = (sprite->x << 8) | sprite->y;
-    int b = (sprite->data[6] << 8) | sprite->data[7];
+    int b = (sprite->sDestX << 8) | sprite->sDestY;
     c <<= 8;
-    sprite->data[5] = a;
-    sprite->data[6] = b;
-    sprite->data[7] = c;
+    sprite->sStartPos = a;
+    sprite->sDestPos = b;
+    sprite->sTimes = c;
 }
 
 bool8 moveAlongLinearPath(struct Sprite *sprite)
 {
-    u16 xStartPos = (u8)(sprite->data[5] >> 8);
-    u16 yStartPos = (u8)sprite->data[5];
-    s32 xEndPos = (u8)(sprite->data[6] >> 8);
-    s32 yEndPos = (u8)sprite->data[6];
-    s16 totalTime = sprite->data[7] >> 8;
-    s16 currentTime = sprite->data[7] & 0xFF;
-    s16 yEndPos_2;
-    s16 r0;
-    s32 var1;
-    s32 vaxEndPos;
+    u16 xStartPos = (u8)(sprite->sStartPos >> 8);
+    u16 yStartPos = (u8)sprite->sStartPos;
+    s32 xEndPos = (u8)(sprite->sDestPos >> 8);
+    s32 yEndPos = (u8)sprite->sDestPos;
+    s16 totalTime = sprite->sTimes >> 8;
+    s16 currentTime = sprite->sTimes & 0xFF;
+    s16 yDistance;
+    s16 xDistance;
+    s32 xOffset;
+    s32 yOffset;
 
     if (xEndPos == 0)
         xEndPos = -32;
     else if (xEndPos == 255)
         xEndPos = DISPLAY_WIDTH + 32;
 
-    yEndPos_2 = yEndPos - yStartPos;
-    r0 = xEndPos - xStartPos;
-    var1 = r0 * currentTime / totalTime;
-    vaxEndPos = yEndPos_2 * currentTime / totalTime;
-    sprite->x = var1 + xStartPos;
-    sprite->y = vaxEndPos + yStartPos;
+    yDistance = yEndPos - yStartPos;
+    xDistance = xEndPos - xStartPos;
+    xOffset = xDistance * currentTime / totalTime;
+    yOffset = yDistance * currentTime / totalTime;
+    sprite->x = xOffset + xStartPos;
+    sprite->y = yOffset + yStartPos;
     if (++currentTime == totalTime)
         return TRUE;
 
-    sprite->data[7] = (totalTime << 8) | currentTime;
+    sprite->sTimes = (totalTime << 8) | currentTime;
     return FALSE;
 }
 
 static void AnimItemSteal_Step2(struct Sprite *sprite)
 {
-    if (sprite->data[0] == 10)
+    if (sprite->sTimer == 10)
         StartSpriteAffineAnim(sprite, 1);
 
-    sprite->data[0]++;
-    if (sprite->data[0] > 50)
+    sprite->sTimer++;
+    if (sprite->sTimer > 50)
         DestroyAnimSprite(sprite);
 }
 
 static void AnimItemSteal_Step1(struct Sprite *sprite)
 {
-    sprite->data[0] += sprite->data[3] * 128 / sprite->data[4];
-    if (sprite->data[0] >= 128)
+    sprite->sBounceAngle += sprite->sBounces * 128 / sprite->sBounceDuration;
+    if (sprite->sBounceAngle >= 128)
     {
-        sprite->data[1]++;
-        sprite->data[0] = 0;
+        sprite->sBounceCount++;
+        sprite->sBounceAngle = 0;
     }
 
-    sprite->y2 = Sin(sprite->data[0] + 128, 30 - sprite->data[1] * 8);
+    sprite->y2 = Sin(sprite->sBounceAngle + 128, 30 - sprite->sBounceCount * 8);
     if (moveAlongLinearPath(sprite))
     {
         sprite->y2 = 0;
-        sprite->data[0] = 0;
+        sprite->sTimer = 0;
         sprite->callback = AnimItemSteal_Step2;
     }
 }
 
 static void AnimPresent(struct Sprite *sprite)
 {
-    CMD_ARGS(initialX, initialY, unk2, unk3, unk4);
+    CMD_ARGS(initialX, initialY, unused2, unused3, unused4);
 
     s16 targetX;
     s16 targetY;
@@ -3023,37 +1946,37 @@ static void AnimPresent(struct Sprite *sprite)
     targetY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y);
     if (BATTLE_PARTNER(gBattleAnimAttacker) == gBattleAnimTarget)
     {
-        sprite->data[6] = targetX;
-        sprite->data[7] = targetY + 10;
+        sprite->sDestX = targetX;
+        sprite->sDestY = targetY + 10;
         InitItemBagData(sprite, 60);
-        sprite->data[3] = 1;
+        sprite->sBounces = 1;
     }
     else
     {
-        sprite->data[6] = targetX;
-        sprite->data[7] = targetY + 10;
+        sprite->sDestX = targetX;
+        sprite->sDestY = targetY + 10;
         InitItemBagData(sprite, 60);
-        sprite->data[3] = 3;
+        sprite->sBounces = 3;
     }
 
-    sprite->data[4] = 60;
+    sprite->sBounceDuration = 60;
     sprite->callback = AnimItemSteal_Step1;
 }
 
 static void AnimKnockOffOpponentsItem(struct Sprite *sprite)
 {
-    sprite->data[0] += ((sprite->data[3] * 128) / sprite->data[4]);
-    if (sprite->data[0] > 0x7F)
+    sprite->sBounceAngle += ((sprite->sBounces * 128) / sprite->sBounceDuration);
+    if (sprite->sBounceAngle > 0x7F)
     {
-        sprite->data[1]++;
-        sprite->data[0] = 0;
+        sprite->sBounceCount++;
+        sprite->sBounceAngle = 0;
     }
 
-    sprite->y2 = Sin(sprite->data[0] + 0x80, 30 - sprite->data[1] * 8);
+    sprite->y2 = Sin(sprite->sBounceAngle + 0x80, 30 - sprite->sBounceCount * 8);
     if (moveAlongLinearPath(sprite))
     {
         sprite->y2 = 0;
-        sprite->data[0] = 0;
+        sprite->sBounceAngle = 0;
         DestroyAnimSprite(sprite);
     }
 }
@@ -3063,43 +1986,49 @@ static void AnimKnockOffItem(struct Sprite *sprite)
     s16 targetY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y);
     if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
     {
-        sprite->data[6] = 0;
-        sprite->data[7] = targetY + 10;
+        sprite->sDestX = 0;
+        sprite->sDestY = targetY + 10;
         InitItemBagData(sprite, 40);
-        sprite->data[3] = 3;
-        sprite->data[4] = 60;
+        sprite->sBounces = 3;
+        sprite->sBounceDuration = 60;
         sprite->callback = AnimItemSteal_Step1;
     }
     else
     {
-        sprite->data[6] = 255;
-        sprite->data[7] = targetY + 10;
+        sprite->sDestX = 255;
+        sprite->sDestY = targetY + 10;
         if (IsContest())
-            sprite->data[6] = 0;
+            sprite->sDestX = 0;
 
         InitItemBagData(sprite, 40);
-        sprite->data[3] = 3;
-        sprite->data[4] = 60;
+        sprite->sBounces = 3;
+        sprite->sBounceDuration = 60;
         sprite->callback = AnimKnockOffOpponentsItem;
     }
 }
+
+#define sFrame  data[0]
+#define sSpeedY data[1]
 
 // Animates a heal particle upward.
 static void AnimPresentHealParticle(struct Sprite *sprite)
 {
     CMD_ARGS(initialX, initialY, velocityY, unused3);
 
-    if (!sprite->data[0])
+    if (!sprite->sFrame)
     {
         InitSpritePosToAnimTarget(sprite, FALSE);
-        sprite->data[1] = cmd->velocityY;
+        sprite->sSpeedY = cmd->velocityY;
     }
 
-    sprite->data[0]++;
-    sprite->y2 = sprite->data[1] * sprite->data[0];
+    sprite->sFrame++;
+    sprite->y2 = sprite->sSpeedY * sprite->sFrame;
     if (sprite->animEnded)
         DestroyAnimSprite(sprite);
 }
+
+#undef sFrame
+#undef sSpeedY
 
 static void AnimItemSteal(struct Sprite *sprite)
 {
@@ -3112,70 +2041,89 @@ static void AnimItemSteal(struct Sprite *sprite)
     attackerY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y);
     if (BATTLE_PARTNER(gBattleAnimTarget) == gBattleAnimAttacker)
     {
-        sprite->data[6] = attackerX;
-        sprite->data[7] = attackerY + 10;
+        sprite->sDestX = attackerX;
+        sprite->sDestY = attackerY + 10;
         InitItemBagData(sprite, 60);
-        sprite->data[3] = 1;
+        sprite->sBounces = 1;
     }
     else
     {
-        sprite->data[6] = attackerX;
-        sprite->data[7] = attackerY + 10;
+        sprite->sDestX = attackerX;
+        sprite->sDestY = attackerY + 10;
         InitItemBagData(sprite, 60);
-        sprite->data[3] = 3;
+        sprite->sBounces = 3;
     }
 
-    sprite->data[4] = 60;
+    sprite->sBounceDuration = 60;
     sprite->callback = AnimItemSteal_Step3;
 }
 
 static void AnimItemSteal_Step3(struct Sprite *sprite)
 {
-    sprite->data[0] += ((sprite->data[3] * 128) / sprite->data[4]);
-    if (sprite->data[0] > 127)
+    sprite->sBounceAngle += ((sprite->sBounces * 128) / sprite->sBounceDuration);
+    if (sprite->sBounceAngle > 127)
     {
-        sprite->data[1]++;
-        sprite->data[0] = 0;
+        sprite->sBounceCount++;
+        sprite->sBounceAngle = 0;
     }
 
-    sprite->y2 = Sin(sprite->data[0] + 0x80, 30 - sprite->data[1] * 8);
+    sprite->y2 = Sin(sprite->sBounceAngle + 0x80, 30 - sprite->sBounceCount * 8);
     if (sprite->y2 == 0)
         PlaySE12WithPanning(SE_M_BUBBLE2, BattleAnimAdjustPanning(SOUND_PAN_TARGET));
 
     if (moveAlongLinearPath(sprite))
     {
         sprite->y2 = 0;
-        sprite->data[0] = 0;
+        sprite->sTimer = 0;
         sprite->callback = AnimItemSteal_Step2;
         PlaySE12WithPanning(SE_M_BUBBLE2, BattleAnimAdjustPanning(SOUND_PAN_ATTACKER));
     }
 }
+
+#undef sBounceAngle
+#undef sTimer
+#undef sBounceCount
+#undef sBounces
+#undef sBounceDuration
+#undef sStartPos
+#undef sDestPos
+#undef sDestX
+#undef sTimes
+#undef sDestY
+
+#define sCoordIndex   data[0] // Index into gTrickBagCoordinates
+#define sTimer        data[0]
+#define sAngle        data[1]
+#define sY            data[2]
+#define sSegmentTimer data[2]
+#define sState        data[3]
+#define sFallSpeed    data[4] // Tenths of a pixel
 
 // Moves a bag in a circular motion.
 static void AnimTrickBag(struct Sprite *sprite)
 {
     CMD_ARGS(initialY, waveOffset);
 
-    if (!sprite->data[0])
+    if (!sprite->sCoordIndex)
     {
         if (!IsContest())
         {
-            sprite->data[1] = cmd->waveOffset;
+            sprite->sAngle = cmd->waveOffset;
             sprite->x = 120;
         }
         else
         {
-            sprite->data[1] = (cmd->waveOffset - 32) % 256;
+            sprite->sAngle = (cmd->waveOffset - 32) % 256;
             sprite->x = 70;
         }
 
         sprite->y = cmd->initialY;
-        sprite->data[2] = cmd->initialY;
-        sprite->data[4] = 20;
-        sprite->x2 = Cos(sprite->data[1], 60);
-        sprite->y2 = Sin(sprite->data[1], 20);
+        sprite->sY = cmd->initialY;
+        sprite->sFallSpeed = 20;
+        sprite->x2 = Cos(sprite->sAngle, 60);
+        sprite->y2 = Sin(sprite->sAngle, 20);
         sprite->callback = AnimTrickBag_Step1;
-        if (sprite->data[1] > 0 && sprite->data[1] < 192)
+        if (sprite->sAngle > 0 && sprite->sAngle < 192)
             sprite->subpriority = 31;
         else
             sprite->subpriority = 29;
@@ -3184,28 +2132,26 @@ static void AnimTrickBag(struct Sprite *sprite)
 
 static void AnimTrickBag_Step1(struct Sprite *sprite)
 {
-    switch (sprite->data[3])
+    switch (sprite->sState)
     {
     case 0:
-        if (sprite->data[2] > 78)
+        if (sprite->sY > 78)
         {
-            sprite->data[3] = 1;
+            sprite->sState = 1;
             StartSpriteAffineAnim(sprite, 1);
-            break;
         }
         else
         {
-            sprite->data[2] += sprite->data[4] / 10;
-            sprite->data[4] += 3;
-            sprite->y = sprite->data[2];
-            break;
+            sprite->sY += sprite->sFallSpeed / 10;
+            sprite->sFallSpeed += 3;
+            sprite->y = sprite->sY;
         }
         break;
     case 1:
-        if (sprite->data[3] && sprite->affineAnimEnded)
+        if (sprite->sState && sprite->affineAnimEnded)
         {
-            sprite->data[0] = 0;
-            sprite->data[2] = 0;
+            sprite->sCoordIndex = 0;
+            sprite->sSegmentTimer = 0;
             sprite->callback = AnimTrickBag_Step2;
         }
         break;
@@ -3214,98 +2160,125 @@ static void AnimTrickBag_Step1(struct Sprite *sprite)
 
 static void AnimTrickBag_Step2(struct Sprite *sprite)
 {
-    if (sprite->data[2] == gTrickBagCoordinates[sprite->data[0]][1])
+    if (sprite->sSegmentTimer == gTrickBagCoordinates[sprite->sCoordIndex][1])
     {
-        if (gTrickBagCoordinates[sprite->data[0]][2] == 127)
+        if (gTrickBagCoordinates[sprite->sCoordIndex][2] == 127)
         {
-            sprite->data[0] = 0;
+            sprite->sTimer = 0;
             sprite->callback = AnimTrickBag_Step3;
         }
 
-        sprite->data[2] = 0;
-        sprite->data[0]++;
+        sprite->sSegmentTimer = 0;
+        sprite->sCoordIndex++;
     }
     else
     {
-        sprite->data[2]++;
-        sprite->data[1] = (gTrickBagCoordinates[sprite->data[0]][0] * gTrickBagCoordinates[sprite->data[0]][2] + sprite->data[1]) & 0xFF;
+        sprite->sSegmentTimer++;
+        sprite->sAngle = (gTrickBagCoordinates[sprite->sCoordIndex][0] * gTrickBagCoordinates[sprite->sCoordIndex][2] + sprite->sAngle) & 0xFF;
         if (!IsContest())
         {
-            if ((u16)(sprite->data[1] - 1) < 191)
+            if ((u16)(sprite->sAngle - 1) < 191)
                 sprite->subpriority = 31;
             else
                 sprite->subpriority = 29;
         }
 
-        sprite->x2 = Cos(sprite->data[1], 60);
-        sprite->y2 = Sin(sprite->data[1], 20);
+        sprite->x2 = Cos(sprite->sAngle, 60);
+        sprite->y2 = Sin(sprite->sAngle, 20);
     }
 }
 
 static void AnimTrickBag_Step3(struct Sprite *sprite)
 {
-    if (sprite->data[0] > 20)
+    if (sprite->sTimer > 20)
         DestroyAnimSprite(sprite);
 
-    sprite->invisible = sprite->data[0] % 2;
-    sprite->data[0]++;
+    sprite->invisible = sprite->sTimer % 2;
+    sprite->sTimer++;
 }
+
+#undef sCoordIndex
+#undef sTimer
+#undef sAngle
+#undef sY
+#undef sSegmentTimer
+#undef sState
+#undef sFallSpeed
+
+#define LEAF_BLADE_TRAIL_COUNT_SLOT 12
+#define tState                  data[0]
+#define tPauseTimer             data[1]
+#define tBladeSpriteId          data[2]
+#define tBladeAnim              data[3]
+#define tSubpriority            data[4]
+#define tDirection              data[5]
+#define tTargetX                data[6]
+#define tTargetY                data[7]
+#define tStartX                 data[8]
+#define tStartY                 data[9]
+#define tTargetWidth            data[10]
+#define tTargetHeight           data[11]
+#define tTrailCount             data[LEAF_BLADE_TRAIL_COUNT_SLOT]
+#define tTrailsSpawned          data[13]
+#define tTrailTimer             data[14]
+#define tNextState              data[15]
 
 void AnimTask_LeafBlade(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    task->data[4] = GetBattlerSpriteSubpriority(gBattleAnimTarget) - 1;
-    task->data[6] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    task->data[7] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    task->data[10] = GetBattlerSpriteCoordAttr(gBattleAnimTarget, BATTLER_COORD_ATTR_WIDTH);
-    task->data[11] = GetBattlerSpriteCoordAttr(gBattleAnimTarget, BATTLER_COORD_ATTR_HEIGHT);
-    task->data[5] = (GetBattlerSide(gBattleAnimTarget) == B_SIDE_OPPONENT) ? 1 : -1;
-    task->data[9] = 56 - (task->data[5] * 64);
-    task->data[8] = task->data[7] - task->data[9] + task->data[6];
-    task->data[2] = CreateSprite(&gLeafBladeSpriteTemplate, task->data[8], task->data[9], task->data[4]);
-    if (task->data[2] == MAX_SPRITES)
+    task->tSubpriority = GetBattlerSpriteSubpriority(gBattleAnimTarget) - 1;
+    task->tTargetX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    task->tTargetY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    task->tTargetWidth = GetBattlerSpriteCoordAttr(gBattleAnimTarget, BATTLER_COORD_ATTR_WIDTH);
+    task->tTargetHeight = GetBattlerSpriteCoordAttr(gBattleAnimTarget, BATTLER_COORD_ATTR_HEIGHT);
+    task->tDirection = (GetBattlerSide(gBattleAnimTarget) == B_SIDE_OPPONENT) ? 1 : -1;
+    task->tStartY = 56 - (task->tDirection * 64);
+    task->tStartX = task->tTargetY - task->tStartY + task->tTargetX;
+    task->tBladeSpriteId = CreateSprite(&gLeafBladeSpriteTemplate, task->tStartX, task->tStartY, task->tSubpriority);
+    if (task->tBladeSpriteId == MAX_SPRITES)
         DestroyAnimVisualTask(taskId);
 
-    gSprites[task->data[2]].data[0] = 10;
-    gSprites[task->data[2]].data[1] = task->data[8];
-    gSprites[task->data[2]].data[2] = task->data[6] - (task->data[10] / 2 + 10) * task->data[5];
-    gSprites[task->data[2]].data[3] = task->data[9];
-    gSprites[task->data[2]].data[4] = task->data[7] + (task->data[11] / 2 + 10) * task->data[5];
-    gSprites[task->data[2]].data[5] = LeafBladeGetPosFactor(&gSprites[task->data[2]]);
-    InitAnimArcTranslation(&gSprites[task->data[2]]);
+    gSprites[task->tBladeSpriteId].sTransl_Duration = 10;
+    gSprites[task->tBladeSpriteId].sTransl_InitX = task->tStartX;
+    gSprites[task->tBladeSpriteId].sTransl_DestX = task->tTargetX - (task->tTargetWidth / 2 + 10) * task->tDirection;
+    gSprites[task->tBladeSpriteId].sTransl_InitY = task->tStartY;
+    gSprites[task->tBladeSpriteId].sTransl_DestY = task->tTargetY + (task->tTargetHeight / 2 + 10) * task->tDirection;
+    gSprites[task->tBladeSpriteId].sTransl_ArcAmpl = LeafBladeGetPosFactor(&gSprites[task->tBladeSpriteId]);
+    InitAnimArcTranslation(&gSprites[task->tBladeSpriteId]);
     task->func = AnimTask_LeafBlade_Step;
 }
 
 static void AnimTask_LeafBlade_Step(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
-    struct Sprite *sprite = &gSprites[task->data[2]];
-    int a = task->data[0];
-    switch (a)
+    struct Sprite *sprite = &gSprites[task->tBladeSpriteId];
+    int state = task->tState;
+
+    switch (state)
     {
     case 4:
         AnimTask_LeafBlade_Step2(task, taskId);
         if (TranslateAnimHorizontalArc(sprite))
         {
-            task->data[15] = 5;
-            task->data[0] = 0xFF;
+            task->tNextState = 5;
+            task->tState = 0xFF;
         }
         break;
     case 8:
         AnimTask_LeafBlade_Step2(task, taskId);
         if (TranslateAnimHorizontalArc(sprite))
         {
-            task->data[15] = 9;
-            task->data[0] = 0xFF;
+            task->tNextState = 9;
+            task->tState = 0xFF;
         }
         break;
     case 0:
         AnimTask_LeafBlade_Step2(task, taskId);
         if (TranslateAnimHorizontalArc(sprite))
         {
-            task->data[15] = 1;
-            task->data[0] = 0xFF;
+            task->tNextState = 1;
+            task->tState = 0xFF;
         }
         break;
     case 1:
@@ -3313,25 +2286,25 @@ static void AnimTask_LeafBlade_Step(u8 taskId)
         sprite->y += sprite->y2;
         sprite->x2 = 0;
         sprite->y2 = 0;
-        sprite->data[0] = 10;
-        sprite->data[1] = sprite->x;
-        sprite->data[2] = task->data[6];
-        sprite->data[3] = sprite->y;
-        sprite->data[4] = task->data[7];
-        sprite->data[5] = LeafBladeGetPosFactor(sprite);
-        task->data[4] += 2;
-        task->data[3] = a;
-        sprite->subpriority = task->data[4];
-        StartSpriteAnim(sprite, task->data[3]);
+        sprite->sTransl_Duration = 10;
+        sprite->sTransl_InitX = sprite->x;
+        sprite->sTransl_DestX = task->tTargetX;
+        sprite->sTransl_InitY = sprite->y;
+        sprite->sTransl_DestY = task->tTargetY;
+        sprite->sTransl_ArcAmpl = LeafBladeGetPosFactor(sprite);
+        task->tSubpriority += 2;
+        task->tBladeAnim = state;
+        sprite->subpriority = task->tSubpriority;
+        StartSpriteAnim(sprite, task->tBladeAnim);
         InitAnimArcTranslation(sprite);
-        task->data[0]++;
+        task->tState++;
         break;
     case 2:
         AnimTask_LeafBlade_Step2(task, taskId);
         if (TranslateAnimHorizontalArc(sprite))
         {
-            task->data[15] = 3;
-            task->data[0] = 0xFF;
+            task->tNextState = 3;
+            task->tState = 0xFF;
         }
         break;
     case 3:
@@ -3339,42 +2312,42 @@ static void AnimTask_LeafBlade_Step(u8 taskId)
         sprite->y += sprite->y2;
         sprite->x2 = 0;
         sprite->y2 = 0;
-        sprite->data[0] = 10;
-        sprite->data[1] = sprite->x;
-        sprite->data[2] = task->data[6] - ((task->data[10] / 2) + 10) * task->data[5];
-        sprite->data[3] = sprite->y;
-        sprite->data[4] = task->data[7] - ((task->data[11] / 2) + 10) * task->data[5];
-        sprite->data[5] = LeafBladeGetPosFactor(sprite);
-        task->data[3] = 2;
-        sprite->subpriority = task->data[4];
-        StartSpriteAnim(sprite, task->data[3]);
+        sprite->sTransl_Duration = 10;
+        sprite->sTransl_InitX = sprite->x;
+        sprite->sTransl_DestX = task->tTargetX - ((task->tTargetWidth / 2) + 10) * task->tDirection;
+        sprite->sTransl_InitY = sprite->y;
+        sprite->sTransl_DestY = task->tTargetY - ((task->tTargetHeight / 2) + 10) * task->tDirection;
+        sprite->sTransl_ArcAmpl = LeafBladeGetPosFactor(sprite);
+        task->tBladeAnim = 2;
+        sprite->subpriority = task->tSubpriority;
+        StartSpriteAnim(sprite, task->tBladeAnim);
         InitAnimArcTranslation(sprite);
-        task->data[0]++;
+        task->tState++;
         break;
     case 5:
         sprite->x += sprite->x2;
         sprite->y += sprite->y2;
         sprite->x2 = 0;
         sprite->y2 = 0;
-        sprite->data[0] = 10;
-        sprite->data[1] = sprite->x;
-        sprite->data[2] = task->data[6] + ((task->data[10] / 2) + 10) * task->data[5];
-        sprite->data[3] = sprite->y;
-        sprite->data[4] = task->data[7] + ((task->data[11] / 2) + 10) * task->data[5];
-        sprite->data[5] = LeafBladeGetPosFactor(sprite);
-        task->data[4] -= 2;
-        task->data[3] = 3;
-        sprite->subpriority = task->data[4];
-        StartSpriteAnim(sprite, task->data[3]);
+        sprite->sTransl_Duration = 10;
+        sprite->sTransl_InitX = sprite->x;
+        sprite->sTransl_DestX = task->tTargetX + ((task->tTargetWidth / 2) + 10) * task->tDirection;
+        sprite->sTransl_InitY = sprite->y;
+        sprite->sTransl_DestY = task->tTargetY + ((task->tTargetHeight / 2) + 10) * task->tDirection;
+        sprite->sTransl_ArcAmpl = LeafBladeGetPosFactor(sprite);
+        task->tSubpriority -= 2;
+        task->tBladeAnim = 3;
+        sprite->subpriority = task->tSubpriority;
+        StartSpriteAnim(sprite, task->tBladeAnim);
         InitAnimArcTranslation(sprite);
-        task->data[0]++;
+        task->tState++;
         break;
     case 6:
         AnimTask_LeafBlade_Step2(task, taskId);
         if (TranslateAnimHorizontalArc(sprite))
         {
-            task->data[15] = 7;
-            task->data[0] = 0xFF;
+            task->tNextState = 7;
+            task->tState = 0xFF;
         }
         break;
     case 7:
@@ -3382,42 +2355,42 @@ static void AnimTask_LeafBlade_Step(u8 taskId)
         sprite->y += sprite->y2;
         sprite->x2 = 0;
         sprite->y2 = 0;
-        sprite->data[0] = 10;
-        sprite->data[1] = sprite->x;
-        sprite->data[2] = task->data[6];
-        sprite->data[3] = sprite->y;
-        sprite->data[4] = task->data[7];
-        sprite->data[5] = LeafBladeGetPosFactor(sprite);
-        task->data[4] += 2;
-        task->data[3] = 4;
-        sprite->subpriority = task->data[4];
-        StartSpriteAnim(sprite, task->data[3]);
+        sprite->sTransl_Duration = 10;
+        sprite->sTransl_InitX = sprite->x;
+        sprite->sTransl_DestX = task->tTargetX;
+        sprite->sTransl_InitY = sprite->y;
+        sprite->sTransl_DestY = task->tTargetY;
+        sprite->sTransl_ArcAmpl = LeafBladeGetPosFactor(sprite);
+        task->tSubpriority += 2;
+        task->tBladeAnim = 4;
+        sprite->subpriority = task->tSubpriority;
+        StartSpriteAnim(sprite, task->tBladeAnim);
         InitAnimArcTranslation(sprite);
-        task->data[0]++;
+        task->tState++;
         break;
     case 9:
         sprite->x += sprite->x2;
         sprite->y += sprite->y2;
         sprite->x2 = 0;
         sprite->y2 = 0;
-        sprite->data[0] = 10;
-        sprite->data[1] = sprite->x;
-        sprite->data[2] = task->data[6] - ((task->data[10] / 2) + 10) * task->data[5];
-        sprite->data[3] = sprite->y;
-        sprite->data[4] = task->data[7] + ((task->data[11] / 2) + 10) * task->data[5];
-        sprite->data[5] = LeafBladeGetPosFactor(sprite);
-        task->data[3] = 5;
-        sprite->subpriority = task->data[4];
-        StartSpriteAnim(sprite, task->data[3]);
+        sprite->sTransl_Duration = 10;
+        sprite->sTransl_InitX = sprite->x;
+        sprite->sTransl_DestX = task->tTargetX - ((task->tTargetWidth / 2) + 10) * task->tDirection;
+        sprite->sTransl_InitY = sprite->y;
+        sprite->sTransl_DestY = task->tTargetY + ((task->tTargetHeight / 2) + 10) * task->tDirection;
+        sprite->sTransl_ArcAmpl = LeafBladeGetPosFactor(sprite);
+        task->tBladeAnim = 5;
+        sprite->subpriority = task->tSubpriority;
+        StartSpriteAnim(sprite, task->tBladeAnim);
         InitAnimArcTranslation(sprite);
-        task->data[0]++;
+        task->tState++;
         break;
     case 10:
         AnimTask_LeafBlade_Step2(task, taskId);
         if (TranslateAnimHorizontalArc(sprite))
         {
-            task->data[15] = 11;
-            task->data[0] = 0xFF;
+            task->tNextState = 11;
+            task->tState = 0xFF;
         }
         break;
     case 11:
@@ -3426,18 +2399,18 @@ static void AnimTask_LeafBlade_Step(u8 taskId)
         sprite->y += sprite->y2;
         sprite->x2 = 0;
         sprite->y2 = 0;
-        sprite->data[0] = 10;
-        sprite->data[1] = sprite->x;
-        sprite->data[2] = task->data[8];
-        sprite->data[3] = sprite->y;
-        sprite->data[4] = task->data[9];
-        sprite->data[5] = LeafBladeGetPosFactor(sprite);
-        task->data[4] -= 2;
-        task->data[3] = 6;
-        sprite->subpriority = task->data[4];
-        StartSpriteAnim(sprite, task->data[3]);
+        sprite->sTransl_Duration = 10;
+        sprite->sTransl_InitX = sprite->x;
+        sprite->sTransl_DestX = task->tStartX;
+        sprite->sTransl_InitY = sprite->y;
+        sprite->sTransl_DestY = task->tStartY;
+        sprite->sTransl_ArcAmpl = LeafBladeGetPosFactor(sprite);
+        task->tSubpriority -= 2;
+        task->tBladeAnim = 6;
+        sprite->subpriority = task->tSubpriority;
+        StartSpriteAnim(sprite, task->tBladeAnim);
         InitAnimArcTranslation(sprite);
-        task->data[0]++;
+        task->tState++;
         break;
     }
     case 12:
@@ -3445,18 +2418,18 @@ static void AnimTask_LeafBlade_Step(u8 taskId)
         if (TranslateAnimHorizontalArc(sprite))
         {
             DestroySprite(sprite);
-            task->data[0]++;
+            task->tState++;
         }
         break;
     case 13:
-        if (task->data[12] == 0)
+        if (task->tTrailCount == 0)
             DestroyAnimVisualTask(taskId);
         break;
     case 0xFF:
-        if (++task->data[1] > 5)
+        if (++task->tPauseTimer > 5)
         {
-            task->data[1] = 0;
-            task->data[0] = task->data[15];
+            task->tPauseTimer = 0;
+            task->tState = task->tNextState;
         }
         break;
     }
@@ -3464,34 +2437,39 @@ static void AnimTask_LeafBlade_Step(u8 taskId)
 
 static s16 LeafBladeGetPosFactor(struct Sprite *sprite)
 {
-    s16 var = 8;
-    if (sprite->data[4] < sprite->y)
-        var = -var;
+    s16 arcHeight = 8;
+    if (sprite->sTransl_DestY < sprite->y)
+        arcHeight = -arcHeight;
 
-    return var;
+    return arcHeight;
 }
+
+#define sFlickerTimer data[0]
+#define sFlickerCount data[1]
+#define sTaskId       data[6]
+#define sCountSlot    data[7] // Task data slot counting the active sprites
 
 static void AnimTask_LeafBlade_Step2(struct Task *task, u8 taskId)
 {
-    task->data[14]++;
-    if (task->data[14] > 0)
+    task->tTrailTimer++;
+    if (task->tTrailTimer > 0)
     {
         u8 spriteId;
         s16 spriteX;
         s16 spriteY;
-        task->data[14] = 0;
-        spriteX = gSprites[task->data[2]].x + gSprites[task->data[2]].x2;
-        spriteY = gSprites[task->data[2]].y + gSprites[task->data[2]].y2;
-        spriteId = CreateSprite(&gLeafBladeSpriteTemplate, spriteX, spriteY, task->data[4]);
+        task->tTrailTimer = 0;
+        spriteX = gSprites[task->tBladeSpriteId].x + gSprites[task->tBladeSpriteId].x2;
+        spriteY = gSprites[task->tBladeSpriteId].y + gSprites[task->tBladeSpriteId].y2;
+        spriteId = CreateSprite(&gLeafBladeSpriteTemplate, spriteX, spriteY, task->tSubpriority);
         if (spriteId != MAX_SPRITES)
         {
-            gSprites[spriteId].data[6] = taskId;
-            gSprites[spriteId].data[7] = 12;
-            gTasks[taskId].data[12]++;
-            gSprites[spriteId].data[0] = task->data[13] & 1;
-            gTasks[taskId].data[13]++;
-            StartSpriteAnim(&gSprites[spriteId], task->data[3]);
-            gSprites[spriteId].subpriority = task->data[4];
+            gSprites[spriteId].sTaskId = taskId;
+            gSprites[spriteId].sCountSlot = LEAF_BLADE_TRAIL_COUNT_SLOT;
+            gTasks[taskId].tTrailCount++;
+            gSprites[spriteId].sFlickerTimer = task->tTrailsSpawned & 1;
+            gTasks[taskId].tTrailsSpawned++;
+            StartSpriteAnim(&gSprites[spriteId], task->tBladeAnim);
+            gSprites[spriteId].subpriority = task->tSubpriority;
             gSprites[spriteId].callback = AnimTask_LeafBlade_Step2_Callback;
         }
     }
@@ -3499,66 +2477,93 @@ static void AnimTask_LeafBlade_Step2(struct Task *task, u8 taskId)
 
 static void AnimTask_LeafBlade_Step2_Callback(struct Sprite *sprite)
 {
-    sprite->data[0]++;
-    if (sprite->data[0] > 1)
+    sprite->sFlickerTimer++;
+    if (sprite->sFlickerTimer > 1)
     {
-        sprite->data[0] = 0;
+        sprite->sFlickerTimer = 0;
         sprite->invisible ^= 1;
-        sprite->data[1]++;
-        if (sprite->data[1] > 8)
+        sprite->sFlickerCount++;
+        if (sprite->sFlickerCount > 8)
         {
-            gTasks[sprite->data[6]].data[sprite->data[7]]--;
+            gTasks[sprite->sTaskId].data[sprite->sCountSlot]--;
             DestroySprite(sprite);
         }
     }
 }
 
+#undef sFlickerTimer
+#undef sFlickerCount
+#undef sTaskId
+#undef sCountSlot
+
+#undef tState
+#undef tPauseTimer
+#undef tBladeSpriteId
+#undef tBladeAnim
+#undef tSubpriority
+#undef tDirection
+#undef tTargetX
+#undef tTargetY
+#undef tStartX
+#undef tStartY
+#undef tTargetWidth
+#undef tTargetHeight
+#undef tTrailCount
+#undef tTrailsSpawned
+#undef tTrailTimer
+#undef tNextState
+
+#undef LEAF_BLADE_TRAIL_COUNT_SLOT
+
+#define sAngle      data[0]
+#define sAmplitude  data[1]
+#define sSpeedX     data[2]
+#define sAngleSpeed data[3]
+#define sMovingLeft data[4]
+#define sTimer      data[7]
+
 static void AnimFlyingParticle(struct Sprite *sprite)
 {
-    // unk6 chooses an anchor?
-    // unk3 is probably some sort of y offset relative to the center of
-    // the screen?
-    // unk5 is some kind of mode. it affects priority and y.
-    CMD_ARGS(unk0, unk1, unk2, unk3, unk4, unk5, unk6);
+    CMD_ARGS(y, amplitude, angle, speedX, angleSpeed, mode, onTarget);
 
     u8 battler;
-    if (!cmd->unk6)
+    if (!cmd->onTarget)
         battler = gBattleAnimAttacker;
     else
         battler = gBattleAnimTarget;
 
     if (GetBattlerSide(battler) != B_SIDE_PLAYER)
     {
-        sprite->data[4] = 0;
-        sprite->data[2] = cmd->unk3;
+        sprite->sMovingLeft = 0;
+        sprite->sSpeedX = cmd->speedX;
         sprite->x = -16;
     }
     else
     {
-        sprite->data[4] = 1;
-        sprite->data[2] = -cmd->unk3;
+        sprite->sMovingLeft = 1;
+        sprite->sSpeedX = -cmd->speedX;
         sprite->x = DISPLAY_WIDTH + 16;
     }
 
-    sprite->data[1] = cmd->unk1;
-    sprite->data[0] = cmd->unk2;
-    sprite->data[3] = cmd->unk4;
-    switch (cmd->unk5)
+    sprite->sAmplitude = cmd->amplitude;
+    sprite->sAngle = cmd->angle;
+    sprite->sAngleSpeed = cmd->angleSpeed;
+    switch (cmd->mode)
     {
     case 0:
-        sprite->y = cmd->unk0;
+        sprite->y = cmd->y;
         sprite->oam.priority = GetBattlerSpriteBGPriority(battler);
         break;
     case 1:
-        sprite->y = cmd->unk0;
+        sprite->y = cmd->y;
         sprite->oam.priority = GetBattlerSpriteBGPriority(battler) + 1;
         break;
     case 2:
-        sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET) + cmd->unk0;
+        sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y;
         sprite->oam.priority = GetBattlerSpriteBGPriority(battler);
         break;
     case 3:
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->unk0;
+        sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y;
         GetAnimBattlerSpriteId(ANIM_TARGET);
         sprite->oam.priority = GetBattlerSpriteBGPriority(battler) + 1;
         break;
@@ -3569,12 +2574,12 @@ static void AnimFlyingParticle(struct Sprite *sprite)
 
 static void AnimFlyingParticle_Step(struct Sprite *sprite)
 {
-    int a = sprite->data[7];
-    sprite->data[7]++;
-    sprite->y2 = (sprite->data[1] * gSineTable[sprite->data[0]]) >> 8;
-    sprite->x2 = sprite->data[2] * a;
-    sprite->data[0] = (sprite->data[3] * a) & 0xFF;
-    if (!sprite->data[4])
+    int a = sprite->sTimer;
+    sprite->sTimer++;
+    sprite->y2 = (sprite->sAmplitude * gSineTable[sprite->sAngle]) >> 8;
+    sprite->x2 = sprite->sSpeedX * a;
+    sprite->sAngle = (sprite->sAngleSpeed * a) & 0xFF;
+    if (!sprite->sMovingLeft)
     {
         if (sprite->x2 + sprite->x < DISPLAY_WIDTH + 8)
             return;
@@ -3588,103 +2593,122 @@ static void AnimFlyingParticle_Step(struct Sprite *sprite)
     DestroySpriteAndMatrix(sprite);
 }
 
+#undef sAngle
+#undef sAmplitude
+#undef sSpeedX
+#undef sAngleSpeed
+#undef sMovingLeft
+#undef sTimer
+
+#define tState              data[0]
+#define tLeafPalOffset      data[8]
+#define tTimer              data[9]
+#define tBlend              data[10]
+#define tColorIdx           data[11]
+#define tRazorLeafPalOffset data[12]
+
 void AnimTask_CycleMagicalLeafPal(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
-        task->data[8] = OBJ_PLTT_ID(IndexOfSpritePaletteTag(ANIM_TAG_LEAF));
-        task->data[12] = OBJ_PLTT_ID(IndexOfSpritePaletteTag(ANIM_TAG_RAZOR_LEAF));
-        task->data[0]++;
+        task->tLeafPalOffset = OBJ_PLTT_ID(IndexOfSpritePaletteTag(ANIM_TAG_LEAF));
+        task->tRazorLeafPalOffset = OBJ_PLTT_ID(IndexOfSpritePaletteTag(ANIM_TAG_RAZOR_LEAF));
+        task->tState++;
         break;
     case 1:
-        if (++task->data[9] >= 0)
+        if (++task->tTimer < 0)
+            break;
+        task->tTimer = 0;
+        BlendPalette(task->tLeafPalOffset, 16, task->tBlend, gMagicalLeafBlendColors[task->tColorIdx]);
+        BlendPalette(task->tRazorLeafPalOffset, 16, task->tBlend, gMagicalLeafBlendColors[task->tColorIdx]);
+        task->tBlend++;
+        if (task->tBlend == 17)
         {
-            task->data[9] = 0;
-            BlendPalette(task->data[8], 16, task->data[10], gMagicalLeafBlendColors[task->data[11]]);
-            BlendPalette(task->data[12], 16, task->data[10], gMagicalLeafBlendColors[task->data[11]]);
-            if (++task->data[10] == 17)
-            {
-                task->data[10] = 0;
-                if (++task->data[11] == 7)
-                    task->data[11] = 0;
-            }
+            task->tBlend = 0;
+            task->tColorIdx++;
+            if (task->tColorIdx == 7)
+                task->tColorIdx = 0;
         }
         break;
     }
-
     if (gBattleAnimArgs[ARG_RET_ID] == ANIM_ARG_END)
         DestroyAnimVisualTask(taskId);
 }
 
+#undef tState
+#undef tLeafPalOffset
+#undef tTimer
+#undef tBlend
+#undef tColorIdx
+#undef tRazorLeafPalOffset
+
+#define sDuration data[0]
+#define sX        data[1] // 4 bits of fraction
+#define sY        data[2] // 4 bits of fraction
+#define sSpeedX   data[3]
+#define sSpeedY   data[4]
+#define sDestX    data[5]
+#define sDestY    data[6]
+
 static void AnimNeedleArmSpike(struct Sprite *sprite)
 {
-    CMD_ARGS(unk0, unk1, unk2, unk3, unk4);
+    CMD_ARGS(battler, scatter, x, y, duration);
 
-    u8 a;
-    u8 b;
-    u16 c;
-    u16 x;
-    u16 y;
+    s16 battlerX, battlerY;
+    u16 angle;
 
-    if (cmd->unk4 == 0)
+    if (cmd->duration == 0)
     {
         DestroyAnimSprite(sprite);
+        return;
+    }
+    if (cmd->battler == ANIM_ATTACKER)
+    {
+        battlerX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+        battlerY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
     }
     else
     {
-        if (cmd->unk0 == 0)
-        {
-            a = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-            b = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-        }
-        else
-        {
-            a = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-            b = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-        }
-
-        sprite->data[0] = cmd->unk4;
-        if (cmd->unk1 == 0)
-        {
-            sprite->x = cmd->unk2 + a;
-            sprite->y = cmd->unk3 + b;
-            sprite->data[5] = a;
-            sprite->data[6] = b;
-        }
-        else
-        {
-            sprite->x = a;
-            sprite->y = b;
-            sprite->data[5] = cmd->unk2 + a;
-            sprite->data[6] = cmd->unk3 + b;
-        }
-
-        x = sprite->x;
-        sprite->data[1] = x * 16;
-        y = sprite->y;
-        sprite->data[2] = y * 16;
-        sprite->data[3] = (sprite->data[5] - sprite->x) * 16 / cmd->unk4;
-        sprite->data[4] = (sprite->data[6] - sprite->y) * 16 / cmd->unk4;
-        c = ArcTan2Neg(sprite->data[5] - x, sprite->data[6] - y);
-        if (IsContest())
-            c -= 0x8000;
-
-        TrySetSpriteRotScale(sprite, FALSE, 0x100, 0x100, c);
-        sprite->callback = AnimNeedleArmSpike_Step;
+        battlerX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+        battlerY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     }
+    sprite->sDuration = cmd->duration;
+    if (!cmd->scatter)
+    {
+        sprite->x = battlerX + cmd->x;
+        sprite->y = battlerY + cmd->y;
+        sprite->sDestX = battlerX;
+        sprite->sDestY = battlerY;
+    }
+    else
+    {
+        sprite->x = battlerX;
+        sprite->y = battlerY;
+        sprite->sDestX = battlerX + cmd->x;
+        sprite->sDestY = battlerY + cmd->y;
+    }
+    sprite->sX = sprite->x << 4;
+    sprite->sY = sprite->y << 4;
+    sprite->sSpeedX = ((sprite->sDestX - sprite->x) << 4) / cmd->duration;
+    sprite->sSpeedY = ((sprite->sDestY - sprite->y) << 4) / cmd->duration;
+    angle = ArcTan2Neg(sprite->sDestX - sprite->x, sprite->sDestY - sprite->y);
+    if (IsContest())
+        angle -= 0x8000;
+    TrySetSpriteRotScale(sprite, FALSE, 0x100, 0x100, angle);
+    sprite->callback = AnimNeedleArmSpike_Step;
 }
 
 static void AnimNeedleArmSpike_Step(struct Sprite *sprite)
 {
-    if (sprite->data[0])
+    if (sprite->sDuration)
     {
-        sprite->data[1] += sprite->data[3];
-        sprite->data[2] += sprite->data[4];
-        sprite->x = sprite->data[1] >> 4 ;
-        sprite->y = sprite->data[2] >> 4 ;
-        sprite->data[0]--;
+        sprite->sX += sprite->sSpeedX;
+        sprite->sY += sprite->sSpeedY;
+        sprite->x = sprite->sX >> 4 ;
+        sprite->y = sprite->sY >> 4 ;
+        sprite->sDuration--;
     }
     else
     {
@@ -3692,1950 +2716,10 @@ static void AnimNeedleArmSpike_Step(struct Sprite *sprite)
     }
 }
 
-static void AnimWhipHit_WaitEnd(struct Sprite *sprite)
-{
-    if (sprite->animEnded)
-        DestroyAnimSprite(sprite);
-}
-
-static void AnimSlidingHit(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1);
-
-    if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-    {
-        sprite->x -= cmd->unk0;
-        sprite->y += cmd->unk1;
-    }
-    else
-    {
-        sprite->x += cmd->unk0;
-        sprite->y += cmd->unk1;
-    }
-
-    sprite->callback = RunStoredCallbackWhenAnimEnds;
-    StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-}
-
-static void AnimWhipHit(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1);
-
-    if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER)
-        StartSpriteAnim(sprite, 1);
-
-    sprite->callback = AnimWhipHit_WaitEnd;
-    SetAnimSpriteInitialXOffset(sprite, cmd->unk0);
-    sprite->y += cmd->unk1;
-}
-
-static void AnimFlickeringPunch(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2, unk3, unk4, unk5, unk6);
-
-    sprite->x += cmd->unk0;
-    sprite->y += cmd->unk1;
-    sprite->data[0] = cmd->unk2;
-    sprite->data[1] = cmd->unk3;
-    sprite->data[3] = cmd->unk4;
-    sprite->data[5] = cmd->unk5;
-    StartSpriteAffineAnim(sprite, cmd->unk6);
-    StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
-    sprite->callback = TranslateSpriteLinearAndFlicker;
-}
-
-// Moves the sprite in a diagonally slashing motion across the target mon.
-// Used by moves such as MOVE_CUT and MOVE_AERIAL_ACE.
-// arg 0: initial x pixel offset
-// arg 1: initial y pixel offset
-// arg 2: slice direction; 0 = right-to-left, 1 = left-to-right
-static void AnimCuttingSlice(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2);
-
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X);
-    sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y);
-    if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
-        sprite->y += 8;
-
-    sprite->callback = AnimSlice_Step;
-    if (cmd->unk2 == 0)
-    {
-        sprite->x += cmd->unk0;
-    }
-    else
-    {
-        sprite->x -= cmd->unk0;
-        sprite->hFlip = 1;
-    }
-
-    sprite->y += cmd->unk1;
-    sprite->data[1] -= 0x400;
-    sprite->data[2] += 0x400;
-    sprite->data[5] = cmd->unk2;
-    if (sprite->data[5] == 1)
-        sprite->data[1] = -sprite->data[1];
-}
-
-static void AnimAirCutterSlice(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2, unk3);
-
-    u8 x, y;
-    switch (cmd->unk3)
-    {
-    case 1:
-        x = GetBattlerSpriteCoord(BATTLE_PARTNER(gBattleAnimTarget), BATTLER_COORD_X);
-        y = GetBattlerSpriteCoord(BATTLE_PARTNER(gBattleAnimTarget), BATTLER_COORD_Y);
-        break;
-    case 2:
-        x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X);
-        y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y);
-        if (IsBattlerSpriteVisible(BATTLE_PARTNER(gBattleAnimTarget)))
-        {
-            x = (GetBattlerSpriteCoord(BATTLE_PARTNER(gBattleAnimTarget), BATTLER_COORD_X) + x) / 2;
-            y = (GetBattlerSpriteCoord(BATTLE_PARTNER(gBattleAnimTarget), BATTLER_COORD_Y) + y) / 2;
-        }
-        break;
-    case 0:
-    default:
-        x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X);
-        y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y);
-        break;
-    }
-
-    sprite->x = x;
-    sprite->y = y;
-    if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER)
-        sprite->y += 8;
-
-    sprite->callback = AnimSlice_Step;
-    if (cmd->unk2 == 0)
-    {
-        sprite->x += cmd->unk0;
-    }
-    else
-    {
-        sprite->x -= cmd->unk0;
-        sprite->hFlip = 1;
-    }
-
-    sprite->y += cmd->unk1;
-    sprite->data[1] -= 0x400;
-    sprite->data[2] += 0x400;
-    sprite->data[5] = cmd->unk2;
-    if (sprite->data[5] == 1)
-        sprite->data[1] = -sprite->data[1];
-}
-
-static void AnimSlice_Step(struct Sprite *sprite)
-{
-    sprite->data[3] += sprite->data[1];
-    sprite->data[4] += sprite->data[2];
-    if (sprite->data[5] == 0)
-        sprite->data[1] += 0x18;
-    else
-        sprite->data[1] -= 0x18;
-
-    sprite->data[2] -= 0x18;
-    sprite->x2 = sprite->data[3] >> 8;
-    sprite->y2 = sprite->data[4] >> 8;
-    sprite->data[0]++;
-    if (sprite->data[0] == 20)
-    {
-        StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-        sprite->data[0] = 3;
-        sprite->callback = WaitAnimForDuration;
-    }
-}
-
-static void UNUSED UnusedFlickerAnim(struct Sprite *sprite)
-{
-    if (sprite->data[2] > 1)
-    {
-        if (sprite->data[3] & 1)
-        {
-            sprite->invisible = FALSE;
-            gSprites[sprite->data[0]].invisible = FALSE;
-            gSprites[sprite->data[1]].invisible = FALSE;
-        }
-        else
-        {
-            sprite->invisible = TRUE;
-            gSprites[sprite->data[0]].invisible = TRUE;
-            gSprites[sprite->data[1]].invisible = TRUE;
-        }
-
-        sprite->data[2] = 0;
-        sprite->data[3]++;
-    }
-    else
-    {
-        sprite->data[2]++;
-    }
-
-    if (sprite->data[3] == 10)
-    {
-        DestroySprite(&gSprites[sprite->data[0]]);
-        DestroySprite(&gSprites[sprite->data[1]]);
-        DestroyAnimSprite(sprite);
-    }
-}
-
-static void AnimCirclingMusicNote(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2, unk3, unk4, unk5);
-
-    sprite->data[0] = cmd->unk2;
-    if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        sprite->x -= cmd->unk0;
-    else
-        sprite->x += cmd->unk0;
-
-    StartSpriteAnim(sprite, cmd->unk5);
-    sprite->data[1] = -cmd->unk3;
-    sprite->y += cmd->unk1;
-    sprite->data[3] = cmd->unk4;
-    sprite->callback = AnimCirclingMusicNote_Step;
-    sprite->callback(sprite);
-}
-
-static void AnimCirclingMusicNote_Step(struct Sprite *sprite)
-{
-    sprite->x2 = Cos(sprite->data[0], 100);
-    sprite->y2 = Sin(sprite->data[0], 20);
-    if (sprite->data[0] < 128)
-        sprite->subpriority = 0;
-    else
-        sprite->subpriority = 14;
-
-    sprite->data[0] = (sprite->data[0] + sprite->data[1]) & 0xFF;
-    sprite->data[5] += 130;
-    sprite->y2 += sprite->data[5] >> 8;
-    sprite->data[2]++;
-    if (sprite->data[2] == sprite->data[3])
-        DestroyAnimSprite(sprite);
-}
-
-static void AnimProtect(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2);
-
-    if (IsContest())
-        cmd->unk1 += 8;
-
-    sprite->x = GetBattlerSpriteCoord2(gBattleAnimAttacker, BATTLER_COORD_X) + cmd->unk0;
-    sprite->y = GetBattlerSpriteCoord2(gBattleAnimAttacker, BATTLER_COORD_Y) + cmd->unk1;
-    if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER || IsContest())
-        sprite->oam.priority = GetBattlerSpriteBGPriority(gBattleAnimAttacker) + 1;
-    else
-        sprite->oam.priority = GetBattlerSpriteBGPriority(gBattleAnimAttacker);
-
-    sprite->data[0] = cmd->unk2;
-    sprite->data[2] = OBJ_PLTT_ID(IndexOfSpritePaletteTag(ANIM_TAG_PROTECT));
-    sprite->data[7] = 16;
-    SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND);
-    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16 - sprite->data[7], sprite->data[7]));
-    sprite->callback = AnimProtect_Step;
-}
-
-static void AnimProtect_Step(struct Sprite *sprite)
-{
-    int i, id, savedPal;
-    sprite->data[5] += 96;
-    sprite->x2 = -(sprite->data[5] >> 8);
-    if (++sprite->data[1] > 1)
-    {
-        sprite->data[1] = 0;
-        savedPal = gPlttBufferFaded[sprite->data[2] + 1];
-        i = 0;
-        while (i < 6)
-        {
-            id = sprite->data[2] + ++i;
-            gPlttBufferFaded[id] = gPlttBufferFaded[id + 1];
-        }
-
-        gPlttBufferFaded[sprite->data[2] + 7] = savedPal;
-    }
-
-    if (sprite->data[7] > 6 && sprite->data[0] >0 && ++sprite->data[6] > 1)
-    {
-        sprite->data[6] = 0;
-        sprite->data[7] -= 1;
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16 - sprite->data[7], sprite->data[7]));
-    }
-
-    if (sprite->data[0] > 0)
-    {
-        sprite->data[0] -= 1;
-    }
-    else if (++sprite->data[6] > 1)
-    {
-        sprite->data[6] = 0;
-        sprite->data[7]++;
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16 - sprite->data[7], sprite->data[7]));
-        if (sprite->data[7] == 16)
-        {
-            sprite->invisible = TRUE;
-            sprite->callback = DestroyAnimSpriteAndDisableBlend;
-        }
-    }
-}
-
-static void AnimMilkBottle(struct Sprite *sprite)
-{
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + 0xFFE8;
-    sprite->data[0] = 0;
-    sprite->data[1] = 0;
-    sprite->data[2] = 0;
-    sprite->data[3] = 0;
-    sprite->data[4] = 0;
-    sprite->data[6] = 0;
-    sprite->data[7] = 16;
-    SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND);
-    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[6], sprite->data[7]));
-    sprite->callback = AnimMilkBottle_Step1;
-}
-
-static void AnimMilkBottle_Step1(struct Sprite *sprite)
-{
-    switch (sprite->data[0])
-    {
-    case 0:
-        if (++sprite->data[2] > 0)
-        {
-            sprite->data[2] = 0;
-            if (((++sprite->data[1]) & 1) != 0)
-            {
-                if (sprite->data[6] <= 15)
-                    sprite->data[6]++;
-            }
-            else if (sprite->data[7] > 0)
-            {
-                sprite->data[7]--;
-            }
-
-            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[6], sprite->data[7]));
-            if (sprite->data[6] == 16 && sprite->data[7] == 0)
-            {
-                sprite->data[1] = 0;
-                sprite->data[0]++;
-            }
-        }
-        break;
-    case 1:
-        if (++sprite->data[1] > 8)
-        {
-            sprite->data[1] = 0;
-            StartSpriteAffineAnim(sprite, 1);
-            sprite->data[0]++;
-        }
-        break;
-    case 2:
-        AnimMilkBottle_Step2(sprite, 16, 4);
-        if (++sprite->data[1] > 2)
-        {
-            sprite->data[1] = 0;
-            sprite->y++;
-        }
-
-        if (++sprite->data[2] <= 29)
-            break;
-
-        if (sprite->data[2] & 1)
-        {
-            if (sprite->data[6] > 0)
-                sprite->data[6]--;
-        }
-        else if (sprite->data[7] <= 15)
-        {
-            sprite->data[7]++;
-        }
-
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[6], sprite->data[7]));
-        if (sprite->data[6] == 0 && sprite->data[7] == 16)
-        {
-            sprite->data[1] = 0;
-            sprite->data[2] = 0;
-            sprite->data[0]++;
-        }
-        break;
-    case 3:
-        sprite->invisible = TRUE;
-        sprite->data[0]++;
-        break;
-    case 4:
-        SetGpuReg(REG_OFFSET_BLDCNT, 0);
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(0, 0));
-        DestroyAnimSprite(sprite);
-        break;
-    }
-}
-
-static void AnimMilkBottle_Step2(struct Sprite *sprite, int unk1, int unk2)
-{
-    if (sprite->data[3] <= 11)
-        sprite->data[4] += 2;
-
-    if ((u16)(sprite->data[3] - 0x12) <= 0x17)
-        sprite->data[4] -= 2;
-
-    if ((sprite->data[3]) > 0x2F)
-        sprite->data[4] += 2;
-
-    sprite->x2 = sprite->data[4] / 9;
-    sprite->y2 = sprite->data[4] / 14;
-    if (sprite->y2 < 0)
-        sprite->y2 *= -1;
-
-    sprite->data[3]++;
-    if (sprite->data[3] > 0x3B)
-        sprite->data[3] = 0;
-}
-
-static void AnimGrantingStars(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2, unk3, unk4, unk5);
-
-    if (!cmd->unk2)
-        SetSpriteCoordsToAnimAttackerCoords(sprite);
-
-    SetAnimSpriteInitialXOffset(sprite, cmd->unk0);
-    sprite->y += cmd->unk1;
-    sprite->data[0] = cmd->unk5;
-    sprite->data[1] = cmd->unk3;
-    sprite->data[2] = cmd->unk4;
-    StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-    sprite->callback = TranslateSpriteLinearFixedPoint;
-}
-
-static void AnimSparklingStars(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2, unk3, unk4, unk5, unk6);
-
-    u8 battler;
-    if (!cmd->unk2)
-        battler = gBattleAnimAttacker;
-    else
-        battler = gBattleAnimTarget;
-
-    if (IsDoubleBattle() && IsBattlerSpriteVisible(BATTLE_PARTNER(battler)))
-    {
-        SetAverageBattlerPositions(battler, cmd->unk6, &sprite->x, &sprite->y);
-        SetAnimSpriteInitialXOffset(sprite, cmd->unk0);
-        sprite->y += cmd->unk1;
-    }
-    else
-    {
-        if (!cmd->unk6)
-        {
-            sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X);
-            sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y) + cmd->unk1;
-        }
-        else
-        {
-            sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2);
-            sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET) + cmd->unk1;
-        }
-
-        SetAnimSpriteInitialXOffset(sprite, cmd->unk0);
-    }
-
-    sprite->data[0] = cmd->unk5;
-    sprite->data[1] = cmd->unk3;
-    sprite->data[2] = cmd->unk4;
-    StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-    sprite->callback = TranslateSpriteLinearFixedPoint;
-}
-
-static void AnimBubbleBurst(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1);
-
-    SetSpriteCoordsToAnimAttackerCoords(sprite);
-    if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER)
-    {
-        sprite->x += cmd->unk0;
-        sprite->y += cmd->unk1;
-    }
-    else
-    {
-        sprite->x -= cmd->unk0;
-        sprite->y += cmd->unk1;
-        StartSpriteAnim(sprite, 1);
-    }
-
-    sprite->callback = AnimBubbleBurst_Step;
-}
-
-static void AnimBubbleBurst_Step(struct Sprite *sprite)
-{
-    if (++sprite->data[0] > 30)
-    {
-        sprite->y2 = (30 - sprite->data[0]) / 3;
-        sprite->x2 = Sin(sprite->data[1] * 4, 3);
-        sprite->data[1]++;
-    }
-
-    if (sprite->animEnded)
-        DestroyAnimSprite(sprite);
-}
-
-static void AnimSleepLetterZ(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1);
-
-    SetSpriteCoordsToAnimAttackerCoords(sprite);
-    if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER)
-    {
-        sprite->x += cmd->unk0;
-        sprite->y += cmd->unk1;
-        sprite->data[3] = 1;
-    }
-    else
-    {
-        sprite->x -= cmd->unk0;
-        sprite->y += cmd->unk1;
-        sprite->data[3] = 0xFFFF;
-        StartSpriteAffineAnim(sprite, 1);
-    }
-
-    sprite->callback = AnimSleepLetterZ_Step;
-}
-
-static void AnimSleepLetterZ_Step(struct Sprite *sprite)
-{
-    sprite->y2 = -(sprite->data[0] / 0x28);
-    sprite->x2 = sprite->data[4] / 10;
-    sprite->data[4] += sprite->data[3] * 2;
-    sprite->data[0] += sprite->data[1];
-    if (++sprite->data[1] > 60)
-        DestroySpriteAndMatrix(sprite);
-}
-
-static void AnimLockOnTarget(struct Sprite *sprite)
-{
-    sprite->x -= 32;
-    sprite->y -= 32;
-    sprite->data[0] = 20;
-    sprite->callback = WaitAnimForDuration;
-    StoreSpriteCallbackInData6(sprite, AnimLockOnTarget_Step1);
-}
-
-static void AnimLockOnTarget_Step1(struct Sprite *sprite)
-{
-    switch (sprite->data[5] & 1)
-    {
-    case 0:
-        sprite->data[0] = 1;
-        sprite->callback = WaitAnimForDuration;
-        StoreSpriteCallbackInData6(sprite, AnimLockOnTarget_Step1);
-        break;
-    case 1:
-        sprite->x += sprite->x2;
-        sprite->y += sprite->y2;
-        sprite->y2 = 0;
-        sprite->x2 = 0;
-        sprite->data[0] = 8;
-        sprite->data[2] = sprite->x + gInclineMonCoordTable[sprite->data[5] >> 8][0];
-        sprite->data[4] = sprite->y + gInclineMonCoordTable[sprite->data[5] >> 8][1];
-        sprite->callback = StartAnimLinearTranslation;
-        StoreSpriteCallbackInData6(sprite, AnimLockOnTarget_Step2);
-        sprite->data[5] += 0x100;
-        PlaySE12WithPanning(SE_M_LOCK_ON, BattleAnimAdjustPanning(SOUND_PAN_TARGET));
-        break;
-    }
-
-    sprite->data[5] ^= 1;
-}
-
-static void AnimLockOnTarget_Step2(struct Sprite *sprite)
-{
-    if ((sprite->data[5] >> 8) == 4)
-    {
-        sprite->data[0] = 10;
-        sprite->callback = WaitAnimForDuration;
-        StoreSpriteCallbackInData6(sprite, AnimLockOnTarget_Step3);
-    }
-    else
-    {
-        sprite->callback = AnimLockOnTarget_Step1;
-    }
-}
-
-static void AnimLockOnTarget_Step3(struct Sprite *sprite)
-{
-    s16 a;
-    s16 b;
-    if (sprite->oam.affineParam == 0)
-    {
-        sprite->data[0] = 3;
-        sprite->data[1] = 0;
-        sprite->data[2] = 0;
-        sprite->callback = WaitAnimForDuration;
-        StoreSpriteCallbackInData6(sprite, AnimLockOnTarget_Step4);
-    }
-    else
-    {
-        switch (sprite->oam.affineParam)
-        {
-        case 1:
-            a = -8;
-            b = -8;
-            break;
-        case 2:
-            a = -8;
-            b = 8;
-            break;
-        case 3:
-            a = 8;
-            b = -8;
-            break;
-        default:
-            a = 8;
-            b = 8;
-            break;
-        }
-
-        sprite->x += sprite->x2;
-        sprite->y += sprite->y2;
-        sprite->y2 = 0;
-        sprite->x2 = 0;
-        sprite->data[0] = 6;
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + a;
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + b;
-        sprite->callback = StartAnimLinearTranslation;
-        StoreSpriteCallbackInData6(sprite, AnimLockOnTarget_Step5);
-    }
-}
-
-static void AnimLockOnTarget_Step4(struct Sprite *sprite)
-{
-    if (sprite->data[2] == 0)
-    {
-        if ((sprite->data[1] += 3) > 16)
-            sprite->data[1] = 16;
-    }
-    else if ((sprite->data[1] -= 3) < 0)
-    {
-        sprite->data[1] = 0;
-    }
-
-    BlendPalettes(GetBattlePalettesMask(TRUE, TRUE, TRUE, TRUE, TRUE, FALSE, FALSE), sprite->data[1], RGB_WHITE);
-    if (sprite->data[1] == 16)
-    {
-        int pal;
-        sprite->data[2]++;
-        pal = sprite->oam.paletteNum;
-        LoadPalette(&gPlttBufferUnfaded[OBJ_PLTT_ID(pal) + 8], OBJ_PLTT_ID(pal) + 1, PLTT_SIZEOF(2));
-        PlaySE12WithPanning(SE_M_LEER, BattleAnimAdjustPanning(SOUND_PAN_TARGET));
-    }
-    else if (sprite->data[1] == 0)
-    {
-        sprite->callback = AnimLockOnTarget_Step5;
-    }
-}
-
-static void AnimLockOnTarget_Step5(struct Sprite *sprite)
-{
-    if ((u16)gBattleAnimArgs[ARG_RET_ID] == (u16)ANIM_ARG_END)
-    {
-        sprite->data[1] = 0;
-        sprite->data[0] = 0;
-        sprite->callback = AnimLockOnTarget_Step6;
-    }
-}
-
-static void AnimLockOnTarget_Step6(struct Sprite *sprite)
-{
-    if (sprite->data[0] % 3 == 0)
-    {
-        sprite->data[1]++;
-        sprite->invisible ^= 1;
-    }
-
-    sprite->data[0]++;
-    if (sprite->data[1] == 8)
-        DestroyAnimSprite(sprite);
-}
-
-static void AnimLockOnMoveTarget(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0);
-
-    sprite->oam.affineParam = cmd->unk0;
-    if (cmd->unk0 == 1)
-    {
-        sprite->x -= 0x18;
-        sprite->y -= 0x18;
-    }
-    else if (cmd->unk0 == 2)
-    {
-        sprite->x -= 0x18;
-        sprite->y += 0x18;
-        sprite->oam.matrixNum = ST_OAM_VFLIP;
-    }
-    else if (cmd->unk0 == 3)
-    {
-        sprite->x += 0x18;
-        sprite->y -= 0x18;
-        sprite->oam.matrixNum = ST_OAM_HFLIP;
-    }
-    else
-    {
-        sprite->x += 0x18;
-        sprite->y += 0x18;
-        sprite->oam.matrixNum = ST_OAM_HFLIP | ST_OAM_VFLIP;
-    }
-
-    sprite->oam.tileNum += 16;
-    sprite->callback = AnimLockOnTarget;
-    sprite->callback(sprite);
-}
-
-static void AnimBowMon(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0);
-
-    sprite->invisible = TRUE;
-    sprite->data[0] = 0;
-    switch (cmd->unk0)
-    {
-    case 0:
-        sprite->callback = AnimBowMon_Step1;
-        break;
-    case 1:
-        sprite->callback = AnimBowMon_Step2;
-        break;
-    case 2:
-        sprite->callback = AnimBowMon_Step3;
-        break;
-    default:
-        sprite->callback = AnimBowMon_Step4;
-        break;
-    }
-}
-
-static void AnimBowMon_Step1(struct Sprite *sprite)
-{
-    sprite->data[0] = 6;
-    sprite->data[1] = (GetBattlerSide(gBattleAnimAttacker)) ? 2 : -2;
-    sprite->data[2] = 0;
-    sprite->data[3] = gBattlerSpriteIds[gBattleAnimAttacker];
-    StoreSpriteCallbackInData6(sprite, AnimBowMon_Step1_Callback);
-    sprite->callback = TranslateSpriteLinearById;
-}
-
-static void AnimBowMon_Step1_Callback(struct Sprite *sprite)
-{
-    if (sprite->data[0] == 0)
-    {
-        sprite->data[3] = gBattlerSpriteIds[gBattleAnimAttacker];
-        PrepareBattlerSpriteForRotScale(sprite->data[3], ST_OAM_OBJ_NORMAL);
-        sprite->data[4] = (sprite->data[6] = GetBattlerSide(gBattleAnimAttacker)) ? 0x300 : -0x300;
-        sprite->data[5] = 0;
-    }
-
-    sprite->data[5] += sprite->data[4];
-    SetSpriteRotScale(sprite->data[3], 0x100, 0x100, sprite->data[5]);
-    SetBattlerSpriteYOffsetFromRotation(sprite->data[3]);
-    if (++sprite->data[0] > 3)
-    {
-        sprite->data[0] = 0;
-        sprite->callback = AnimBowMon_Step4;
-    }
-}
-
-static void AnimBowMon_Step2(struct Sprite *sprite)
-{
-    sprite->data[0] = 4;
-    sprite->data[1] = (GetBattlerSide(gBattleAnimAttacker)) ? -3 : 3;
-    sprite->data[2] = 0;
-    sprite->data[3] = gBattlerSpriteIds[gBattleAnimAttacker];
-    StoreSpriteCallbackInData6(sprite, AnimBowMon_Step4);
-    sprite->callback = TranslateSpriteLinearById;
-}
-
-static void AnimBowMon_Step3(struct Sprite *sprite)
-{
-    if (++sprite->data[0] > 8)
-    {
-        sprite->data[0] = 0;
-        sprite->callback = AnimBowMon_Step3_Callback;
-    }
-}
-
-static void AnimBowMon_Step3_Callback(struct Sprite *sprite)
-{
-    if (sprite->data[0] == 0)
-    {
-        sprite->data[3] = gBattlerSpriteIds[gBattleAnimAttacker];
-        sprite->data[6] = GetBattlerSide(gBattleAnimAttacker);
-        if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        {
-            sprite->data[4] = 0xFC00;
-            sprite->data[5] = 0xC00;
-        }
-        else
-        {
-            sprite->data[4] = 0x400;
-            sprite->data[5] = 0xF400;
-        }
-    }
-
-    sprite->data[5] += sprite->data[4];
-    SetSpriteRotScale(sprite->data[3], 0x100, 0x100, sprite->data[5]);
-    SetBattlerSpriteYOffsetFromRotation(sprite->data[3]);
-    if (++sprite->data[0] > 2)
-    {
-        ResetSpriteRotScale(sprite->data[3]);
-        sprite->callback = AnimBowMon_Step4;
-    }
-}
-
-static void AnimBowMon_Step4(struct Sprite *sprite)
-{
-    DestroyAnimSprite(sprite);
-}
-
-static void AnimTipMon(struct Sprite *sprite)
-{
-    sprite->data[0] = 0;
-    sprite->callback = AnimTipMon_Step;
-}
-
-static void AnimTipMon_Step(struct Sprite *sprite)
-{
-    switch (sprite->data[0])
-    {
-    case 0:
-        sprite->data[1] = 0;
-        sprite->data[2] = gBattlerSpriteIds[gBattleAnimAttacker];
-        sprite->data[3] = GetBattlerSide(gBattleAnimAttacker);
-        sprite->data[4] = (sprite->data[3] != B_SIDE_PLAYER) ? 0x200 : -0x200;
-        sprite->data[5] = 0;
-        PrepareBattlerSpriteForRotScale(sprite->data[2], ST_OAM_OBJ_NORMAL);
-        sprite->data[0]++;
-        // fall through
-    case 1:
-        sprite->data[5] += sprite->data[4];
-        SetSpriteRotScale(sprite->data[2], 0x100, 0x100, sprite->data[5]);
-        SetBattlerSpriteYOffsetFromRotation(sprite->data[2]);
-        if (++sprite->data[1] > 3)
-        {
-            sprite->data[1] = 0;
-            sprite->data[4] *= -1;
-            sprite->data[0]++;
-        }
-        break;
-    case 2:
-        sprite->data[5] += sprite->data[4];
-        SetSpriteRotScale(sprite->data[2], 0x100, 0x100, sprite->data[5]);
-        SetBattlerSpriteYOffsetFromRotation(sprite->data[2]);
-        if (++sprite->data[1] > 3)
-        {
-            ResetSpriteRotScale(sprite->data[2]);
-            DestroyAnimSprite(sprite);
-        }
-        break;
-    }
-}
-
-void AnimTask_SkullBashPosition(u8 taskId)
-{
-    CMD_ARGS(unk0);
-
-    u8 side;
-
-    gTasks[taskId].data[0] = gBattlerSpriteIds[gBattleAnimAttacker];
-    side = GetBattlerSide(gBattleAnimAttacker);
-    gTasks[taskId].data[1] = side;
-    gTasks[taskId].data[2] = 0;
-    switch (cmd->unk0)
-    {
-    default:
-        DestroyAnimVisualTask(taskId);
-        break;
-    case 0:
-        gTasks[taskId].data[2] = 0;
-        gTasks[taskId].data[3] = 8;
-        gTasks[taskId].data[4] = 0;
-        gTasks[taskId].data[5] = 3;
-        if (side == B_SIDE_PLAYER)
-            gTasks[taskId].data[5] *= -1;
-
-        gTasks[taskId].func = AnimTask_SkullBashPositionSet;
-        break;
-    case 1:
-        gTasks[taskId].data[3] = 8;
-        gTasks[taskId].data[4] = 0x600;
-        gTasks[taskId].data[5] = 0xC0;
-        if (side == B_SIDE_PLAYER)
-        {
-            gTasks[taskId].data[4] = -gTasks[taskId].data[4];
-            gTasks[taskId].data[5] = -gTasks[taskId].data[5];
-        }
-
-        gTasks[taskId].func = AnimTask_SkullBashPositionReset;
-        break;
-    }
-}
-
-static void AnimTask_SkullBashPositionSet(u8 taskId)
-{
-    struct Task *task = &gTasks[taskId];
-    switch (task->data[2])
-    {
-    case 0:
-        if (task->data[3])
-        {
-            task->data[4] += task->data[5];
-            gSprites[task->data[0]].x2 = task->data[4];
-            task->data[3]--;
-        }
-        else
-        {
-            task->data[3] = 8;
-            task->data[4] = 0;
-            task->data[5] = (task->data[1] == 0) ? -0xC0 : 0xC0;
-            PrepareBattlerSpriteForRotScale(task->data[0], ST_OAM_OBJ_NORMAL);
-            task->data[2]++;
-        }
-        break;
-    case 1:
-        if (task->data[3])
-        {
-            task->data[4] += task->data[5];
-            SetSpriteRotScale(task->data[0], 0x100, 0x100, task->data[4]);
-            SetBattlerSpriteYOffsetFromRotation(task->data[0]);
-            task->data[3]--;
-        }
-        else
-        {
-            task->data[3] = 8;
-            task->data[4] = gSprites[task->data[0]].x2;
-            task->data[5] = (task->data[1] == 0) ? 0x2 : -0x2;
-            task->data[6] = 1;
-            task->data[2]++;
-        }
-        break;
-    case 2:
-        if (task->data[3])
-        {
-            if (task->data[6])
-            {
-                task->data[6]--;
-            }
-            else
-            {
-                if (task->data[3] & 1)
-                    gSprites[task->data[0]].x2 = task->data[4] + task->data[5];
-                else
-                    gSprites[task->data[0]].x2 = task->data[4] - task->data[5];
-
-                task->data[6] = 1;
-                task->data[3]--;
-            }
-        }
-        else
-        {
-            gSprites[task->data[0]].x2 = task->data[4];
-            task->data[3] = 12;
-            task->data[2]++;
-        }
-        break;
-    case 3:
-        if (task->data[3])
-        {
-            task->data[3]--;
-        }
-        else
-        {
-            task->data[3] = 3;
-            task->data[4] = gSprites[task->data[0]].x2;
-            task->data[5] = (task->data[1] == 0) ? 8 : -8;
-            task->data[2]++;
-        }
-        break;
-    case 4:
-        if (task->data[3])
-        {
-            task->data[4] += task->data[5];
-            gSprites[task->data[0]].x2 = task->data[4];
-            task->data[3]--;
-        }
-        else
-        {
-            DestroyAnimVisualTask(taskId);
-        }
-        break;
-    }
-}
-
-static void AnimTask_SkullBashPositionReset(u8 taskId)
-{
-    struct Task *task = &gTasks[taskId];
-    if (task->data[3])
-    {
-        task->data[4] -= task->data[5];
-        SetSpriteRotScale(task->data[0], 0x100, 0x100, task->data[4]);
-        SetBattlerSpriteYOffsetFromRotation(task->data[0]);
-        task->data[3]--;
-    }
-    else
-    {
-        ResetSpriteRotScale(task->data[0]);
-        DestroyAnimVisualTask(taskId);
-    }
-}
-
-static void AnimSlashSlice(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2);
-
-    if (cmd->unk0 == 0)
-    {
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) + cmd->unk1;
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + cmd->unk2;
-    }
-    else
-    {
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->unk1;
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->unk2;
-    }
-
-    sprite->data[0] = 0;
-    sprite->data[1] = 0;
-    StoreSpriteCallbackInData6(sprite, AnimFalseSwipeSlice_Step3);
-    sprite->callback = RunStoredCallbackWhenAnimEnds;
-}
-
-static void AnimFalseSwipeSlice(struct Sprite *sprite)
-{
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + 0xFFD0;
-    sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    StoreSpriteCallbackInData6(sprite, AnimFalseSwipeSlice_Step1);
-    sprite->callback = RunStoredCallbackWhenAnimEnds;
-}
-
-static void AnimFalseSwipePositionedSlice(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0);
-
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) - 48 + cmd->unk0;
-    sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    StartSpriteAnim(sprite, 1);
-    sprite->data[0] = 0;
-    sprite->data[1] = 0;
-    sprite->callback = AnimFalseSwipeSlice_Step3;
-}
-
-static void AnimFalseSwipeSlice_Step1(struct Sprite *sprite)
-{
-    if (++sprite->data[0] > 8)
-    {
-        sprite->data[0] = 12;
-        sprite->data[1] = 8;
-        sprite->data[2] = 0;
-        StoreSpriteCallbackInData6(sprite, AnimFalseSwipeSlice_Step2);
-        sprite->callback = TranslateSpriteLinear;
-    }
-}
-
-static void AnimFalseSwipeSlice_Step2(struct Sprite *sprite)
-{
-    sprite->data[0] = 0;
-    sprite->data[1] = 0;
-    sprite->callback = AnimFalseSwipeSlice_Step3;
-}
-
-static void AnimFalseSwipeSlice_Step3(struct Sprite *sprite)
-{
-    if (++sprite->data[0] > 1)
-    {
-        sprite->data[0] = 0;
-        sprite->invisible = !sprite->invisible;
-        if (++sprite->data[1] > 8)
-            DestroyAnimSprite(sprite);
-    }
-}
-
-static void AnimEndureEnergy(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2, unk3);
-
-    if (cmd->unk0 == 0)
-    {
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X) + cmd->unk1;
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + cmd->unk2;
-    }
-    else
-    {
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) + cmd->unk1;
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + cmd->unk2;
-    }
-
-    sprite->data[0] = 0;
-    sprite->data[1] = cmd->unk3;
-    sprite->callback = AnimEndureEnergy_Step;
-}
-
-static void AnimEndureEnergy_Step(struct Sprite *sprite)
-{
-    if (++sprite->data[0] > sprite->data[1])
-    {
-        sprite->data[0] = 0;
-        sprite->y--;
-    }
-
-    sprite->y -= sprite->data[0];
-    if (sprite->animEnded)
-        DestroyAnimSprite(sprite);
-}
-
-static void AnimSharpenSphere(struct Sprite *sprite)
-{
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-    sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) - 12;
-    sprite->data[0] = 0;
-    sprite->data[1] = 2;
-    sprite->data[2] = 0;
-    sprite->data[3] = 0;
-    sprite->data[4] = 0;
-    sprite->data[5] = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
-    sprite->callback = AnimSharpenSphere_Step;
-}
-
-static void AnimSharpenSphere_Step(struct Sprite *sprite)
-{
-    if (++sprite->data[0] >= sprite->data[1])
-    {
-        sprite->invisible = !sprite->invisible;
-        if (!sprite->invisible)
-        {
-            sprite->data[4]++;
-            if (!(sprite->data[4] & 1))
-                PlaySE12WithPanning(SE_M_SWAGGER2, sprite->data[5]);
-        }
-
-        sprite->data[0] = 0;
-        if (++sprite->data[2] > 1)
-        {
-            sprite->data[2] = 0;
-            sprite->data[1]++;
-        }
-    }
-
-    if (sprite->animEnded && sprite->data[1] > 16 && sprite->invisible)
-        DestroyAnimSprite(sprite);
-}
-
-static void AnimConversion(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1);
-
-    if (sprite->data[0] == 0)
-    {
-        sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X) + cmd->unk0;
-        sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + cmd->unk1;
-        if (IsContest())
-            sprite->y += 10;
-
-        sprite->data[0]++;
-    }
-
-    if ((u16)gBattleAnimArgs[ARG_RET_ID] == (u16)ANIM_ARG_END)
-        DestroyAnimSprite(sprite);
-}
-
-void AnimTask_ConversionAlphaBlend(u8 taskId)
-{
-    if (gTasks[taskId].data[2] == 1)
-    {
-        gBattleAnimArgs[ARG_RET_ID] = ANIM_ARG_END;
-        gTasks[taskId].data[2]++;
-    }
-    else if (gTasks[taskId].data[2] == 2)
-    {
-        DestroyAnimVisualTask(taskId);
-    }
-    else
-    {
-        if (++gTasks[taskId].data[0] == 4)
-        {
-            gTasks[taskId].data[0] = 0;
-            gTasks[taskId].data[1]++;
-            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16 - gTasks[taskId].data[1], gTasks[taskId].data[1]));
-            if (gTasks[taskId].data[1] == 16)
-                gTasks[taskId].data[2]++;
-        }
-    }
-}
-
-static void AnimConversion2(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2);
-
-    InitSpritePosToAnimTarget(sprite, FALSE);
-    sprite->animPaused = 1;
-    sprite->data[0] = cmd->unk2;
-    sprite->callback = AnimConversion2_Step;
-}
-
-static void AnimConversion2_Step(struct Sprite *sprite)
-{
-    if (sprite->data[0])
-    {
-        sprite->data[0]--;
-    }
-    else
-    {
-        sprite->animPaused = 0;
-        sprite->data[0] = 30;
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-        sprite->callback = StartAnimLinearTranslation;
-        StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-    }
-}
-
-void AnimTask_Conversion2AlphaBlend(u8 taskId)
-{
-    if (++gTasks[taskId].data[0] == 4)
-    {
-        gTasks[taskId].data[0] = 0;
-        gTasks[taskId].data[1]++;
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
-        if (gTasks[taskId].data[1] == 16)
-            DestroyAnimVisualTask(taskId);
-    }
-}
-
-static void UNUSED AnimTask_HideBattlersHealthbox(u8 taskId)
-{
-    CMD_ARGS(unk0, unk1);
-
-    u8 i;
-    for (i = 0; i < gBattlersCount; i++)
-    {
-        if (cmd->unk0 == TRUE && GetBattlerSide(i) == B_SIDE_PLAYER)
-            SetHealthboxSpriteInvisible(gHealthboxSpriteIds[i]);
-
-        if (cmd->unk1 == TRUE && GetBattlerSide(i) == B_SIDE_OPPONENT)
-            SetHealthboxSpriteInvisible(gHealthboxSpriteIds[i]);
-    }
-
-    DestroyAnimVisualTask(taskId);
-}
-
-static void UNUSED AnimTask_ShowBattlersHealthbox(u8 taskId)
-{
-    u8 i;
-    for (i = 0; i < gBattlersCount; i++)
-        SetHealthboxSpriteVisible(gHealthboxSpriteIds[i]);
-
-    DestroyAnimVisualTask(taskId);
-}
-
-static void AnimMoon(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1);
-
-    if (IsContest())
-    {
-        sprite->x = 48;
-        sprite->y = 40;
-    }
-    else
-    {
-        sprite->x = cmd->unk0;
-        sprite->y = cmd->unk1;
-    }
-
-    sprite->oam.shape = SPRITE_SHAPE(64x64);
-    sprite->oam.size = SPRITE_SIZE(64x64);
-    sprite->data[0] = 0;
-    sprite->callback = AnimMoon_Step;
-}
-
-static void AnimMoon_Step(struct Sprite *sprite)
-{
-    if (sprite->data[0])
-        DestroyAnimSprite(sprite);
-}
-
-static void AnimMoonlightSparkle(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1);
-
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) + cmd->unk0;
-    sprite->y = cmd->unk1;
-    sprite->data[0] = 0;
-    sprite->data[1] = 0;
-    sprite->data[2] = 0;
-    sprite->data[3] = 0;
-    sprite->data[4] = 1;
-    sprite->callback = AnimMoonlightSparkle_Step;
-}
-
-static void AnimMoonlightSparkle_Step(struct Sprite *sprite)
-{
-    if (++sprite->data[1] > 1)
-    {
-        sprite->data[1] = 0;
-        if (sprite->data[2] < 120)
-        {
-            sprite->y++;
-            sprite->data[2]++;
-        }
-    }
-
-    if (sprite->data[0])
-        DestroyAnimSprite(sprite);
-}
-
-void AnimTask_MoonlightEndFade(u8 taskId)
-{
-    int a = GetBattlePalettesMask(TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE) & 0xFFFF;
-    int b;
-    int c;
-    int d;
-
-    gTasks[taskId].data[0] = 0;
-    gTasks[taskId].data[1] = 0;
-    gTasks[taskId].data[2] = 0;
-    gTasks[taskId].data[3] = a;
-    gTasks[taskId].data[4] = 0;
-    gTasks[taskId].data[5] = 0;
-    gTasks[taskId].data[6] = 0;
-    gTasks[taskId].data[7] = 13;
-    gTasks[taskId].data[8] = 14;
-    gTasks[taskId].data[9] = 15;
-    b = GetBattleMonSpritePalettesMask(1, 1, 1, 1);
-    c = a | b;
-    StorePointerInVars(&gTasks[taskId].data[14], &gTasks[taskId].data[15], (void *)c);
-    b = b | (0x10000 << IndexOfSpritePaletteTag(ANIM_TAG_MOON));
-    d = IndexOfSpritePaletteTag(ANIM_TAG_GREEN_SPARKLE);
-    BeginNormalPaletteFade((0x10000 << d) | b, 0, 0, 16, RGB(27, 29, 31));
-    gTasks[taskId].func = AnimTask_MoonlightEndFade_Step;
-    gTasks[taskId].func(taskId);
-}
-
-static void AnimTask_MoonlightEndFade_Step(u8 taskId)
-{
-    struct Task *task = &gTasks[taskId];
-    switch (task->data[0])
-    {
-    case 0:
-        if (++task->data[1] > 0)
-        {
-            u16 color;
-            u16 bitmask;
-            u16 r3;
-            u16 i;
-            u16 j;
-            task->data[1] = 0;
-            if (++task->data[2] <= 15)
-            {
-                u16 red;
-                u16 green;
-                u16 blue;
-                task->data[4] += task->data[7];
-                task->data[5] += task->data[8];
-                task->data[6] += task->data[9];
-                red = task->data[4] >> 3;
-                green = task->data[5] >> 3;
-                blue = task->data[6] >> 3;
-                color = RGB(red, green, blue);
-            }
-            else
-            {
-                color = RGB(27, 29, 31);
-                task->data[0]++;
-            }
-
-            bitmask = 1;
-            r3 = 0;
-            for (i = 0; i <= 15; i++)
-            {
-                if (task->data[3] & bitmask)
-                {
-                    for (j = 1; j <= 15; j++)
-                    {
-                        gPlttBufferFaded[r3 + j] = color;
-                    }
-                }
-
-                bitmask <<= 1;
-                r3 += 16;
-            }
-        }
-        break;
-    case 1:
-        if (!gPaletteFade.active)
-        {
-            u8 spriteId;
-            for (spriteId = 0; spriteId < MAX_SPRITES; spriteId++)
-            {
-                if (gSprites[spriteId].template == &gMoonSpriteTemplate || gSprites[spriteId].template == &gMoonlightSparkleSpriteTemplate)
-                    gSprites[spriteId].data[0] = 1;
-            }
-
-            task->data[1] = 0;
-            task->data[0]++;
-        }
-        break;
-    case 2:
-        if (++task->data[1] > 30)
-        {
-            BeginNormalPaletteFade((u32)LoadPointerFromVars(task->data[14], task->data[15]), 0, 16, 0, RGB(27, 29, 31));
-            task->data[0]++;
-        }
-        break;
-    case 3:
-        if (!gPaletteFade.active)
-            DestroyAnimVisualTask(taskId);
-        break;
-    }
-}
-
-static void AnimHornHit(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2);
-
-    if (cmd->unk2 < 2)
-        cmd->unk2 = 2;
-
-    if (cmd->unk2 > 0x7F)
-        cmd->unk2 = 0x7F;
-
-    sprite->data[0] = 0;
-    sprite->data[1] = cmd->unk2;
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->unk0;
-    sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->unk1;
-    sprite->data[6] = sprite->x;
-    sprite->data[7] = sprite->y;
-    if (IsContest())
-    {
-        sprite->oam.matrixNum = ST_OAM_HFLIP;
-        sprite->x += 40;
-        sprite->y += 20;
-        sprite->data[2] = sprite->x << 7;
-        sprite->data[3] = -0x1400 / sprite->data[1];
-        sprite->data[4] = sprite->y << 7;
-        sprite->data[5] = -0xA00 / sprite->data[1];
-    }
-    else if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER)
-    {
-        sprite->x -= 40;
-        sprite->y += 20;
-        sprite->data[2] = sprite->x << 7;
-        sprite->data[3] = 0x1400 / sprite->data[1];
-        sprite->data[4] = sprite->y << 7;
-        sprite->data[5] = -0xA00 / sprite->data[1];
-    }
-    else
-    {
-        sprite->x += 40;
-        sprite->y -= 20;
-        sprite->data[2] = sprite->x << 7;
-        sprite->data[3] = -0x1400 / sprite->data[1];
-        sprite->data[4] = sprite->y << 7;
-        sprite->data[5] = 0xA00 / sprite->data[1];
-        sprite->oam.matrixNum = (ST_OAM_HFLIP | ST_OAM_VFLIP);
-    }
-
-    sprite->callback = AnimHornHit_Step;
-}
-
-static void AnimHornHit_Step(struct Sprite *sprite)
-{
-    sprite->data[2] += sprite->data[3];
-    sprite->data[4] += sprite->data[5];
-    sprite->x = sprite->data[2] >> 7;
-    sprite->y = sprite->data[4] >> 7;
-    if (--sprite->data[1] == 1)
-    {
-        sprite->x = sprite->data[6];
-        sprite->y = sprite->data[7];
-    }
-
-    if (sprite->data[1] == 0)
-        DestroyAnimSprite(sprite);
-}
-
-void AnimTask_DoubleTeam(u8 taskId)
-{
-    u16 i;
-    int obj;
-    u16 r3;
-    u16 r4;
-    struct Task *task = &gTasks[taskId];
-    task->data[0] = GetAnimBattlerSpriteId(ANIM_ATTACKER);
-    task->data[1] = AllocSpritePalette(ANIM_TAG_BENT_SPOON);
-    r3 = OBJ_PLTT_ID(task->data[1]);
-    r4 = OBJ_PLTT_ID2(gSprites[task->data[0]].oam.paletteNum);
-    for (i = 1; i < 16; i++)
-        gPlttBufferUnfaded[r3 + i] = gPlttBufferUnfaded[r4 + i];
-
-    BlendPalette(r3, 16, 11, RGB_BLACK);
-    task->data[3] = 0;
-    i = 0;
-    while (i < 2 && (obj = CloneBattlerSpriteWithBlend(0)) >= 0)
-    {
-        gSprites[obj].oam.paletteNum = task->data[1];
-        gSprites[obj].data[0] = 0;
-        gSprites[obj].data[1] = i << 7;
-        gSprites[obj].data[2] = taskId;
-        gSprites[obj].callback = AnimDoubleTeam;
-        task->data[3]++;
-        i++;
-    }
-
-    task->func = AnimTask_DoubleTeam_Step;
-    if (GetBattlerSpriteBGPriorityRank(gBattleAnimAttacker) == 1)
-        ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG1_ON);
-    else
-        ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG2_ON);
-}
-
-static void AnimTask_DoubleTeam_Step(u8 taskId)
-{
-    struct Task *task = &gTasks[taskId];
-    if (!task->data[3])
-    {
-        if (GetBattlerSpriteBGPriorityRank(gBattleAnimAttacker) == 1)
-            SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG1_ON);
-        else
-            SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG2_ON);
-
-        FreeSpritePaletteByTag(ANIM_TAG_BENT_SPOON);
-        DestroyAnimVisualTask(taskId);
-    }
-}
-
-static void AnimDoubleTeam(struct Sprite *sprite)
-{
-    if (++sprite->data[3] > 1)
-    {
-        sprite->data[3] = 0;
-        sprite->data[0]++;
-    }
-
-    if (sprite->data[0] > 64)
-    {
-        gTasks[sprite->data[2]].data[3]--;
-        DestroySpriteWithActiveSheet(sprite);
-    }
-    else
-    {
-        sprite->data[4] = gSineTable[sprite->data[0]] / 6;
-        sprite->data[5] = gSineTable[sprite->data[0]] / 13;
-        sprite->data[1] = (sprite->data[1] + sprite->data[5]) & 0xFF;
-        sprite->x2 = Sin(sprite->data[1], sprite->data[4]);
-    }
-}
-
-static void AnimSuperFang(struct Sprite *sprite)
-{
-    StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-    sprite->callback = RunStoredCallbackWhenAnimEnds;
-}
-
-void AnimTask_MusicNotesRainbowBlend(u8 taskId)
-{
-    u16 i;
-    u16 j;
-    u16 index;
-
-    index = IndexOfSpritePaletteTag(gParticlesColorBlendTable[0][0]);
-    if (index != 0xFF)
-    {
-        index = OBJ_PLTT_ID(index);
-        for (i = 1; i < ARRAY_COUNT(gParticlesColorBlendTable[0]); i++)
-            gPlttBufferFaded[index + i] = gParticlesColorBlendTable[0][i];
-    }
-
-    for (j = 1; j < ARRAY_COUNT(gParticlesColorBlendTable); j++)
-    {
-        index = AllocSpritePalette(gParticlesColorBlendTable[j][0]);
-        if (index != 0xFF)
-        {
-            index = OBJ_PLTT_ID(index);
-            for (i = 1; i < ARRAY_COUNT(gParticlesColorBlendTable[0]); i++)
-                gPlttBufferFaded[index + i] = gParticlesColorBlendTable[j][i];
-        }
-    }
-    DestroyAnimVisualTask(taskId);
-}
-
-// clears the rainbow effect for musical notes.
-void AnimTask_MusicNotesClearRainbowBlend(u8 taskId)
-{
-    u16 i;
-    for (i = 1; i < ARRAY_COUNT(gParticlesColorBlendTable); i++)
-        FreeSpritePaletteByTag(gParticlesColorBlendTable[i][0]);
-
-    DestroyAnimVisualTask(taskId);
-}
-
-#define sMoveTimer      data[0]
-#define sBlendTableIdx  data[1]
-#define sBlendTimer     data[2]
-#define sBlendCycleTime data[3]
-#define sX              data[4]
-#define sY              data[5]
-#define sVelocX         data[6]
-#define sVelocY         data[7]
-
-static void AnimWavyMusicNotes(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2);
-
-    u8 index;
-    u8 x, y;
-    SetSpriteCoordsToAnimAttackerCoords(sprite);
-    StartSpriteAnim(sprite, cmd->unk0);
-    if ((index = IndexOfSpritePaletteTag(gParticlesColorBlendTable[cmd->unk1][0])) != 0xFF)
-        sprite->oam.paletteNum = index;
-
-    sprite->sBlendTableIdx = cmd->unk1;
-    sprite->sBlendTimer = 0;
-    sprite->sBlendCycleTime = cmd->unk2;
-    if (IsContest())
-    {
-        x = 48;
-        y = 40;
-    }
-    else
-    {
-        x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    }
-
-    sprite->sX = sprite->x << 4;
-    sprite->sY = sprite->y << 4;
-    AnimWavyMusicNotes_CalcVelocity(x - sprite->x, y - sprite->y, &sprite->sVelocX, &sprite->sVelocY, 40);
-    sprite->callback = AnimWavyMusicNotes_Step;
-}
-
-static void AnimWavyMusicNotes_CalcVelocity(s16 x, s16 y, s16 *velocX, s16 *velocY, s8 xSpeedFactor)
-{
-    int x2;
-    int time;
-    if (x < 0)
-        xSpeedFactor = -xSpeedFactor;
-
-    x2 = x * 256;
-    time = x2 / xSpeedFactor;
-    if (time == 0)
-        time = 1;
-
-    *velocX = x2 / time;
-    *velocY = (y * 256) / time;
-}
-
-static void AnimWavyMusicNotes_Step(struct Sprite *sprite)
-{
-    s16 y, trigIdx;
-    u8 index;
-
-    sprite->sMoveTimer++;
-    trigIdx = (sprite->sMoveTimer * 5) % 256;
-    sprite->sX += sprite->sVelocX;
-    sprite->sY += sprite->sVelocY;
-    sprite->x = sprite->sX >> 4;
-    sprite->y = sprite->sY >> 4;
-    sprite->y2 = Sin(trigIdx, 15);
-
-    y = sprite->y;
-    if (sprite->x < -16 || sprite->x > DISPLAY_WIDTH + 16 || y < -16 || y > DISPLAY_HEIGHT - 32)
-    {
-        DestroySpriteAndMatrix(sprite);
-    }
-    else
-    {
-        if (sprite->sBlendCycleTime && ++sprite->sBlendTimer > sprite->sBlendCycleTime)
-        {
-            sprite->sBlendTimer = 0;
-            if (++sprite->sBlendTableIdx > (int)ARRAY_COUNT(gParticlesColorBlendTable) - 1)
-                sprite->sBlendTableIdx = 0;
-
-            index = IndexOfSpritePaletteTag(gParticlesColorBlendTable[sprite->sBlendTableIdx][0]);
-            if (index != 0xFF)
-                sprite->oam.paletteNum = index;
-        }
-    }
-}
-
-static void AnimFlyingMusicNotes(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2);
-
-    if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_OPPONENT)
-        cmd->unk1 *= -1;
-
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) + cmd->unk1;
-    sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + cmd->unk2;
-    StartSpriteAnim(sprite, cmd->unk0);
-    sprite->data[2] = 0;
-    sprite->data[3] = 0;
-    sprite->data[4] = sprite->x << 4;
-    sprite->data[5] = sprite->y << 4;
-    sprite->data[6] = (cmd->unk1 << 4) / 5;
-    sprite->data[7] = (cmd->unk2 << 7) / 5;
-    sprite->callback = AnimFlyingMusicNotes_Step;
-}
-
-static void AnimFlyingMusicNotes_Step(struct Sprite *sprite)
-{
-    sprite->data[4] += sprite->data[6];
-    sprite->data[5] += sprite->data[7];
-    sprite->x = sprite->data[4] >> 4;
-    sprite->y = sprite->data[5] >> 4;
-    if (sprite->data[0] > 5 && sprite->data[3] == 0)
-    {
-        sprite->data[2] = (sprite->data[2] + 16) & 0xFF;
-        sprite->x2 = Cos(sprite->data[2], 18);
-        sprite->y2 = Sin(sprite->data[2], 18);
-        if (sprite->data[2] == 0)
-            sprite->data[3] = 1;
-    }
-
-    if (++sprite->data[0] == 48)
-        DestroySpriteAndMatrix(sprite);
-}
-
-static void AnimBellyDrumHand(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0);
-
-    s16 a;
-    if (cmd->unk0 == 1)
-    {
-        sprite->oam.matrixNum = ST_OAM_HFLIP;
-        a = 16;
-    }
-    else
-    {
-        a = -16;
-    }
-
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2) + a;
-    sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET) + 8;
-    sprite->data[0] = 8;
-    sprite->callback = WaitAnimForDuration;
-    StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-}
-
-void AnimSlowFlyingMusicNotes(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1, unk2, unk3);
-
-    s16 xDiff;
-    u8 index;
-    SetSpriteCoordsToAnimAttackerCoords(sprite);
-    sprite->y += 8;
-    StartSpriteAnim(sprite, cmd->unk1);
-    index = IndexOfSpritePaletteTag(gParticlesColorBlendTable[cmd->unk2][0]);
-    if (index != 0xFF)
-        sprite->oam.paletteNum = index;
-
-    xDiff = (cmd->unk0 == 0) ? -32 : 32;
-    sprite->data[0] = 40;
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = xDiff + sprite->data[1];
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = sprite->data[3] - 40;
-    InitAnimLinearTranslation(sprite);
-    sprite->data[5] = cmd->unk3;
-    sprite->callback = AnimSlowFlyingMusicNotes_Step;
-}
-
-static void AnimSlowFlyingMusicNotes_Step(struct Sprite *sprite)
-{
-    if (AnimTranslateLinear(sprite) == 0)
-    {
-        s16 xDiff;
-        xDiff = Sin(sprite->data[5], 8);
-        if (sprite->x2 < 0)
-            xDiff = -xDiff;
-
-        sprite->x2 += xDiff;
-        sprite->y2 += Sin(sprite->data[5], 4);
-        sprite->data[5] = (sprite->data[5] + 8) & 0xFF;
-    }
-    else
-    {
-        DestroyAnimSprite(sprite);
-    }
-}
-
-void SetSpriteNextToMonHead(u8 battler, struct Sprite *sprite)
-{
-    if (GetBattlerSide(battler) == B_SIDE_PLAYER)
-        sprite->x = GetBattlerSpriteCoordAttr(battler, BATTLER_COORD_ATTR_RIGHT) + 8;
-    else
-        sprite->x = GetBattlerSpriteCoordAttr(battler, BATTLER_COORD_ATTR_LEFT) - 8;
-
-    sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET) - (s16)GetBattlerSpriteCoordAttr(battler, BATTLER_COORD_ATTR_HEIGHT) / 4;
-}
-
-static void AnimThoughtBubble(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0, unk1);
-
-    u8 animNum;
-    u8 battler;
-    if (cmd->unk0 == 0)
-        battler = gBattleAnimAttacker;
-    else
-        battler = gBattleAnimTarget;
-
-    SetSpriteNextToMonHead(battler, sprite);
-    animNum = (GetBattlerSide(battler) == B_SIDE_PLAYER) ? 0 : 1;
-    sprite->data[0] = cmd->unk1;
-    sprite->data[1] = animNum + 2;
-    StartSpriteAnim(sprite, animNum);
-    StoreSpriteCallbackInData6(sprite, AnimThoughtBubble_Step);
-    sprite->callback = RunStoredCallbackWhenAnimEnds;
-}
-
-static void AnimThoughtBubble_Step(struct Sprite *sprite)
-{
-    if (--sprite->data[0] == 0)
-    {
-        StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-        StartSpriteAnim(sprite, sprite->data[1]);
-        sprite->callback = RunStoredCallbackWhenAnimEnds;
-    }
-}
-
-static void AnimMetronomeFinger(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0);
-
-    u8 battler;
-    if (cmd->unk0 == 0)
-        battler = gBattleAnimAttacker;
-    else
-        battler = gBattleAnimTarget;
-
-    SetSpriteNextToMonHead(battler, sprite);
-    sprite->data[0] = 0;
-    StoreSpriteCallbackInData6(sprite, AnimMetronomeFinger_Step);
-    sprite->callback = RunStoredCallbackWhenAffineAnimEnds;
-}
-
-static void AnimMetronomeFinger_Step(struct Sprite *sprite)
-{
-    if (++sprite->data[0] > 16)
-    {
-        StartSpriteAffineAnim(sprite, 1);
-        StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
-        sprite->callback = RunStoredCallbackWhenAffineAnimEnds;
-    }
-}
-
-static void AnimFollowMeFinger(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0);
-
-    u8 battler;
-    if (cmd->unk0 == 0)
-        battler = gBattleAnimAttacker;
-    else
-        battler = gBattleAnimTarget;
-
-    sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X);
-    sprite->y = GetBattlerSpriteCoordAttr(battler, BATTLER_COORD_ATTR_TOP);
-    if (sprite->y <= 9)
-        sprite->y = 10;
-
-    sprite->data[0] = 1;
-    sprite->data[1] = 0;
-    sprite->data[2] = sprite->subpriority;
-    sprite->data[3] = sprite->subpriority + 4;
-    sprite->data[4] = 0;
-    StoreSpriteCallbackInData6(sprite, AnimFollowMeFinger_Step1);
-    sprite->callback = RunStoredCallbackWhenAffineAnimEnds;
-}
-
-static void AnimFollowMeFinger_Step1(struct Sprite *sprite)
-{
-    if (++sprite->data[4] > 12)
-        sprite->callback = AnimFollowMeFinger_Step2;
-}
-
-static void AnimFollowMeFinger_Step2(struct Sprite *sprite)
-{
-    s16 x1, x2;
-
-    sprite->data[1] += 4;
-    if (sprite->data[1] > 254)
-    {
-        if (--sprite->data[0] == 0)
-        {
-            sprite->x2 = 0;
-            sprite->callback = AnimMetronomeFinger_Step;
-            return;
-        }
-        else
-        {
-            sprite->data[1] &= 0xFF;
-        }
-    }
-
-    if (sprite->data[1] > 0x4F)
-        sprite->subpriority = sprite->data[3];
-
-    if (sprite->data[1] > 0x9F)
-        sprite->subpriority = sprite->data[2];
-
-    x1 = gSineTable[sprite->data[1]];
-    x2 = x1 >> 3;
-    sprite->x2 = (x1 >> 3) + (x2 >> 1);
-}
-
-static void AnimTauntFinger(struct Sprite *sprite)
-{
-    CMD_ARGS(unk0);
-
-    u8 battler;
-    if (cmd->unk0 == 0)
-        battler = gBattleAnimAttacker;
-    else
-        battler = gBattleAnimTarget;
-
-    SetSpriteNextToMonHead(battler, sprite);
-    if (GetBattlerSide(battler) == B_SIDE_PLAYER)
-    {
-        StartSpriteAnim(sprite, 0);
-        sprite->data[0] = 2;
-    }
-    else
-    {
-        StartSpriteAnim(sprite, 1);
-        sprite->data[0] = 3;
-    }
-
-    sprite->callback = AnimTauntFinger_Step1;
-}
-
-static void AnimTauntFinger_Step1(struct Sprite *sprite)
-{
-    if (++sprite->data[1] > 10)
-    {
-        sprite->data[1] = 0;
-        StartSpriteAnim(sprite, sprite->data[0]);
-        StoreSpriteCallbackInData6(sprite, AnimTauntFinger_Step2);
-        sprite->callback = RunStoredCallbackWhenAnimEnds;
-    }
-}
-
-static void AnimTauntFinger_Step2(struct Sprite *sprite)
-{
-    if (++sprite->data[1] > 5)
-        DestroyAnimSprite(sprite);
-}
+#undef sDuration
+#undef sX
+#undef sY
+#undef sSpeedX
+#undef sSpeedY
+#undef sDestX
+#undef sDestY

@@ -1,5 +1,6 @@
 #include "global.h"
 #include "battle_anim.h"
+#include "battle_anim_internal.h"
 #include "gpu_regs.h"
 #include "graphics.h"
 #include "palette.h"
@@ -294,23 +295,27 @@ const struct SpriteTemplate gWeatherBallRockDownSpriteTemplate =
     .callback = AnimWeatherBallDown,
 };
 
+#define sOffsetX data[5] // Also the amplitude of the bounce
+
 static void AnimFallingRock(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[3] != 0)
+    CMD_ARGS(x, animation, offsetX, targetBoth);
+
+    if (cmd->targetBoth != 0)
         SetAverageBattlerPositions(gBattleAnimTarget, FALSE, &sprite->x, &sprite->y);
 
-    sprite->x += gBattleAnimArgs[0];
+    sprite->x += cmd->x;
     sprite->y += 14;
 
-    StartSpriteAnim(sprite, gBattleAnimArgs[1]);
+    StartSpriteAnim(sprite, cmd->animation);
     AnimateSprite(sprite);
 
-    sprite->data[0] = 0;
-    sprite->data[1] = 0;
-    sprite->data[2] = 4;
-    sprite->data[3] = 16;
-    sprite->data[4] = -70;
-    sprite->data[5] = gBattleAnimArgs[2];
+    sprite->sCircle_Pos = 0;
+    sprite->sCircle_Amplitude = 0;
+    sprite->sCircle_Speed = 4;
+    sprite->sCircle_Duration = 16;
+    sprite->sCircle_AmplitudeY = -70;
+    sprite->sOffsetX = cmd->offsetX;
 
     StoreSpriteCallbackInData6(sprite, AnimFallingRock_Step);
     sprite->callback = TranslateSpriteInEllipse;
@@ -319,75 +324,96 @@ static void AnimFallingRock(struct Sprite *sprite)
 
 static void AnimFallingRock_Step(struct Sprite *sprite)
 {
-    sprite->x += sprite->data[5];
+    sprite->x += sprite->sOffsetX;
 
-    sprite->data[0] = 192;
-    sprite->data[1] = sprite->data[5];
-    sprite->data[2] = 4;
-    sprite->data[3] = 32;
-    sprite->data[4] = -24;
+    sprite->sCircle_Pos = 192;
+    sprite->sCircle_Amplitude = sprite->sOffsetX;
+    sprite->sCircle_Speed = 4;
+    sprite->sCircle_Duration = 32;
+    sprite->sCircle_AmplitudeY = -24;
 
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
     sprite->callback = TranslateSpriteInEllipse;
     sprite->callback(sprite);
 }
 
+#undef sOffsetX
+
 // Animates the rock particles that are shown on the impact for Rock Blast / Rock Smash
 static void AnimRockFragment(struct Sprite *sprite)
 {
-    StartSpriteAnim(sprite, gBattleAnimArgs[5]);
+    CMD_ARGS(x, y, targetX, targetY, duration, animation);
+
+    StartSpriteAnim(sprite, cmd->animation);
     AnimateSprite(sprite);
 
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        sprite->x -= gBattleAnimArgs[0];
+        sprite->x -= cmd->x;
     else
-        sprite->x += gBattleAnimArgs[0];
+        sprite->x += cmd->x;
 
-    sprite->y += gBattleAnimArgs[1];
+    sprite->y += cmd->y;
 
-    sprite->data[0] = gBattleAnimArgs[4];
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = sprite->x + gBattleAnimArgs[2];
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = sprite->y + gBattleAnimArgs[3];
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = sprite->x + cmd->targetX;
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = sprite->y + cmd->targetY;
 
     InitSpriteDataForLinearTranslation(sprite);
-    sprite->data[3] = 0;
-    sprite->data[4] = 0;
+    sprite->sLinear_X = 0;
+    sprite->sLinear_Y = 0;
 
     sprite->callback = TranslateSpriteLinearFixedPoint;
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
 }
 
+#define sDuration   data[0]
+#define sRiseSpeed  data[1]
+#define sAngleSpeed data[2]
+#define sAmplitude  data[3]
+#define sRiseY      data[4] // 8 bits of fraction
+#define sAngle      data[5]
+
 // Swirls particle in vortex. Used for moves like Fire Spin or Sand Tomb
 static void AnimParticleInVortex(struct Sprite *sprite)
 {
-    if (gBattleAnimArgs[6] == ANIM_ATTACKER)
+    CMD_ARGS(x, y, riseSpeed, duration, angleSpeed, amplitude, relativeTo);
+
+    if (cmd->relativeTo == ANIM_ATTACKER)
         InitSpritePosToAnimAttacker(sprite, FALSE);
     else
         InitSpritePosToAnimTarget(sprite, FALSE);
 
-    sprite->data[0] = gBattleAnimArgs[3];
-    sprite->data[1] = gBattleAnimArgs[2];
-    sprite->data[2] = gBattleAnimArgs[4];
-    sprite->data[3] = gBattleAnimArgs[5];
+    sprite->sDuration = cmd->duration;
+    sprite->sRiseSpeed = cmd->riseSpeed;
+    sprite->sAngleSpeed = cmd->angleSpeed;
+    sprite->sAmplitude = cmd->amplitude;
 
     sprite->callback = AnimParticleInVortex_Step;
 }
 
 static void AnimParticleInVortex_Step(struct Sprite *sprite)
 {
-    sprite->data[4] += sprite->data[1];
-    sprite->y2 = -(sprite->data[4] >> 8);
-    sprite->x2 = Sin(sprite->data[5], sprite->data[3]);
-    sprite->data[5] = (sprite->data[5] + sprite->data[2]) & 0xFF;
+    sprite->sRiseY += sprite->sRiseSpeed;
+    sprite->y2 = -(sprite->sRiseY >> 8);
+    sprite->x2 = Sin(sprite->sAngle, sprite->sAmplitude);
+    sprite->sAngle = (sprite->sAngle + sprite->sAngleSpeed) & 0xFF;
 
-    if (--sprite->data[0] == -1)
+    if (--sprite->sDuration == -1)
     {
         DestroyAnimSprite(sprite);
     }
 }
 
+#undef sDuration
+#undef sRiseSpeed
+#undef sAngleSpeed
+#undef sAmplitude
+#undef sRiseY
+#undef sAngle
+
+#define tScrollRight    data[0]
 #define tBlendTimer     data[10]
 #define tBlend          data[11]
 #define tFullAlphaTimer data[11] // not a typo; this data field is used for multiple purposes
@@ -395,10 +421,12 @@ static void AnimParticleInVortex_Step(struct Sprite *sprite)
 
 void AnimTask_LoadSandstormBackground(u8 taskId)
 {
-    int var0;
+    CMD_ARGS(scrollRightIfOpponent);
+
+    int scrollRight;
     struct BattleAnimBgData animBg;
 
-    var0 = 0;
+    scrollRight = 0;
     SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG1 | BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND);
     SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(0, 16));
     SetAnimBgAttribute(1, BG_ANIM_PRIORITY, 1);
@@ -417,10 +445,10 @@ void AnimTask_LoadSandstormBackground(u8 taskId)
     AnimLoadCompressedBgTilemapHandleContest(&animBg, gBattleAnimBgTilemap_Sandstorm, FALSE);
     LoadCompressedPalette(gBattleAnimSpritePal_FlyingDirt, BG_PLTT_ID(animBg.paletteId), PLTT_SIZE_4BPP);
 
-    if (gBattleAnimArgs[0] && GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        var0 = 1;
+    if (cmd->scrollRightIfOpponent && GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
+        scrollRight = 1;
 
-    gTasks[taskId].data[0] = var0;
+    gTasks[taskId].tScrollRight = scrollRight;
     gTasks[taskId].func = AnimTask_LoadSandstormBackground_Step;
 }
 
@@ -428,7 +456,7 @@ static void AnimTask_LoadSandstormBackground_Step(u8 taskId)
 {
     struct BattleAnimBgData animBg;
 
-    if (gTasks[taskId].data[0] == 0)
+    if (gTasks[taskId].tScrollRight == 0)
         gBattle_BG1_X += -6;
     else
         gBattle_BG1_X += 6;
@@ -489,6 +517,7 @@ static void AnimTask_LoadSandstormBackground_Step(u8 taskId)
     }
 }
 
+#undef tScrollRight
 #undef tBlendTimer
 #undef tBlend
 #undef tFullAlphaTimer
@@ -512,12 +541,14 @@ static void AnimTask_LoadSandstormBackground_Step(u8 taskId)
 
 static void AnimFlyingSandCrescent(struct Sprite *sprite)
 {
+    CMD_ARGS(y, velocityX, velocityY, mirrorIfOpponent);
+
     if (sprite->sState == 0)
     {
-        if (gBattleAnimArgs[3] != 0 && GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
+        if (cmd->mirrorIfOpponent != 0 && GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
         {
             sprite->x = DISPLAY_WIDTH + 64;
-            gBattleAnimArgs[1] = -gBattleAnimArgs[1];
+            cmd->velocityX = -cmd->velocityX;
             sprite->sMirroredX = 1;
             sprite->oam.matrixNum = ST_OAM_HFLIP;
         }
@@ -526,10 +557,10 @@ static void AnimFlyingSandCrescent(struct Sprite *sprite)
             sprite->x = -64;
         }
 
-        sprite->y = gBattleAnimArgs[0];
+        sprite->y = cmd->y;
         SetSubspriteTables(sprite, sFlyingSandSubspriteTable);
-        sprite->sVelocityX = gBattleAnimArgs[1];
-        sprite->sVelocityY = gBattleAnimArgs[2];
+        sprite->sVelocityX = cmd->velocityX;
+        sprite->sVelocityY = cmd->velocityY;
         sprite->sState++;
     }
     else
@@ -541,7 +572,7 @@ static void AnimFlyingSandCrescent(struct Sprite *sprite)
         sprite->sFractionalX &= 0xFF;
         sprite->sFractionalY &= 0xFF;
 
-        if (sprite->data[5] == 0)
+        if (sprite->sMirroredX == 0)
         {
             if (sprite->x + sprite->x2 > DISPLAY_WIDTH + 32)
             {
@@ -570,59 +601,78 @@ static void AnimFlyingSandCrescent(struct Sprite *sprite)
 // arg 4: sprite size [1,5]
 static void AnimRaiseSprite(struct Sprite *sprite)
 {
-    StartSpriteAnim(sprite, gBattleAnimArgs[4]);
+    CMD_ARGS(x, y, targetY, duration, animation);
+
+    StartSpriteAnim(sprite, cmd->animation);
     InitSpritePosToAnimAttacker(sprite, FALSE);
 
-    sprite->data[0] = gBattleAnimArgs[3];
-    sprite->data[2] = sprite->x;
-    sprite->data[4] = sprite->y + gBattleAnimArgs[2];
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = sprite->x;
+    sprite->sTransl_DestY = sprite->y + cmd->targetY;
 
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
+#define tRolloutState           data[0]
+#define tRolloutTurn            data[1]
+#define tDirtX                  data[2]
+#define tDirtY                  data[3]
+#define tTravelXStep            data[4]
+#define tTravelYStep            data[5]
+#define tBattlerXOffset         data[6]
+#define tBattlerYOffset         data[7]
+#define tTravelFramesLeft       data[8]
+#define tRolloutTimer           data[9]
+#define tDirtSpawnDelay         data[10]
+#define tWaitCount              data[11]
+#define tDirtDirection          data[12]
+#define tPan                    data[13]
+#define tPanStep                data[14]
+#define tRolloutSpriteId        data[15]
+
 void AnimTask_Rollout(u8 taskId)
 {
-    u16 var0, var1, var2, var3;
+    u16 startX, startY, targetX, targetY;
     u8 rolloutCounter;
-    s16 pan1, pan2;
+    s16 startPan, targetPan;
     struct Task *task;
 
     task = &gTasks[taskId];
 
-    var0 = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
-    var1 = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + 24;
-    var2 = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    var3 = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + 24;
+    startX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
+    startY = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + 24;
+    targetX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    targetY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) + 24;
 
     if (BATTLE_PARTNER(gBattleAnimAttacker) == gBattleAnimTarget)
-        var3 = var1;
+        targetY = startY;
 
     rolloutCounter = GetRolloutCounter();
     if (rolloutCounter == 1)
-        task->data[8] = 32;
+        task->tTravelFramesLeft = 32;
     else
-        task->data[8] = 48 - (rolloutCounter * 8);
+        task->tTravelFramesLeft = 48 - (rolloutCounter * 8);
 
-    task->data[0] = 0;
-    task->data[11] = 0;
-    task->data[9] = 0;
-    task->data[12] = 1;
-    task->data[10] = (task->data[8] / 8) - 1;
-    task->data[2] = var0 * 8;
-    task->data[3] = var1 * 8;
-    task->data[4] = ((var2 - var0) * 8) / task->data[8];
-    task->data[5] = ((var3 - var1) * 8) / task->data[8];
-    task->data[6] = 0;
-    task->data[7] = 0;
+    task->tRolloutState = 0;
+    task->tWaitCount = 0;
+    task->tRolloutTimer = 0;
+    task->tDirtDirection = 1;
+    task->tDirtSpawnDelay = (task->tTravelFramesLeft / 8) - 1;
+    task->tDirtX = startX * 8;
+    task->tDirtY = startY * 8;
+    task->tTravelXStep = ((targetX - startX) * 8) / task->tTravelFramesLeft;
+    task->tTravelYStep = ((targetY - startY) * 8) / task->tTravelFramesLeft;
+    task->tBattlerXOffset = 0;
+    task->tBattlerYOffset = 0;
 
-    pan1 = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
-    pan2 = BattleAnimAdjustPanning(SOUND_PAN_TARGET);
+    startPan = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
+    targetPan = BattleAnimAdjustPanning(SOUND_PAN_TARGET);
 
-    task->data[13] = pan1;
-    task->data[14] = (pan2 - pan1) / task->data[8];
-    task->data[1] = rolloutCounter;
-    task->data[15] = GetAnimBattlerSpriteId(ANIM_ATTACKER);
+    task->tPan = startPan;
+    task->tPanStep = (targetPan - startPan) / task->tTravelFramesLeft;
+    task->tRolloutTurn = rolloutCounter;
+    task->tRolloutSpriteId = GetAnimBattlerSpriteId(ANIM_ATTACKER);
 
     task->func = AnimTask_Rollout_Step;
 }
@@ -633,60 +683,61 @@ static void AnimTask_Rollout_Step(u8 taskId)
 
     task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tRolloutState)
     {
     case 0:
-        task->data[6] -= task->data[4];
-        task->data[7] -= task->data[5];
-        gSprites[task->data[15]].x2 = task->data[6] >> 3;
-        gSprites[task->data[15]].y2 = task->data[7] >> 3;
+        task->tBattlerXOffset -= task->tTravelXStep;
+        task->tBattlerYOffset -= task->tTravelYStep;
+        gSprites[task->tRolloutSpriteId].x2 = task->tBattlerXOffset >> 3;
+        gSprites[task->tRolloutSpriteId].y2 = task->tBattlerYOffset >> 3;
 
-        if (++task->data[9] == 10)
+        if (++task->tRolloutTimer == 10)
         {
-            task->data[11] = 20;
-            task->data[0]++;
+            // Count down the pause before reusing this slot to track dirt sprites.
+            task->tWaitCount = 20;
+            task->tRolloutState++;
         }
 
-        PlaySE12WithPanning(SE_M_HEADBUTT, task->data[13]);
+        PlaySE12WithPanning(SE_M_HEADBUTT, task->tPan);
         break;
     case 1:
-        if (--task->data[11] == 0)
-            task->data[0]++;
+        if (--task->tWaitCount == 0)
+            task->tRolloutState++;
         break;
     case 2:
-        if (--task->data[9] != 0)
+        if (--task->tRolloutTimer != 0)
         {
-            task->data[6] += task->data[4];
-            task->data[7] += task->data[5];
+            task->tBattlerXOffset += task->tTravelXStep;
+            task->tBattlerYOffset += task->tTravelYStep;
         }
         else
         {
-            task->data[6] = 0;
-            task->data[7] = 0;
-            task->data[0]++;
+            task->tBattlerXOffset = 0;
+            task->tBattlerYOffset = 0;
+            task->tRolloutState++;
         }
 
-        gSprites[task->data[15]].x2 = task->data[6] >> 3;
-        gSprites[task->data[15]].y2 = task->data[7] >> 3;
+        gSprites[task->tRolloutSpriteId].x2 = task->tBattlerXOffset >> 3;
+        gSprites[task->tRolloutSpriteId].y2 = task->tBattlerYOffset >> 3;
         break;
     case 3:
-        task->data[2] += task->data[4];
-        task->data[3] += task->data[5];
-        if (++task->data[9] >= task->data[10])
+        task->tDirtX += task->tTravelXStep;
+        task->tDirtY += task->tTravelYStep;
+        if (++task->tRolloutTimer >= task->tDirtSpawnDelay)
         {
-            task->data[9] = 0;
+            task->tRolloutTimer = 0;
             CreateRolloutDirtSprite(task);
-            task->data[13] += task->data[14];
-            PlaySE12WithPanning(SE_M_DIG, task->data[13]);
+            task->tPan += task->tPanStep;
+            PlaySE12WithPanning(SE_M_DIG, task->tPan);
         }
 
-        if (--task->data[8] == 0)
+        if (--task->tTravelFramesLeft == 0)
         {
-            task->data[0]++;
+            task->tRolloutState++;
         }
         break;
     case 4:
-        if (task->data[11] == 0)
+        if (task->tWaitCount == 0)
             DestroyAnimVisualTask(taskId);
         break;
     }
@@ -699,7 +750,7 @@ static void CreateRolloutDirtSprite(struct Task *task)
     u16 x, y;
     u8 spriteId;
 
-    switch (task->data[1])
+    switch (task->tRolloutTurn)
     {
     case 1:
         spriteTemplate = &gRolloutMudSpriteTemplate;
@@ -722,24 +773,24 @@ static void CreateRolloutDirtSprite(struct Task *task)
         return;
     }
 
-    x = task->data[2] >> 3;
-    y = task->data[3] >> 3;
-    x += (task->data[12] * 4);
+    x = task->tDirtX >> 3;
+    y = task->tDirtY >> 3;
+    x += (task->tDirtDirection * 4);
 
     spriteId = CreateSprite(spriteTemplate, x, y, 35);
     if (spriteId != MAX_SPRITES)
     {
-        gSprites[spriteId].data[0] = 18;
-        gSprites[spriteId].data[2] = ((task->data[12] * 20) + x) + (task->data[1] * 3);
-        gSprites[spriteId].data[4] = y;
-        gSprites[spriteId].data[5] = -16 - (task->data[1] * 2);
+        gSprites[spriteId].sTransl_Duration = 18;
+        gSprites[spriteId].sTransl_DestX = ((task->tDirtDirection * 20) + x) + (task->tRolloutTurn * 3);
+        gSprites[spriteId].sTransl_DestY = y;
+        gSprites[spriteId].sTransl_ArcAmpl = -16 - (task->tRolloutTurn * 2);
         gSprites[spriteId].oam.tileNum += tileOffset;
 
         InitAnimArcTranslation(&gSprites[spriteId]);
-        task->data[11]++;
+        task->tWaitCount++;
     }
 
-    task->data[12] *= -1;
+    task->tDirtDirection *= -1;
 }
 
 static void AnimRolloutParticle(struct Sprite *sprite)
@@ -748,31 +799,55 @@ static void AnimRolloutParticle(struct Sprite *sprite)
     {
         u8 taskId = FindTaskIdByFunc(AnimTask_Rollout_Step);
         if (taskId != TASK_NONE)
-            gTasks[taskId].data[11]--;
+            gTasks[taskId].tWaitCount--;
 
         DestroySprite(sprite);
     }
 }
 
+#undef tRolloutState
+#undef tRolloutTurn
+#undef tDirtX
+#undef tDirtY
+#undef tTravelXStep
+#undef tTravelYStep
+#undef tBattlerXOffset
+#undef tBattlerYOffset
+#undef tTravelFramesLeft
+#undef tRolloutTimer
+#undef tDirtSpawnDelay
+#undef tWaitCount
+#undef tDirtDirection
+#undef tPan
+#undef tPanStep
+#undef tRolloutSpriteId
+
 static u8 GetRolloutCounter(void)
 {
-    u8 retVal = gAnimDisableStructPtr->rolloutTimerStartValue - gAnimDisableStructPtr->rolloutTimer;
-    u8 var0 = retVal - 1;
-    if (var0 > 4)
-        retVal = 1;
+    u8 rolloutTurn = gAnimDisableStructPtr->rolloutTimerStartValue - gAnimDisableStructPtr->rolloutTimer;
+    u8 zeroBasedTurn = rolloutTurn - 1;
+    if (zeroBasedTurn > 4)
+        rolloutTurn = 1;
 
-    return retVal;
+    return rolloutTurn;
 }
+
+#define sFallSpeed data[0]
+#define sDuration  data[1]
+#define sOffsetY   data[2]
+#define sFallY     data[3] // Starts negative, falls to 0
 
 static void AnimRockTomb(struct Sprite *sprite)
 {
-    StartSpriteAnim(sprite, gBattleAnimArgs[4]);
+    CMD_ARGS(x, y, fallDistance, duration, animation);
 
-    sprite->x2 = gBattleAnimArgs[0];
-    sprite->data[2] = gBattleAnimArgs[1];
-    sprite->data[3] -= gBattleAnimArgs[2];
-    sprite->data[0] = 3;
-    sprite->data[1] = gBattleAnimArgs[3];
+    StartSpriteAnim(sprite, cmd->animation);
+
+    sprite->x2 = cmd->x;
+    sprite->sOffsetY = cmd->y;
+    sprite->sFallY -= cmd->fallDistance;
+    sprite->sFallSpeed = 3;
+    sprite->sDuration = cmd->duration;
     sprite->callback = AnimRockTomb_Step;
     sprite->invisible = TRUE;
 }
@@ -780,22 +855,27 @@ static void AnimRockTomb(struct Sprite *sprite)
 static void AnimRockTomb_Step(struct Sprite *sprite)
 {
     sprite->invisible = FALSE;
-    if (sprite->data[3] != 0)
+    if (sprite->sFallY != 0)
     {
-        sprite->y2 = sprite->data[2] + sprite->data[3];
-        sprite->data[3] += sprite->data[0];
-        sprite->data[0]++;
-        if (sprite->data[3] > 0)
+        sprite->y2 = sprite->sOffsetY + sprite->sFallY;
+        sprite->sFallY += sprite->sFallSpeed;
+        sprite->sFallSpeed++;
+        if (sprite->sFallY > 0)
         {
-            sprite->data[3] = 0;
+            sprite->sFallY = 0;
         }
     }
     else
     {
-        if (--sprite->data[1] == 0)
+        if (--sprite->sDuration == 0)
             DestroyAnimSprite(sprite);
     }
 }
+
+#undef sFallSpeed
+#undef sDuration
+#undef sOffsetY
+#undef sFallY
 
 static void AnimRockBlastRock(struct Sprite *sprite)
 {
@@ -805,33 +885,49 @@ static void AnimRockBlastRock(struct Sprite *sprite)
     TranslateAnimSpriteToTargetMonLocation(sprite);
 }
 
+#define sAngle     data[0]
+#define sSpeedX    data[1]
+#define sSpeedY    data[2]
+#define sX         data[3]
+#define sY         data[4]
+#define sArcHeight data[5]
+
 static void AnimRockScatter(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, arcHeight, animation);
+
     sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X);
     sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y);
-    sprite->x += gBattleAnimArgs[0];
-    sprite->y += gBattleAnimArgs[1];
+    sprite->x += cmd->x;
+    sprite->y += cmd->y;
 
-    sprite->data[1] = gBattleAnimArgs[0];
-    sprite->data[2] = gBattleAnimArgs[1];
-    sprite->data[5] = gBattleAnimArgs[2];
+    sprite->sSpeedX = cmd->x;
+    sprite->sSpeedY = cmd->y;
+    sprite->sArcHeight = cmd->arcHeight;
 
-    StartSpriteAnim(sprite, gBattleAnimArgs[3]);
+    StartSpriteAnim(sprite, cmd->animation);
     sprite->callback = AnimRockScatter_Step;
 }
 
 static void AnimRockScatter_Step(struct Sprite *sprite)
 {
-    sprite->data[0] += 8;
-    sprite->data[3] += sprite->data[1];
-    sprite->data[4] += sprite->data[2];
+    sprite->sAngle += 8;
+    sprite->sX += sprite->sSpeedX;
+    sprite->sY += sprite->sSpeedY;
 
-    sprite->x2 += sprite->data[3] / 40;
-    sprite->y2 -= Sin(sprite->data[0], sprite->data[5]);
+    sprite->x2 += sprite->sX / 40;
+    sprite->y2 -= Sin(sprite->sAngle, sprite->sArcHeight);
 
-    if (sprite->data[0] > 140)
+    if (sprite->sAngle > 140)
         DestroyAnimSprite(sprite);
 }
+
+#undef sAngle
+#undef sSpeedX
+#undef sSpeedY
+#undef sX
+#undef sY
+#undef sArcHeight
 
 void AnimTask_GetSeismicTossDamageLevel(u8 taskId)
 {
@@ -845,38 +941,48 @@ void AnimTask_GetSeismicTossDamageLevel(u8 taskId)
     DestroyAnimVisualTask(taskId);
 }
 
+#define tTimer data[0]
+#define tSpeed data[1]
+
 void AnimTask_MoveSeismicTossBg(u8 taskId)
 {
-    if (gTasks[taskId].data[0] == 0)
+    if (gTasks[taskId].tTimer == 0)
     {
         UpdateAnimBg3ScreenSize(FALSE);
-        gTasks[taskId].data[1] = 200;
+        gTasks[taskId].tSpeed = 200;
     }
 
-    gBattle_BG3_Y += gTasks[taskId].data[1] / 10;
-    gTasks[taskId].data[1] -= 3;
+    gBattle_BG3_Y += gTasks[taskId].tSpeed / 10;
+    gTasks[taskId].tSpeed -= 3;
 
-    if (gTasks[taskId].data[0] == 120)
+    if (gTasks[taskId].tTimer == 120)
     {
         UpdateAnimBg3ScreenSize(TRUE);
         DestroyAnimVisualTask(taskId);
     }
 
-    gTasks[taskId].data[0]++;
+    gTasks[taskId].tTimer++;
 }
+
+#undef tTimer
+#undef tSpeed
+
+#define tInitialized data[0]
+#define tAngle       data[1]
+#define tBaseY       data[2]
 
 void AnimTask_SeismicTossBgAccelerateDownAtEnd(u8 taskId)
 {
-    if (gTasks[taskId].data[0] == 0)
+    if (gTasks[taskId].tInitialized == 0)
     {
         UpdateAnimBg3ScreenSize(FALSE);
-        gTasks[taskId].data[0]++;
-        gTasks[taskId].data[2] = gBattle_BG3_Y;
+        gTasks[taskId].tInitialized++;
+        gTasks[taskId].tBaseY = gBattle_BG3_Y;
     }
 
-    gTasks[taskId].data[1] += 80;
-    gTasks[taskId].data[1] &= 0xFF;
-    gBattle_BG3_Y = gTasks[taskId].data[2] + Cos(4, gTasks[taskId].data[1]);
+    gTasks[taskId].tAngle += 80;
+    gTasks[taskId].tAngle &= 0xFF;
+    gBattle_BG3_Y = gTasks[taskId].tBaseY + Cos(4, gTasks[taskId].tAngle);
 
     if (gBattleAnimArgs[7] == 0xFFF)
     {
@@ -885,3 +991,7 @@ void AnimTask_SeismicTossBgAccelerateDownAtEnd(u8 taskId)
         DestroyAnimVisualTask(taskId);
     }
 }
+
+#undef tInitialized
+#undef tAngle
+#undef tBaseY

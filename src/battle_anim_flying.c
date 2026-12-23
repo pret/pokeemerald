@@ -1,5 +1,6 @@
 #include "global.h"
 #include "battle_anim.h"
+#include "battle_anim_internal.h"
 #include "palette.h"
 #include "trig.h"
 #include "constants/battle_anim.h"
@@ -350,31 +351,44 @@ const struct SpriteTemplate gSkyAttackBirdSpriteTemplate =
 };
 
 
+#define sTimer data[0]
+#define sAngle data[1]
+
 static void AnimEllipticalGust(struct Sprite *sprite)
 {
     InitSpritePosToAnimTarget(sprite, FALSE);
     sprite->y += 20;
-    sprite->data[1] = 191;
+    sprite->sAngle = 191;
     sprite->callback = AnimEllipticalGust_Step;
     sprite->callback(sprite);
 }
 
 static void AnimEllipticalGust_Step(struct Sprite *sprite)
 {
-    sprite->x2 = Sin(sprite->data[1], 32);
-    sprite->y2 = Cos(sprite->data[1], 8);
-    sprite->data[1] += 5;
-    sprite->data[1] &= 0xFF;
-    if (++sprite->data[0] == 71)
+    sprite->x2 = Sin(sprite->sAngle, 32);
+    sprite->y2 = Cos(sprite->sAngle, 8);
+    sprite->sAngle += 5;
+    sprite->sAngle &= 0xFF;
+    if (++sprite->sTimer == 71)
         DestroyAnimSprite(sprite);
 }
+
+#undef sTimer
+#undef sAngle
+
+#define tDuration   data[0]
+#define tStepDelay  data[1]
+#define tPaletteNum data[2]
+#define tTimer      data[10]
 
 // Animates the palette on the gust tornado to make it look like its spinning
 void AnimTask_AnimateGustTornadoPalette(u8 taskId)
 {
-    gTasks[taskId].data[0] = gBattleAnimArgs[1];
-    gTasks[taskId].data[1] = gBattleAnimArgs[0];
-    gTasks[taskId].data[2] = IndexOfSpritePaletteTag(ANIM_TAG_GUST);
+    CMD_ARGS(stepDelay, duration);
+
+    gTasks[taskId].tDuration = cmd->duration;
+    gTasks[taskId].tStepDelay = cmd->stepDelay;
+    gTasks[taskId].tPaletteNum = IndexOfSpritePaletteTag(ANIM_TAG_GUST);
     gTasks[taskId].func = AnimTask_AnimateGustTornadoPalette_Step;
 }
 
@@ -384,38 +398,44 @@ static void AnimTask_AnimateGustTornadoPalette_Step(u8 taskId)
     u16 temp;
     int i, base;
 
-    if (gTasks[taskId].data[10]++ == gTasks[taskId].data[1])
+    if (gTasks[taskId].tTimer++ == gTasks[taskId].tStepDelay)
     {
-        gTasks[taskId].data[10] = 0;
-        data2 = gTasks[taskId].data[2];
+        gTasks[taskId].tTimer = 0;
+        data2 = gTasks[taskId].tPaletteNum;
         temp = gPlttBufferFaded[OBJ_PLTT_ID(data2) + 8];
         i = 7;
         base = PLTT_ID(data2);
 
-        do
+        for (; i > 0; i--)
         {
             gPlttBufferFaded[base + OBJ_PLTT_OFFSET + 1 + i] = gPlttBufferFaded[base + OBJ_PLTT_OFFSET + i];
-            i--;
-        } while (i > 0);
+        }
 
         gPlttBufferFaded[base + OBJ_PLTT_OFFSET + 1] = temp;
     }
 
-    if (--gTasks[taskId].data[0] == 0)
+    if (--gTasks[taskId].tDuration == 0)
         DestroyAnimVisualTask(taskId);
 }
 
+#undef tDuration
+#undef tStepDelay
+#undef tPaletteNum
+#undef tTimer
+
 static void AnimGustToTarget(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY, duration);
+
     InitSpritePosToAnimAttacker(sprite, TRUE);
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-        gBattleAnimArgs[2] = -gBattleAnimArgs[2];
+        cmd->targetX = -cmd->targetX;
 
-    sprite->data[0] = gBattleAnimArgs[4];
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + gBattleAnimArgs[2];
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[3];
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
     InitAnimLinearTranslation(sprite);
     sprite->callback = RunStoredCallbackWhenAffineAnimEnds;
     StoreSpriteCallbackInData6(sprite, AnimGustToTarget_Step);
@@ -429,71 +449,85 @@ static void AnimGustToTarget_Step(struct Sprite *sprite)
 
 static void AnimAirWaveCrescent(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, targetX, targetY, duration, animFrame, targetBoth);
+
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
     {
-        gBattleAnimArgs[0] = -gBattleAnimArgs[0];
-        gBattleAnimArgs[1] = -gBattleAnimArgs[1];
-        gBattleAnimArgs[2] = -gBattleAnimArgs[2];
-        gBattleAnimArgs[3] = -gBattleAnimArgs[3];
+        cmd->x = -cmd->x;
+        cmd->y = -cmd->y;
+        cmd->targetX = -cmd->targetX;
+        cmd->targetY = -cmd->targetY;
     }
 
     if (IsContest())
     {
-        gBattleAnimArgs[1] = -gBattleAnimArgs[1];
-        gBattleAnimArgs[3] = -gBattleAnimArgs[3];
+        cmd->y = -cmd->y;
+        cmd->targetY = -cmd->targetY;
     }
 
     sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    sprite->x += gBattleAnimArgs[0];
-    sprite->y += gBattleAnimArgs[1];
-    sprite->data[0] = gBattleAnimArgs[4];
+    sprite->x += cmd->x;
+    sprite->y += cmd->y;
+    sprite->sTransl_Duration = cmd->duration;
 
-    if (gBattleAnimArgs[6] == 0)
+    if (cmd->targetBoth == 0)
     {
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+        sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+        sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     }
     else
     {
-        SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->data[2], &sprite->data[4]);
+        SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->sTransl_DestX, &sprite->sTransl_DestY);
     }
 
-    sprite->data[2] = sprite->data[2] + gBattleAnimArgs[2];
-    sprite->data[4] = sprite->data[4] + gBattleAnimArgs[3];
+    sprite->sTransl_DestX = sprite->sTransl_DestX + cmd->targetX;
+    sprite->sTransl_DestY = sprite->sTransl_DestY + cmd->targetY;
     sprite->callback = StartAnimLinearTranslation;
 
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-    SeekSpriteAnim(sprite, gBattleAnimArgs[5]);
+    SeekSpriteAnim(sprite, cmd->animFrame);
 }
+
+#define sDelay data[0]
+#define sAccel data[1]
+#define sSpeed data[2] // 8 bits of fraction
 
 static void AnimFlyBallUp(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, delay, accel);
+
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[0] = gBattleAnimArgs[2];
-    sprite->data[1] = gBattleAnimArgs[3];
+    sprite->sDelay = cmd->delay;
+    sprite->sAccel = cmd->accel;
     sprite->callback = AnimFlyBallUp_Step;
     gSprites[GetAnimBattlerSpriteId(ANIM_ATTACKER)].invisible = TRUE;
 }
 
 static void AnimFlyBallUp_Step(struct Sprite *sprite)
 {
-    if (sprite->data[0] > 0)
+    if (sprite->sDelay > 0)
     {
-        sprite->data[0]--;
+        sprite->sDelay--;
     }
     else
     {
-        sprite->data[2] += sprite->data[1];
-        sprite->y2 -= (sprite->data[2] >> 8);
+        sprite->sSpeed += sprite->sAccel;
+        sprite->y2 -= (sprite->sSpeed >> 8);
     }
 
     if (sprite->y + sprite->y2 < -32)
         DestroyAnimSprite(sprite);
 }
 
+#undef sDelay
+#undef sAccel
+#undef sSpeed
+
 static void AnimFlyBallAttack(struct Sprite *sprite)
 {
+    CMD_ARGS(duration);
+
     if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
     {
         sprite->x = DISPLAY_WIDTH + 32;
@@ -506,11 +540,11 @@ static void AnimFlyBallAttack(struct Sprite *sprite)
         sprite->y = -32;
     }
 
-    sprite->data[0] = gBattleAnimArgs[0];
-    sprite->data[1] = sprite->x;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[3] = sprite->y;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_InitY = sprite->y;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
 
     InitAnimLinearTranslation(sprite);
     sprite->callback = AnimFlyBallAttack_Step;
@@ -518,13 +552,13 @@ static void AnimFlyBallAttack(struct Sprite *sprite)
 
 static void AnimFlyBallAttack_Step(struct Sprite *sprite)
 {
-    sprite->data[0] = 1;
+    sprite->sTransl_Duration = 1;
     AnimTranslateLinear(sprite);
-    if (((u16)sprite->data[3] >> 8) > 200)
+    if (((u16)sprite->sTransl_X >> 8) > 200)
     {
         sprite->x += sprite->x2;
         sprite->x2 = 0;
-        sprite->data[3] &= 0xFF;
+        sprite->sTransl_X &= 0xFF;
     }
 
     if (sprite->x + sprite->x2 < -32
@@ -538,7 +572,7 @@ static void AnimFlyBallAttack_Step(struct Sprite *sprite)
 
 void DestroyAnimSpriteAfterTimer(struct Sprite *sprite)
 {
-    if (sprite->data[0]-- <= 0)
+    if (sprite->sWait_Duration-- <= 0)
     {
         if (sprite->oam.affineMode & ST_OAM_AFFINE_ON_MASK)
         {
@@ -553,90 +587,125 @@ void DestroyAnimSpriteAfterTimer(struct Sprite *sprite)
 
 struct FeatherDanceData
 {
-    u16 unk0_0a:1;
-    u16 unk0_0b:1;
-    u16 unk0_0c:1;
-    u16 unk0_0d:1;
-    u16 unk0_1:4;
-    u16 unk1:8;
-    u16 unk2;
-    s16 unk4;
-    u16 unk6;
-    u16 unk8;
-    u16 unkA;
-    u8 unkC[2];
-    u16 unkE_0:1;
-    u16 unkE_1:15;
+    u16 waiting:1;
+    u16 swayAmplitudeIndex:1;
+    u16 adjustPriorityOnFlip:1;
+    u16 flipPending:1;
+    u16 previousQuadrant:4;
+    u16 waitTimer:8;
+    u16 swayPhase;
+    s16 swayRate; // The high bit selects decreasing phase.
+    u16 fallSpeed;
+    u16 yFixed; // Screen Y with eight fractional bits.
+    u16 baseRotation;
+    u8 swayAmplitudes[2];
+    u16 inFront:1;
+    u16 stopY:15;
 };
+
+#define START_FEATHER_WAIT(data)                \
+{                                               \
+    (data)->waiting = 1;                        \
+    (data)->waitTimer = 0;                      \
+}
+
+// Flip the feather to face its new direction of travel
+#define FLIP_FEATHER(sprite)                    \
+{                                               \
+    (sprite)->hFlip ^= 1;                       \
+    (sprite)->animNum = (sprite)->hFlip;        \
+    (sprite)->animBeginning = TRUE;             \
+    (sprite)->animEnded = FALSE;                \
+}
+
+// Move the feather in front of or behind the battler as it sways past
+#define SWAP_FEATHER_PRIORITY(sprite, data)     \
+{                                               \
+    if ((data)->adjustPriorityOnFlip)           \
+    {                                           \
+        if (!IsContest())                       \
+        {                                       \
+            if (!(data)->inFront)               \
+            {                                   \
+                (sprite)->oam.priority--;       \
+                (data)->inFront ^= 1;           \
+            }                                   \
+            else                                \
+            {                                   \
+                (sprite)->oam.priority++;       \
+                (data)->inFront ^= 1;           \
+            }                                   \
+        }                                       \
+        else                                    \
+        {                                       \
+            if (!(data)->inFront)               \
+            {                                   \
+                (sprite)->subpriority -= 12;    \
+                (data)->inFront ^= 1;           \
+            }                                   \
+            else                                \
+            {                                   \
+                (sprite)->subpriority += 12;    \
+                (data)->inFront ^= 1;           \
+            }                                   \
+        }                                       \
+    }                                           \
+}
 
 static void AnimFallingFeather(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, phaseAndRotation, swayRate, fallSpeed, swayAmplitudes, stopY, flags);
+
     u8 battler, matrixNum, sinIndex;
     s16 spriteCoord;
-
     struct FeatherDanceData *data = (struct FeatherDanceData *)sprite->data;
 
-    if (gBattleAnimArgs[7] & 0x100)
+    if (cmd->flags & 0x100)
         battler = gBattleAnimAttacker;
     else
         battler = gBattleAnimTarget;
 
     if (GetBattlerSide(battler) == B_SIDE_PLAYER)
-        gBattleAnimArgs[0] = -gBattleAnimArgs[0];
+        cmd->x = -cmd->x;
+    sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X) + cmd->x;
 
-    sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_ATTR_HEIGHT) + gBattleAnimArgs[0];
-    spriteCoord = GetBattlerSpriteCoord(battler, BATTLER_COORD_ATTR_WIDTH);
-    sprite->y = spriteCoord + gBattleAnimArgs[1];
+    // spriteCoord is reused below for the sine of the rotation
+    spriteCoord = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y);
+    sprite->y = spriteCoord + cmd->y;
+    data->yFixed = sprite->y << 8;
+    data->stopY = spriteCoord + cmd->stopY;
 
-    data->unk8 = sprite->y << 8;
-    data->unkE_1 = spriteCoord + gBattleAnimArgs[6];
-    data->unk0_0c = 1;
-    data->unk2 = gBattleAnimArgs[2] & 0xFF;
-    data->unkA = (gBattleAnimArgs[2] >> 8) & 0xFF;
-    data->unk4 = gBattleAnimArgs[3];
-    data->unk6 = gBattleAnimArgs[4];
-    *(u16 *)(data->unkC) = gBattleAnimArgs[5];
+    data->adjustPriorityOnFlip = 1;
+    data->swayPhase = cmd->phaseAndRotation & 0xFF;
+    data->baseRotation = (u16)cmd->phaseAndRotation >> 8;
+    data->swayRate = cmd->swayRate;
+    data->fallSpeed = cmd->fallSpeed;
+    *(u16 *)(data->swayAmplitudes) = cmd->swayAmplitudes;
 
-    if (data->unk2 >= 64 && data->unk2 <= 191)
+    if (data->swayPhase >= 64 && data->swayPhase < 192)
     {
         if (!IsContest())
             sprite->oam.priority = GetBattlerSpriteBGPriority(battler) + 1;
         else
             sprite->oam.priority = GetBattlerSpriteBGPriority(battler);
-
-        data->unkE_0 = 0;
-
-        if (!(data->unk4 & 0x8000))
-        {
-            sprite->hFlip ^= 1;
-            sprite->animNum = sprite->hFlip;
-
-            sprite->animBeginning = 1;
-            sprite->animEnded = 0;
-        }
+        data->inFront = 0;
+        if (!(data->swayRate & 0x8000))
+            FLIP_FEATHER(sprite);
     }
     else
     {
         sprite->oam.priority = GetBattlerSpriteBGPriority(battler);
-        data->unkE_0 = 1;
-
-        if (data->unk4 & 0x8000)
-        {
-            sprite->hFlip ^= 1;
-            sprite->animNum = sprite->hFlip;
-
-            sprite->animBeginning = 1;
-            sprite->animEnded = 0;
-        }
+        data->inFront = 1;
+        if (data->swayRate & 0x8000)
+            FLIP_FEATHER(sprite);
     }
 
-    data->unk0_1 = data->unk2 >> 6;
-    sprite->x2 = (gSineTable[data->unk2] * data->unkC[0]) >> 8;
+    data->previousQuadrant = data->swayPhase / 64;
+    sprite->x2 = (gSineTable[data->swayPhase] * (s32)data->swayAmplitudes[0]) >> 8;
+
     matrixNum = sprite->oam.matrixNum;
-
-    sinIndex = (-sprite->x2 >> 1) + data->unkA;
+    sinIndex = ((-sprite->x2 >> 1) + data->baseRotation) & 0xFF;
     spriteCoord = gSineTable[sinIndex];
-
     gOamMatrices[matrixNum].a = gOamMatrices[matrixNum].d = gSineTable[sinIndex + 64];
     gOamMatrices[matrixNum].b = spriteCoord;
     gOamMatrices[matrixNum].c = -spriteCoord;
@@ -646,250 +715,110 @@ static void AnimFallingFeather(struct Sprite *sprite)
 
 static void AnimFallingFeather_Step(struct Sprite *sprite)
 {
-    u8 matrixNum, sinIndex;
+    u8 matrixNum = 0, sinIndex = 0;
     s16 sinVal = 0;
     struct FeatherDanceData *data = (struct FeatherDanceData *)sprite->data;
-    if (data->unk0_0a)
+    if (data->waiting)
     {
-        if (data->unk1-- % 256 == 0)
-        {
-            data->unk0_0a = 0;
-            data->unk1 = 0;
-        }
+        if (data->waitTimer-- > 0)
+            return;
+        data->waiting = 0;
+        data->waitTimer = 0;
+        return;
     }
+    switch (data->swayPhase / 64)
+    {
+    case 0:
+        if ((u8)data->previousQuadrant == 1) // casts to u8 here are necessary for matching
+        {
+            data->flipPending = 1;
+            START_FEATHER_WAIT(data);
+        }
+        else if ((u8)data->previousQuadrant == 3)
+        {
+            data->swayAmplitudeIndex ^= 1;
+            START_FEATHER_WAIT(data);
+        }
+        else if (data->flipPending)
+        {
+            FLIP_FEATHER(sprite);
+            SWAP_FEATHER_PRIORITY(sprite, data);
+            data->flipPending = 0;
+        }
+        data->previousQuadrant = 0;
+        break;
+    case 1:
+        if ((u8)data->previousQuadrant == 0)
+        {
+            data->flipPending = 1;
+            START_FEATHER_WAIT(data);
+        }
+        else if ((u8)data->previousQuadrant == 2)
+        {
+            START_FEATHER_WAIT(data);
+        }
+        else if (data->flipPending)
+        {
+            FLIP_FEATHER(sprite);
+            SWAP_FEATHER_PRIORITY(sprite, data);
+            data->flipPending = 0;
+        }
+        data->previousQuadrant = 1;
+        break;
+    case 2:
+        if ((u8)data->previousQuadrant == 3)
+        {
+            data->flipPending = 1;
+            START_FEATHER_WAIT(data);
+        }
+        else if ((u8)data->previousQuadrant == 1)
+        {
+            START_FEATHER_WAIT(data);
+        }
+        else if (data->flipPending)
+        {
+            FLIP_FEATHER(sprite);
+            SWAP_FEATHER_PRIORITY(sprite, data);
+            data->flipPending = 0;
+        }
+        data->previousQuadrant = 2;
+        break;
+    case 3:
+        if ((u8)data->previousQuadrant == 2)
+        {
+            data->flipPending = 1;
+        }
+        else if ((u8)data->previousQuadrant == 0)
+        {
+            data->swayAmplitudeIndex ^= 1;
+            START_FEATHER_WAIT(data);
+        }
+        else if (data->flipPending)
+        {
+            FLIP_FEATHER(sprite);
+            SWAP_FEATHER_PRIORITY(sprite, data);
+            data->flipPending = 0;
+        }
+        data->previousQuadrant = 3;
+        break;
+    }
+    sprite->x2 = ((s32)data->swayAmplitudes[data->swayAmplitudeIndex] * gSineTable[data->swayPhase]) >> 8;
+    matrixNum = sprite->oam.matrixNum;
+    sinIndex = (-sprite->x2 >> 1) + data->baseRotation;
+    sinVal = gSineTable[sinIndex];
+    gOamMatrices[matrixNum].a = gOamMatrices[matrixNum].d = gSineTable[sinIndex + 64];
+    gOamMatrices[matrixNum].b = sinVal;
+    gOamMatrices[matrixNum].c = -sinVal;
+    data->yFixed += data->fallSpeed;
+    sprite->y = (s16)(data->yFixed >> 8);
+    if (data->swayRate & 0x8000)
+        data->swayPhase = (data->swayPhase - (data->swayRate & 0x7FFF)) & 0xFF;
     else
-    {
-        switch (data->unk2 / 64)
-        {
-        case 0:
-            if ((u8)data->unk0_1 == 1) //casts to u8 here are necessary for matching
-            {
-                data->unk0_0d = 1;
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if ((u8)data->unk0_1 == 3)
-            {
-                data->unk0_0b ^= 1;
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if (data->unk0_0d)
-            {
-                sprite->hFlip ^= 1;
-                sprite->animNum = sprite->hFlip;
-                sprite->animBeginning = TRUE;
-                sprite->animEnded = FALSE;
-                if (data->unk0_0c)
-                {
-                    if (!IsContest())
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->oam.priority--;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->oam.priority++;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                    else
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->subpriority -= 12;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->subpriority += 12;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                }
-                data->unk0_0d = 0;
-            }
-            data->unk0_1 = 0;
-            break;
-        case 1:
-            if ((u8)data->unk0_1 == 0)
-            {
-                data->unk0_0d = 1;
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if ((u8)data->unk0_1 == 2)
-            {
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if (data->unk0_0d)
-            {
-                sprite->hFlip ^= 1;
-                sprite->animNum = sprite->hFlip;
-                sprite->animBeginning = TRUE;
-                sprite->animEnded = FALSE;
-                if (data->unk0_0c)
-                {
-                    if (!IsContest())
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->oam.priority--;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->oam.priority++;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                    else
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->subpriority -= 12;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->subpriority += 12;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                }
-                data->unk0_0d = 0;
-            }
-            data->unk0_1 = 1;
-            break;
-        case 2:
-            if ((u8)data->unk0_1 == 3)
-            {
-                data->unk0_0d = 1;
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if ((u8)data->unk0_1 == 1)
-            {
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if (data->unk0_0d)
-            {
-                sprite->hFlip ^= 1;
-                sprite->animNum = sprite->hFlip;
-                sprite->animBeginning = TRUE;
-                sprite->animEnded = FALSE;
-                if (data->unk0_0c)
-                {
-                    if (!IsContest())
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->oam.priority--;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->oam.priority++;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                    else
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->subpriority -= 12;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->subpriority += 12;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                }
-                data->unk0_0d = 0;
-            }
-            data->unk0_1 = 2;
-            break;
-        case 3:
-            if ((u8)data->unk0_1 == 2)
-            {
-                data->unk0_0d = 1;
-            }
-            else if ((u8)data->unk0_1 == 0)
-            {
-                data->unk0_0b ^= 1;
-                data->unk0_0a = 1;
-                data->unk1 = 0;
-            }
-            else if (data->unk0_0d)
-            {
-                sprite->hFlip ^= 1;
-                sprite->animNum = sprite->hFlip;
-                sprite->animBeginning = TRUE;
-                sprite->animEnded = FALSE;
-                if (data->unk0_0c)
-                {
-                    if (!IsContest())
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->oam.priority--;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->oam.priority++;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                    else
-                    {
-                        if (!data->unkE_0)
-                        {
-                            sprite->subpriority -= 12;
-                            data->unkE_0 ^= 1;
-                        }
-                        else
-                        {
-                            sprite->subpriority += 12;
-                            data->unkE_0 ^= 1;
-                        }
-                    }
-                }
-                data->unk0_0d = 0;
-            }
-            data->unk0_1 = 3;
-            break;
-        }
-
-        sprite->x2 = ((s32)data->unkC[data->unk0_0b] * gSineTable[data->unk2]) >> 8;
-        matrixNum = sprite->oam.matrixNum;
-
-        sinIndex = (-sprite->x2 >> 1) + data->unkA;
-        sinVal = gSineTable[sinIndex];
-
-        gOamMatrices[matrixNum].a = gOamMatrices[matrixNum].d = gSineTable[sinIndex + 64];
-        gOamMatrices[matrixNum].b = sinVal;
-        gOamMatrices[matrixNum].c = -sinVal;
-
-        data->unk8 += data->unk6;
-        sprite->y = data->unk8 >> 8;
-        if (data->unk4 & 0x8000)
-            data->unk2 = (data->unk2 - (data->unk4 & 0x7FFF)) & 0xFF;
-        else
-            data->unk2 = (data->unk2 + (data->unk4 & 0x7FFF)) & 0xFF;
-
-        if (sprite->y + sprite->y2 >= data->unkE_1)
-        {
-            sprite->data[0] = 0;
-            sprite->callback = DestroyAnimSpriteAfterTimer;
-        }
-    }
+        data->swayPhase = (data->swayPhase + (data->swayRate & 0x7FFF)) & 0xFF;
+    if (sprite->y + sprite->y2 < data->stopY)
+        return;
+    sprite->sWait_Duration = 0;
+    sprite->callback = DestroyAnimSpriteAfterTimer;
 }
 
 static void AnimUnusedBubbleThrow(struct Sprite *sprite)
@@ -900,57 +829,69 @@ static void AnimUnusedBubbleThrow(struct Sprite *sprite)
     sprite->callback = TranslateAnimSpriteToTargetMonLocation;
 }
 
+#define sAnimTimer data[0]
+#define sSpeedX    data[1] // 8 bits of fraction
+#define sDuration  data[7]
+
 static void AnimWhirlwindLine(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, relativeTo, duration, animFrame);
+
     u16 offset;
     u8 mult;
 
-    if (gBattleAnimArgs[2] == ANIM_ATTACKER)
+    if (cmd->relativeTo == ANIM_ATTACKER)
         InitSpritePosToAnimAttacker(sprite, FALSE);
     else
         InitSpritePosToAnimTarget(sprite, FALSE);
 
-    if ((gBattleAnimArgs[2] == ANIM_ATTACKER && GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER)
-        || (gBattleAnimArgs[2] == ANIM_TARGET && GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER))
+    if ((cmd->relativeTo == ANIM_ATTACKER && GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER)
+        || (cmd->relativeTo == ANIM_TARGET && GetBattlerSide(gBattleAnimTarget) == B_SIDE_PLAYER))
     {
         sprite->x += 8;
     }
 
-    SeekSpriteAnim(sprite, gBattleAnimArgs[4]);
+    SeekSpriteAnim(sprite, cmd->animFrame);
     sprite->x -= 32;
-    sprite->data[1] = 0x0ccc;
+    sprite->sSpeedX = 0x0ccc;
 
-    offset = gBattleAnimArgs[4];
+    offset = cmd->animFrame;
     mult = 12;
     sprite->x2 += mult * offset;
-    sprite->data[0] = offset;
-    sprite->data[7] = gBattleAnimArgs[3];
+    sprite->sAnimTimer = offset;
+    sprite->sDuration = cmd->duration;
     sprite->callback = AnimWhirlwindLine_Step;
 }
 
 static void AnimWhirlwindLine_Step(struct Sprite *sprite)
 {
-    sprite->x2 += sprite->data[1] >> 8;
+    sprite->x2 += sprite->sSpeedX >> 8;
 
-    if (++sprite->data[0] == 6)
+    if (++sprite->sAnimTimer == 6)
     {
-        sprite->data[0] = 0;
+        sprite->sAnimTimer = 0;
         sprite->x2 = 0;
         StartSpriteAnim(sprite, 0);
     }
 
-    if (--sprite->data[7] == -1)
+    if (--sprite->sDuration == -1)
         DestroyAnimSprite(sprite);
 }
 
+#undef sAnimTimer
+#undef sSpeedX
+#undef sDuration
+
+#define tAngle data[0]
+
 void AnimTask_DrillPeckHitSplats(u8 task)
 {
-    if (!(gTasks[task].data[0] % 32))
+    if (!(gTasks[task].tAngle % 32))
     {
         gAnimVisualTaskCount++;
 
-        gBattleAnimArgs[0] = Sin(gTasks[task].data[0], -13);
-        gBattleAnimArgs[1] = Cos(gTasks[task].data[0], -13);
+        gBattleAnimArgs[0] = Sin(gTasks[task].tAngle, -13);
+        gBattleAnimArgs[1] = Cos(gTasks[task].tAngle, -13);
         gBattleAnimArgs[2] = 1;
         gBattleAnimArgs[3] = 3;
 
@@ -960,20 +901,24 @@ void AnimTask_DrillPeckHitSplats(u8 task)
                                3);
     }
 
-    gTasks[task].data[0] += 8;
+    gTasks[task].tAngle += 8;
 
-    if (gTasks[task].data[0] > 255)
+    if (gTasks[task].tAngle > 255)
         DestroyAnimVisualTask(task);
 }
 
+#undef tAngle
+
+#define sState data[0]
+
 static void AnimBounceBallShrink(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         InitSpritePosToAnimAttacker(sprite, TRUE);
         gSprites[GetAnimBattlerSpriteId(ANIM_ATTACKER)].invisible = TRUE;
-        ++sprite->data[0];
+        ++sprite->sState;
         break;
     case 1:
         if (sprite->affineAnimEnded)
@@ -984,17 +929,17 @@ static void AnimBounceBallShrink(struct Sprite *sprite)
 
 static void AnimBounceBallLand(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y);
         sprite->y2 = -sprite->y - 32;
-        sprite->data[0]++;
+        sprite->sState++;
         break;
     case 1:
         sprite->y2 += 10;
         if (sprite->y2 >= 0)
-            ++sprite->data[0];
+            ++sprite->sState;
         break;
     case 2:
         sprite->y2 -= 10;
@@ -1007,37 +952,46 @@ static void AnimBounceBallLand(struct Sprite *sprite)
     }
 }
 
+#undef sState
+
+#define sDelay data[0]
+#define sAccel data[1]
+#define sSpeed data[2] // 8 bits of fraction
+#define sTimer data[3]
+
 static void AnimDiveBall(struct Sprite *sprite)
 {
+    CMD_ARGS(x, y, delay, accel);
+
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[0] = gBattleAnimArgs[2];
-    sprite->data[1] = gBattleAnimArgs[3];
+    sprite->sDelay = cmd->delay;
+    sprite->sAccel = cmd->accel;
     sprite->callback = AnimDiveBall_Step1;
     gSprites[GetAnimBattlerSpriteId(ANIM_ATTACKER)].invisible = TRUE;
 }
 
 void AnimDiveBall_Step1(struct Sprite *sprite)
 {
-    if (sprite->data[0] > 0)
+    if (sprite->sDelay > 0)
     {
-        sprite->data[0]--;
+        sprite->sDelay--;
     }
     else if (sprite->y + sprite->y2 > -32)
     {
-        sprite->data[2] += sprite->data[1];
-        sprite->y2 -= (sprite->data[2] >> 8);
+        sprite->sSpeed += sprite->sAccel;
+        sprite->y2 -= (sprite->sSpeed >> 8);
     }
     else
     {
         sprite->invisible = TRUE;
-        if (sprite->data[3]++ > 20)
+        if (sprite->sTimer++ > 20)
             sprite->callback = AnimDiveBall_Step2;
     }
 }
 
 static void AnimDiveBall_Step2(struct Sprite *sprite)
 {
-    sprite->y2 += sprite->data[2] >> 8;
+    sprite->y2 += sprite->sSpeed >> 8;
 
     if (sprite->y + sprite->y2 > -32)
         sprite->invisible = FALSE;
@@ -1046,15 +1000,26 @@ static void AnimDiveBall_Step2(struct Sprite *sprite)
         DestroyAnimSprite(sprite);
 }
 
+#undef sDelay
+#undef sAccel
+#undef sSpeed
+#undef sTimer
+
+#define sState  data[0]
+#define sScaleY data[1]
+#define sTimer  data[2]
+
 static void AnimDiveWaterSplash(struct Sprite *sprite)
 {
+    CMD_ARGS(onTarget);
+
     u32 matrixNum;
     int t1, t2;
 
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
-        if (!gBattleAnimArgs[0])
+        if (!cmd->onTarget)
         {
             sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X);
             sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y);
@@ -1065,20 +1030,20 @@ static void AnimDiveWaterSplash(struct Sprite *sprite)
             sprite->y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y);
         }
 
-        sprite->data[1] = 0x200;
+        sprite->sScaleY = 0x200;
 
-        TrySetSpriteRotScale(sprite, FALSE, 0x100, sprite->data[1], 0);
-        sprite->data[0]++;
+        TrySetSpriteRotScale(sprite, FALSE, 0x100, sprite->sScaleY, 0);
+        sprite->sState++;
         break;
     case 1:
-        if (sprite->data[2] <= 11)
-            sprite->data[1] -= 40;
+        if (sprite->sTimer <= 11)
+            sprite->sScaleY -= 40;
         else
-            sprite->data[1] += 40;
+            sprite->sScaleY += 40;
 
-        sprite->data[2]++;
+        sprite->sTimer++;
 
-        TrySetSpriteRotScale(sprite, FALSE, 0x100, sprite->data[1], 0);
+        TrySetSpriteRotScale(sprite, FALSE, 0x100, sprite->sScaleY, 0);
 
         matrixNum = sprite->oam.matrixNum;
 
@@ -1091,7 +1056,7 @@ static void AnimDiveWaterSplash(struct Sprite *sprite)
         t2 = (64 - t2) / 2;
         sprite->y2 = t2;
 
-        if (sprite->data[2] == 24)
+        if (sprite->sTimer == 24)
         {
             ResetSpriteRotScale_PreserveAffine(sprite);
             DestroyAnimSprite(sprite);
@@ -1100,28 +1065,39 @@ static void AnimDiveWaterSplash(struct Sprite *sprite)
     }
 }
 
+#undef sState
+#undef sScaleY
+#undef sTimer
+
+#define sSpeedX  data[0] // 8 bits of fraction
+#define sSpeedY  data[1] // 8 bits of fraction
+#define sFlipped data[2]
+#define sTimer   data[3]
+
 // Launches a water droplet away from the specified battler. Used by Astonish and Dive
 static void AnimSprayWaterDroplet(struct Sprite *sprite)
 {
+    CMD_ARGS(flipped, onTarget);
+
     int v1 = 0x1ff & Random2();
     int v2 = 0x7f & Random2();
 
     if (v1 % 2)
-        sprite->data[0] = 736 + v1;
+        sprite->sSpeedX = 736 + v1;
     else
-        sprite->data[0] = 736 - v1;
+        sprite->sSpeedX = 736 - v1;
 
     if (v2 % 2)
-        sprite->data[1] = 896 + v2;
+        sprite->sSpeedY = 896 + v2;
     else
-        sprite->data[1] = 896 - v2;
+        sprite->sSpeedY = 896 - v2;
 
-    sprite->data[2] = gBattleAnimArgs[0];
+    sprite->sFlipped = cmd->flipped;
 
-    if (sprite->data[2])
+    if (sprite->sFlipped)
         sprite->oam.matrixNum = ST_OAM_HFLIP;
 
-    if (gBattleAnimArgs[1] == 0)
+    if (cmd->onTarget == 0)
     {
         sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X);
         sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + 32;
@@ -1137,26 +1113,35 @@ static void AnimSprayWaterDroplet(struct Sprite *sprite)
 
 static void AnimSprayWaterDroplet_Step(struct Sprite *sprite)
 {
-    if (sprite->data[2] == 0)
+    if (sprite->sFlipped == 0)
     {
-        sprite->x2 += sprite->data[0] >> 8;
-        sprite->y2 -= sprite->data[1] >> 8;
+        sprite->x2 += sprite->sSpeedX >> 8;
+        sprite->y2 -= sprite->sSpeedY >> 8;
     }
     else
     {
-        sprite->x2 -= sprite->data[0] >> 8;
-        sprite->y2 -= sprite->data[1] >> 8;
+        sprite->x2 -= sprite->sSpeedX >> 8;
+        sprite->y2 -= sprite->sSpeedY >> 8;
     }
 
-    sprite->data[0] = sprite->data[0];
-    sprite->data[1] -= 32;
+    sprite->sSpeedX = sprite->sSpeedX;
+    sprite->sSpeedY -= 32;
 
-    if (sprite->data[0] < 0)
-        sprite->data[0] = 0;
+    if (sprite->sSpeedX < 0)
+        sprite->sSpeedX = 0;
 
-    if (++sprite->data[3] == 31)
+    if (++sprite->sTimer == 31)
         DestroyAnimSprite(sprite);
 }
+
+#undef sSpeedX
+#undef sSpeedY
+#undef sFlipped
+#undef sTimer
+
+#define sState      data[0]
+#define sTimer      data[1]
+#define sFlashCount data[2]
 
 static void AnimUnusedFlashingLight(struct Sprite *sprite)
 {
@@ -1167,15 +1152,15 @@ static void AnimUnusedFlashingLight(struct Sprite *sprite)
 
 static void AnimUnusedFlashingLight_Step(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
-        if (++sprite->data[1] > 8)
+        if (++sprite->sTimer > 8)
         {
-            sprite->data[1] = 0;
+            sprite->sTimer = 0;
             sprite->invisible ^= 1;
-            if (++sprite->data[2] > 5 && sprite->invisible)
-                sprite->data[0]++;
+            if (++sprite->sFlashCount > 5 && sprite->invisible)
+                sprite->sState++;
         }
         break;
     case 1:
@@ -1183,6 +1168,15 @@ static void AnimUnusedFlashingLight_Step(struct Sprite *sprite)
         break;
     }
 }
+
+#undef sState
+#undef sTimer
+#undef sFlashCount
+
+#define sX      data[4] // 4 bits of fraction
+#define sY      data[5] // 4 bits of fraction
+#define sSpeedX data[6]
+#define sSpeedY data[7]
 
 static void AnimSkyAttackBird(struct Sprite *sprite)
 {
@@ -1193,11 +1187,11 @@ static void AnimSkyAttackBird(struct Sprite *sprite)
     sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
 
-    sprite->data[4] = sprite->x << 4;
-    sprite->data[5] = sprite->y << 4;
+    sprite->sX = sprite->x << 4;
+    sprite->sY = sprite->y << 4;
 
-    sprite->data[6] = ((posx - sprite->x) << 4) / 12;
-    sprite->data[7] = ((posy - sprite->y) << 4) / 12;
+    sprite->sSpeedX = ((posx - sprite->x) << 4) / 12;
+    sprite->sSpeedY = ((posy - sprite->y) << 4) / 12;
 
     rotation = ArcTan2Neg(posx - sprite->x, posy - sprite->y);
     rotation -= 16384;
@@ -1209,20 +1203,27 @@ static void AnimSkyAttackBird(struct Sprite *sprite)
 
 void AnimSkyAttackBird_Step(struct Sprite *sprite)
 {
-    sprite->data[4] += sprite->data[6];
-    sprite->data[5] += sprite->data[7];
+    sprite->sX += sprite->sSpeedX;
+    sprite->sY += sprite->sSpeedY;
 
-    sprite->x = sprite->data[4] >> 4;
-    sprite->y = sprite->data[5] >> 4;
+    sprite->x = sprite->sX >> 4;
+    sprite->y = sprite->sY >> 4;
 
     if (sprite->x > DISPLAY_WIDTH + 45 || sprite->x < -45
      || sprite->y > 157 || sprite->y < -45)
         DestroySpriteAndMatrix(sprite);
 }
 
+#undef sX
+#undef sY
+#undef sSpeedX
+#undef sSpeedY
+
 static void UNUSED AnimTask_SetAttackerVisibility(u8 taskId)
 {
-    if (gBattleAnimArgs[0] == 0)
+    CMD_ARGS(visible);
+
+    if (cmd->visible == 0)
     {
         u8 spriteId = GetAnimBattlerSpriteId(ANIM_ATTACKER);
         gSprites[spriteId].invisible = TRUE;

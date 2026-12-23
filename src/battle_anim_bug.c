@@ -217,10 +217,10 @@ static void AnimMegahornHorn(struct Sprite *sprite)
 
     sprite->x = GetBattlerSpriteCoord2(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->x1;
     sprite->y = GetBattlerSpriteCoord2(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y1;
-    sprite->data[0] = cmd->duration;
+    sprite->sTransl_Duration = cmd->duration;
 
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->x2;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y2;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->x2;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y2;
 
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
@@ -243,42 +243,45 @@ static void AnimLeechLifeNeedle(struct Sprite *sprite)
 
     sprite->x = GetBattlerSpriteCoord2(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->x;
     sprite->y = GetBattlerSpriteCoord2(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y;
-    sprite->data[0] = cmd->duration;
+    sprite->sTransl_Duration = cmd->duration;
 
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
 
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
+
+#define sAmplitude data[5]
+#define sSwayAngle data[6]
 
 // Creates a single web thread that travels from attacker to target.
 // Used by MOVE_STRING_SHOT and MOVE_SPIDER_WEB in their first move phase.
 // arg 2: controls the left-to-right movement
 static void AnimTranslateWebThread(struct Sprite *sprite)
 {
-    CMD_ARGS(x, y, unk2, amplitude, targetsBoth);
+    CMD_ARGS(x, y, speed, amplitude, targetsBoth);
 
     if (IsContest())
-        cmd->unk2 /= 2;
+        cmd->speed /= 2;
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
-    sprite->data[0] = cmd->unk2;
-    sprite->data[1] = sprite->x;
-    sprite->data[3] = sprite->y;
+    sprite->sTransl_Speed = cmd->speed;
+    sprite->sTransl_InitX = sprite->x;
+    sprite->sTransl_InitY = sprite->y;
 
     if (!cmd->targetsBoth)
     {
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
-        sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
+        sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
+        sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
     }
     else
     {
-        SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->data[2], &sprite->data[4]);
+        SetAverageBattlerPositions(gBattleAnimTarget, TRUE, &sprite->sTransl_DestX, &sprite->sTransl_DestY);
     }
 
     InitAnimLinearTranslationWithSpeed(sprite);
-    sprite->data[5] = cmd->amplitude;
+    sprite->sAmplitude = cmd->amplitude;
     sprite->callback = AnimTranslateWebThread_Step;
 }
 
@@ -290,9 +293,12 @@ static void AnimTranslateWebThread_Step(struct Sprite *sprite)
         return;
     }
 
-    sprite->x2 += Sin(sprite->data[6], sprite->data[5]);
-    sprite->data[6] = (sprite->data[6] + 13) & 0xFF;
+    sprite->x2 += Sin(sprite->sSwayAngle, sprite->sAmplitude);
+    sprite->sSwayAngle = (sprite->sSwayAngle + 13) & 0xFF;
 }
+
+#undef sAmplitude
+#undef sSwayAngle
 
 // Second stage of String Shot
 static void AnimStringWrap(struct Sprite *sprite)
@@ -312,47 +318,63 @@ static void AnimStringWrap(struct Sprite *sprite)
     sprite->callback = AnimStringWrap_Step;
 }
 
+#define sFlickerTimer data[0]
+#define sTimer        data[1]
+
 static void AnimStringWrap_Step(struct Sprite *sprite)
 {
-    if (++sprite->data[0] == 3)
+    if (++sprite->sFlickerTimer == 3)
     {
-        sprite->data[0] = 0;
+        sprite->sFlickerTimer = 0;
         sprite->invisible ^= 1;
     }
 
-    if (++sprite->data[1] == 51)
+    if (++sprite->sTimer == 51)
     {
         DestroyAnimSprite(sprite);
     }
 }
+
+#undef sFlickerTimer
+#undef sTimer
+
+#define sWebAlpha               data[0]
+#define sWebFadeTimer           data[1]
+#define sWebHoldTimer           data[2]
 
 static void AnimSpiderWeb(struct Sprite *sprite)
 {
     SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND);
     SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16, 0));
 
-    sprite->data[0] = 16;
+    sprite->sWebAlpha = 16;
     sprite->callback = AnimSpiderWeb_Step;
 }
 
 static void AnimSpiderWeb_Step(struct Sprite *sprite)
 {
-    if (sprite->data[2] < 20)
+    if (sprite->sWebHoldTimer < 20)
     {
-        sprite->data[2]++;
+        sprite->sWebHoldTimer++;
+        return;
     }
-    else if (sprite->data[1]++ & 1)
-    {
-        sprite->data[0]--;
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[0], 16 - sprite->data[0]));
 
-        if (sprite->data[0] == 0)
+    if (sprite->sWebFadeTimer++ & 1)
+    {
+        sprite->sWebAlpha--;
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->sWebAlpha, 16 - sprite->sWebAlpha));
+
+        if (sprite->sWebAlpha == 0)
         {
             sprite->invisible = TRUE;
             sprite->callback = AnimSpiderWeb_End;
         }
     }
 }
+
+#undef sWebAlpha
+#undef sWebFadeTimer
+#undef sWebHoldTimer
 
 static void AnimSpiderWeb_End(struct Sprite *sprite)
 {
@@ -365,10 +387,10 @@ static void AnimSpiderWeb_End(struct Sprite *sprite)
 // initially rotated so that it appears to be traveling in a straight line.
 static void AnimTranslateStinger(struct Sprite *sprite)
 {
-    CMD_ARGS(initialX, intialY, targetX, targetY, duration);
+    CMD_ARGS(initialX, initialY, targetX, targetY, duration);
 
-    s16 lVarX, lVarY;
-    u16 rot;
+    s16 destX, destY;
+    u16 rotation;
 
     if (IsContest())
     {
@@ -379,7 +401,7 @@ static void AnimTranslateStinger(struct Sprite *sprite)
         if (GetBattlerSide(gBattleAnimAttacker))
         {
             cmd->targetX = -cmd->targetX;
-            cmd->intialY = -cmd->intialY;
+            cmd->initialY = -cmd->initialY;
             cmd->targetY = -cmd->targetY;
         }
     }
@@ -396,15 +418,15 @@ static void AnimTranslateStinger(struct Sprite *sprite)
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
 
-    lVarX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
-    lVarY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
-    rot = ArcTan2Neg(lVarX - sprite->x, lVarY - sprite->y);
-    rot -= 0x4000;
-    TrySetSpriteRotScale(sprite, FALSE, 0x100, 0x100, rot);
+    destX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
+    destY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
+    rotation = ArcTan2Neg(destX - sprite->x, destY - sprite->y);
+    rotation -= 0x4000;
+    TrySetSpriteRotScale(sprite, FALSE, 0x100, 0x100, rotation);
 
-    sprite->data[0] = cmd->duration;
-    sprite->data[2] = lVarX;
-    sprite->data[4] = lVarY;
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = destX;
+    sprite->sTransl_DestY = destY;
 
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
@@ -413,17 +435,17 @@ static void AnimTranslateStinger(struct Sprite *sprite)
 // Rotates sprite and moves it in an arc, so that it appears like a missle or arrow traveling.
 static void AnimMissileArc(struct Sprite *sprite)
 {
-    CMD_ARGS(initialX, intialY, targetX, targetY, duration, waveAmplitude);
+    CMD_ARGS(initialX, initialY, targetX, targetY, duration, waveAmplitude);
 
     InitSpritePosToAnimAttacker(sprite, TRUE);
 
     if (GetBattlerSide(gBattleAnimAttacker))
         cmd->targetX = -cmd->targetX;
 
-    sprite->data[0] = cmd->duration;
-    sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
-    sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
-    sprite->data[5] = cmd->waveAmplitude;
+    sprite->sTransl_Duration = cmd->duration;
+    sprite->sTransl_DestX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->targetX;
+    sprite->sTransl_DestY = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->targetY;
+    sprite->sTransl_ArcAmpl = cmd->waveAmplitude;
     InitAnimArcTranslation(sprite);
 
     sprite->callback = AnimMissileArc_Step;

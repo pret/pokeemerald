@@ -2901,17 +2901,15 @@ void DoBounceEffect(u8 battler, u8 which, s8 delta, s8 amplitude)
     u8 invisibleSpriteId;
     u8 bouncerSpriteId;
 
-    switch (which)
+    if (which != BOUNCE_MON)
     {
-    case BOUNCE_HEALTHBOX:
-    default:
         if (gBattleSpritesDataPtr->healthBoxesData[battler].healthboxIsBouncing)
             return;
-        break;
-    case BOUNCE_MON:
+    }
+    else
+    {
         if (gBattleSpritesDataPtr->healthBoxesData[battler].battlerIsBouncing)
             return;
-        break;
     }
 
     invisibleSpriteId = CreateInvisibleSpriteWithCallback(SpriteCB_BounceEffect);
