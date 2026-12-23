@@ -1,7 +1,7 @@
 #include "global.h"
 #include "battle.h"
 #include "battle_anim.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "malloc.h"
 #include "pokemon.h"
 #include "trainer_hill.h"
@@ -207,8 +207,8 @@ u32 BattlePalace_TryEscapeStatus(u8 battler)
     if (effect == 2)
     {
         gActiveBattler = battler;
-        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, 4, &gBattleMons[gActiveBattler].status1);
+        MarkBattlerForClientExec(gActiveBattler);
     }
 
     return effect;

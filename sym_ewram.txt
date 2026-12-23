@@ -24,7 +24,7 @@
 	.include "src/dodrio_berry_picking.o"
 	.include "src/pokemon_jump.o"
 	.include "src/main_menu.o"
-	.include "src/battle_controllers.o"
+	.include "src/battle_client.o"
 	.include "src/digit_obj_util.o"
 	.include "src/battle_main.o"
 	.include "src/pokemon.o"

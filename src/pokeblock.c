@@ -1,7 +1,7 @@
 #include "global.h"
 #include "malloc.h"
 #include "battle.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "battle_message.h"
 #include "bg.h"
 #include "decompress.h"

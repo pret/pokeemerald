@@ -1,6 +1,6 @@
 #include "global.h"
 #include "battle.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "battle_pyramid_bag.h"
 #include "bg.h"
 #include "decompress.h"

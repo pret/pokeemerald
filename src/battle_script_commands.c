@@ -8,7 +8,7 @@
 #include "util.h"
 #include "pokemon.h"
 #include "random.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "battle_interface.h"
 #include "text.h"
 #include "sound.h"
@@ -1190,7 +1190,7 @@ static void Cmd_accuracycheck(void)
 
 static void Cmd_attackstring(void)
 {
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     if (!(gHitMarker & (HITMARKER_NO_ATTACKSTRING | HITMARKER_ATTACKSTRING_PRINTED)))
@@ -1206,7 +1206,7 @@ static void Cmd_ppreduce(void)
 {
     s32 ppToDeduct = 1;
 
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     if (!gSpecialStatuses[gBattlerAttacker].ppNotAffectedByPressure)
@@ -1229,7 +1229,7 @@ static void Cmd_ppreduce(void)
 
     if (!(gHitMarker & (HITMARKER_NO_PPDEDUCT | HITMARKER_NO_ATTACKSTRING)) && gBattleMons[gBattlerAttacker].pp[gCurrMovePos])
     {
-        gProtectStructs[gBattlerAttacker].notFirstStrike = 1;
+        gProtectStructs[gBattlerAttacker].ppDeducted = 1;
 
         if (gBattleMons[gBattlerAttacker].pp[gCurrMovePos] > ppToDeduct)
             gBattleMons[gBattlerAttacker].pp[gCurrMovePos] -= ppToDeduct;
@@ -1239,10 +1239,10 @@ static void Cmd_ppreduce(void)
         if (MOVE_IS_PERMANENT(gBattlerAttacker, gCurrMovePos))
         {
             gActiveBattler = gBattlerAttacker;
-            BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_PPMOVE1_BATTLE + gCurrMovePos, 0,
+            BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_PPMOVE1_BATTLE + gCurrMovePos, 0,
                                          sizeof(gBattleMons[gBattlerAttacker].pp[gCurrMovePos]),
                                          &gBattleMons[gBattlerAttacker].pp[gCurrMovePos]);
-            MarkBattlerForControllerExec(gBattlerAttacker);
+            MarkBattlerForClientExec(gBattlerAttacker);
         }
     }
 
@@ -1742,7 +1742,7 @@ static void Cmd_adjustnormaldamage2(void)
 
 static void Cmd_attackanimation(void)
 {
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     if ((gHitMarker & HITMARKER_NO_ANIMATIONS) && (gCurrentMove != MOVE_TRANSFORM && gCurrentMove != MOVE_SUBSTITUTE))
@@ -1784,10 +1784,10 @@ static void Cmd_attackanimation(void)
                 multihit = gMultiHitCounter;
             }
 
-            BtlController_EmitMoveAnimation(B_COMM_TO_CONTROLLER, gCurrentMove, gBattleScripting.animTurn, gBattleMovePower, gBattleMoveDamage, gBattleMons[gBattlerAttacker].friendship, &gDisableStructs[gBattlerAttacker], multihit);
+            BtlClient_EmitMoveAnimation(B_COMM_FROM_SERVER, gCurrentMove, gBattleScripting.animTurn, gBattleMovePower, gBattleMoveDamage, gBattleMons[gBattlerAttacker].friendship, &gDisableStructs[gBattlerAttacker], multihit);
             gBattleScripting.animTurn++;
             gBattleScripting.animTargetsHit++;
-            MarkBattlerForControllerExec(gBattlerAttacker);
+            MarkBattlerForClientExec(gBattlerAttacker);
             gBattlescriptCurrInstr++;
         }
         else
@@ -1800,13 +1800,13 @@ static void Cmd_attackanimation(void)
 
 static void Cmd_waitanimation(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
         gBattlescriptCurrInstr++;
 }
 
 static void Cmd_healthbarupdate(void)
 {
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT))
@@ -1829,8 +1829,8 @@ static void Cmd_healthbarupdate(void)
             else
                 healthValue = maxPossibleDmgValue;
 
-            BtlController_EmitHealthBarUpdate(B_COMM_TO_CONTROLLER, healthValue);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitHealthBarUpdate(B_COMM_FROM_SERVER, healthValue);
+            MarkBattlerForClientExec(gActiveBattler);
 
             if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER && gBattleMoveDamage > 0)
                 gBattleResults.playerMonWasDamaged = TRUE;
@@ -1845,7 +1845,7 @@ static void Cmd_datahpupdate(void)
 {
     u32 moveType;
 
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     // moveType will be used later to record for Counter/Mirror Coat whether this was physical or special damage.
@@ -1971,8 +1971,8 @@ static void Cmd_datahpupdate(void)
             gHitMarker &= ~HITMARKER_PASSIVE_HP_UPDATE;
 
             // Send updated HP
-            BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_HP_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].hp), &gBattleMons[gActiveBattler].hp);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_HP_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].hp), &gBattleMons[gActiveBattler].hp);
+            MarkBattlerForClientExec(gActiveBattler);
         }
     }
     else
@@ -1987,7 +1987,7 @@ static void Cmd_datahpupdate(void)
 
 static void Cmd_critmessage(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         if (gCritMultiplier == 2 && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT))
         {
@@ -2000,7 +2000,7 @@ static void Cmd_critmessage(void)
 
 static void Cmd_effectivenesssound(void)
 {
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     gActiveBattler = gBattlerTarget;
@@ -2009,12 +2009,12 @@ static void Cmd_effectivenesssound(void)
         switch (gMoveResultFlags & (u8)(~MOVE_RESULT_MISSED))
         {
         case MOVE_RESULT_SUPER_EFFECTIVE:
-            BtlController_EmitPlaySE(B_COMM_TO_CONTROLLER, SE_SUPER_EFFECTIVE);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitPlaySE(B_COMM_FROM_SERVER, SE_SUPER_EFFECTIVE);
+            MarkBattlerForClientExec(gActiveBattler);
             break;
         case MOVE_RESULT_NOT_VERY_EFFECTIVE:
-            BtlController_EmitPlaySE(B_COMM_TO_CONTROLLER, SE_NOT_EFFECTIVE);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitPlaySE(B_COMM_FROM_SERVER, SE_NOT_EFFECTIVE);
+            MarkBattlerForClientExec(gActiveBattler);
             break;
         case MOVE_RESULT_DOESNT_AFFECT_FOE:
         case MOVE_RESULT_FAILED:
@@ -2026,18 +2026,18 @@ static void Cmd_effectivenesssound(void)
         default:
             if (gMoveResultFlags & MOVE_RESULT_SUPER_EFFECTIVE)
             {
-                BtlController_EmitPlaySE(B_COMM_TO_CONTROLLER, SE_SUPER_EFFECTIVE);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitPlaySE(B_COMM_FROM_SERVER, SE_SUPER_EFFECTIVE);
+                MarkBattlerForClientExec(gActiveBattler);
             }
             else if (gMoveResultFlags & MOVE_RESULT_NOT_VERY_EFFECTIVE)
             {
-                BtlController_EmitPlaySE(B_COMM_TO_CONTROLLER, SE_NOT_EFFECTIVE);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitPlaySE(B_COMM_FROM_SERVER, SE_NOT_EFFECTIVE);
+                MarkBattlerForClientExec(gActiveBattler);
             }
             else if (!(gMoveResultFlags & (MOVE_RESULT_DOESNT_AFFECT_FOE | MOVE_RESULT_FAILED)))
             {
-                BtlController_EmitPlaySE(B_COMM_TO_CONTROLLER, SE_EFFECTIVE);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitPlaySE(B_COMM_FROM_SERVER, SE_EFFECTIVE);
+                MarkBattlerForClientExec(gActiveBattler);
             }
             break;
         }
@@ -2049,7 +2049,7 @@ static void Cmd_resultmessage(void)
 {
     u32 stringId = 0;
 
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     if (gMoveResultFlags & MOVE_RESULT_MISSED && (!(gMoveResultFlags & MOVE_RESULT_DOESNT_AFFECT_FOE) || gBattleCommunication[MISS_TYPE] > B_MSG_AVOIDED_ATK))
@@ -2136,7 +2136,7 @@ static void Cmd_resultmessage(void)
 
 static void Cmd_printstring(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         u16 var = T2_READ_16(gBattlescriptCurrInstr + 1);
         PrepareStringBattle(var, gBattlerAttacker);
@@ -2149,8 +2149,8 @@ static void Cmd_printselectionstring(void)
 {
     gActiveBattler = gBattlerAttacker;
 
-    BtlController_EmitPrintSelectionString(B_COMM_TO_CONTROLLER, T2_READ_16(gBattlescriptCurrInstr + 1));
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitPrintSelectionString(B_COMM_FROM_SERVER, T2_READ_16(gBattlescriptCurrInstr + 1));
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 3;
     gBattleCommunication[MSG_DISPLAY] = 1;
@@ -2158,7 +2158,7 @@ static void Cmd_printselectionstring(void)
 
 static void Cmd_waitmessage(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         if (!gBattleCommunication[MSG_DISPLAY])
         {
@@ -2179,7 +2179,7 @@ static void Cmd_waitmessage(void)
 
 static void Cmd_printfromtable(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         const u16 *ptr = (const u16 *) T1_READ_PTR(gBattlescriptCurrInstr + 1);
         ptr += gBattleCommunication[MULTISTRING_CHOOSER];
@@ -2193,14 +2193,14 @@ static void Cmd_printfromtable(void)
 
 static void Cmd_printselectionstringfromtable(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         const u16 *ptr = (const u16 *) T1_READ_PTR(gBattlescriptCurrInstr + 1);
         ptr += gBattleCommunication[MULTISTRING_CHOOSER];
 
         gActiveBattler = gBattlerAttacker;
-        BtlController_EmitPrintSelectionString(B_COMM_TO_CONTROLLER, *ptr);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitPrintSelectionString(B_COMM_FROM_SERVER, *ptr);
+        MarkBattlerForClientExec(gActiveBattler);
 
         gBattlescriptCurrInstr += 5;
         gBattleCommunication[MSG_DISPLAY] = 1;
@@ -2485,8 +2485,8 @@ void SetMoveEffect(bool8 primary, u8 certain)
             gBattlescriptCurrInstr = sMoveEffectBS_Ptrs[gBattleCommunication[MOVE_EFFECT_BYTE]];
 
             gActiveBattler = gEffectBattler;
-            BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gEffectBattler].status1), &gBattleMons[gEffectBattler].status1);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gEffectBattler].status1), &gBattleMons[gEffectBattler].status1);
+            MarkBattlerForClientExec(gActiveBattler);
 
             if (gHitMarker & HITMARKER_STATUS_ABILITY_EFFECT)
             {
@@ -2787,12 +2787,12 @@ void SetMoveEffect(bool8 primary, u8 certain)
                         gBattleMons[gBattlerTarget].item = ITEM_NONE;
 
                         gActiveBattler = gBattlerAttacker;
-                        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_HELDITEM_BATTLE, 0, sizeof(gLastUsedItem), &gLastUsedItem);
-                        MarkBattlerForControllerExec(gBattlerAttacker);
+                        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_HELDITEM_BATTLE, 0, sizeof(gLastUsedItem), &gLastUsedItem);
+                        MarkBattlerForClientExec(gBattlerAttacker);
 
                         gActiveBattler = gBattlerTarget;
-                        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_HELDITEM_BATTLE, 0, sizeof(gBattleMons[gBattlerTarget].item), &gBattleMons[gBattlerTarget].item);
-                        MarkBattlerForControllerExec(gBattlerTarget);
+                        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_HELDITEM_BATTLE, 0, sizeof(gBattleMons[gBattlerTarget].item), &gBattleMons[gBattlerTarget].item);
+                        MarkBattlerForClientExec(gBattlerTarget);
 
                         BattleScriptPush(gBattlescriptCurrInstr + 1);
                         gBattlescriptCurrInstr = BattleScript_ItemSteal;
@@ -2829,8 +2829,8 @@ void SetMoveEffect(bool8 primary, u8 certain)
                     gBattleMons[gBattlerTarget].status1 &= ~STATUS1_PARALYSIS;
 
                     gActiveBattler = gBattlerTarget;
-                    BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].status1), &gBattleMons[gActiveBattler].status1);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].status1), &gBattleMons[gActiveBattler].status1);
+                    MarkBattlerForClientExec(gActiveBattler);
 
                     BattleScriptPush(gBattlescriptCurrInstr + 1);
                     gBattlescriptCurrInstr = BattleScript_TargetPRLZHeal;
@@ -3036,8 +3036,8 @@ static void Cmd_tryfaintmon(void)
                 BattleScriptPush(gBattlescriptCurrInstr);
                 gBattlescriptCurrInstr = BattleScript_GrudgeTakesPP;
                 gActiveBattler = gBattlerAttacker;
-                BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, moveIndex + REQUEST_PPMOVE1_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].pp[moveIndex]), &gBattleMons[gActiveBattler].pp[moveIndex]);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, moveIndex + REQUEST_PPMOVE1_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].pp[moveIndex]), &gBattleMons[gActiveBattler].pp[moveIndex]);
+                MarkBattlerForClientExec(gActiveBattler);
 
                 PREPARE_MOVE_BUFFER(gBattleTextBuff1, gBattleMons[gBattlerAttacker].moves[moveIndex])
             }
@@ -3051,26 +3051,26 @@ static void Cmd_tryfaintmon(void)
 
 static void Cmd_dofaintanimation(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
-        BtlController_EmitFaintAnimation(B_COMM_TO_CONTROLLER);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitFaintAnimation(B_COMM_FROM_SERVER);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 2;
     }
 }
 
 static void Cmd_cleareffectsonfaint(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
 
         if (!(gBattleTypeFlags & BATTLE_TYPE_ARENA) || gBattleMons[gActiveBattler].hp == 0)
         {
             gBattleMons[gActiveBattler].status1 = 0;
-            BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].status1), &gBattleMons[gActiveBattler].status1);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].status1), &gBattleMons[gActiveBattler].status1);
+            MarkBattlerForClientExec(gActiveBattler);
         }
 
         FaintClearSetData(); // Effects like attractions, trapping, etc.
@@ -3333,7 +3333,7 @@ static void Cmd_getexp(void)
         }
         // fall through
     case 2: // set exp value to the poke in expgetter_id and print message
-        if (gBattleControllerExecFlags == 0)
+        if (gBattleClientExecFlags == 0)
         {
             item = GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_HELD_ITEM);
 
@@ -3425,9 +3425,9 @@ static void Cmd_getexp(void)
         }
         break;
     case 3: // Set stats and give exp
-        if (gBattleControllerExecFlags == 0)
+        if (gBattleClientExecFlags == 0)
         {
-            gBattleBufferB[gBattleStruct->expGetterBattlerId][0] = 0;
+            gBattleClientBuffer[gBattleStruct->expGetterBattlerId][0] = 0;
             if (GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_HP) && GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_LEVEL) != MAX_LEVEL)
             {
                 gBattleResources->beforeLvlUp->stats[STAT_HP]    = GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_MAX_HP);
@@ -3438,17 +3438,17 @@ static void Cmd_getexp(void)
                 gBattleResources->beforeLvlUp->stats[STAT_SPDEF] = GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_SPDEF);
 
                 gActiveBattler = gBattleStruct->expGetterBattlerId;
-                BtlController_EmitExpUpdate(B_COMM_TO_CONTROLLER, gBattleStruct->expGetterMonId, gBattleMoveDamage);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitExpUpdate(B_COMM_FROM_SERVER, gBattleStruct->expGetterMonId, gBattleMoveDamage);
+                MarkBattlerForClientExec(gActiveBattler);
             }
             gBattleScripting.getexpState++;
         }
         break;
     case 4: // lvl up if necessary
-        if (gBattleControllerExecFlags == 0)
+        if (gBattleClientExecFlags == 0)
         {
             gActiveBattler = gBattleStruct->expGetterBattlerId;
-            if (gBattleBufferB[gActiveBattler][0] == CONTROLLER_TWORETURNVALUES && gBattleBufferB[gActiveBattler][1] == RET_VALUE_LEVELED_UP)
+            if (gBattleClientBuffer[gActiveBattler][0] == CLIENT_SELECTION && gBattleClientBuffer[gActiveBattler][1] == RET_VALUE_LEVELED_UP)
             {
                 if (gBattleTypeFlags & BATTLE_TYPE_TRAINER && gBattlerPartyIndexes[gActiveBattler] == gBattleStruct->expGetterMonId)
                     HandleLowHpMusicChange(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], gActiveBattler);
@@ -3459,7 +3459,7 @@ static void Cmd_getexp(void)
                 BattleScriptPushCursor();
                 gLeveledUpInBattle |= gBitTable[gBattleStruct->expGetterMonId];
                 gBattlescriptCurrInstr = BattleScript_LevelUp;
-                gBattleMoveDamage = (gBattleBufferB[gActiveBattler][2] | (gBattleBufferB[gActiveBattler][3] << 8));
+                gBattleMoveDamage = (gBattleClientBuffer[gActiveBattler][2] | (gBattleClientBuffer[gActiveBattler][3] << 8));
                 AdjustFriendship(&gPlayerParty[gBattleStruct->expGetterMonId], FRIENDSHIP_EVENT_GROW_LEVEL);
 
                 // update battle mon structure after level up
@@ -3517,7 +3517,7 @@ static void Cmd_getexp(void)
         }
         break;
     case 6: // increment instruction
-        if (gBattleControllerExecFlags == 0)
+        if (gBattleClientExecFlags == 0)
         {
             // not sure why gf clears the item and ability here
             gBattleMons[gBattlerFainted].item = ITEM_NONE;
@@ -3536,7 +3536,7 @@ static void Cmd_checkteamslost(void)
     u16 HP_count = 0;
     s32 i;
 
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     // Get total HP for the player's party to determine if the player has lost
@@ -3913,7 +3913,7 @@ static void Cmd_bicword(void)
 
 static void Cmd_pause(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         u16 value = T2_READ_16(gBattlescriptCurrInstr + 1);
         if (++gPauseCounterBattle >= value)
@@ -3926,7 +3926,7 @@ static void Cmd_pause(void)
 
 static void Cmd_waitstate(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
         gBattlescriptCurrInstr++;
 }
 
@@ -3937,8 +3937,8 @@ static void Cmd_healthbar_update(void)
     else
         gActiveBattler = gBattlerAttacker;
 
-    BtlController_EmitHealthBarUpdate(B_COMM_TO_CONTROLLER, gBattleMoveDamage);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitHealthBarUpdate(B_COMM_FROM_SERVER, gBattleMoveDamage);
+    MarkBattlerForClientExec(gActiveBattler);
     gBattlescriptCurrInstr += 2;
 }
 
@@ -3969,7 +3969,7 @@ static void Cmd_end3(void)
     BattleScriptPop();
     if (gBattleResources->battleCallbackStack->size != 0)
         gBattleResources->battleCallbackStack->size--;
-    gBattleMainFunc = gBattleResources->battleCallbackStack->function[gBattleResources->battleCallbackStack->size];
+    gBattleServerFunc = gBattleResources->battleCallbackStack->function[gBattleResources->battleCallbackStack->size];
 }
 
 static void Cmd_call(void)
@@ -4012,8 +4012,8 @@ static void Cmd_playanimation(void)
      || gBattlescriptCurrInstr[2] == B_ANIM_SNATCH_MOVE
      || gBattlescriptCurrInstr[2] == B_ANIM_SUBSTITUTE_FADE)
     {
-        BtlController_EmitBattleAnimation(B_COMM_TO_CONTROLLER, gBattlescriptCurrInstr[2], *argumentPtr);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitBattleAnimation(B_COMM_FROM_SERVER, gBattlescriptCurrInstr[2], *argumentPtr);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 7;
     }
     else if (gHitMarker & HITMARKER_NO_ANIMATIONS)
@@ -4026,8 +4026,8 @@ static void Cmd_playanimation(void)
           || gBattlescriptCurrInstr[2] == B_ANIM_SANDSTORM_CONTINUES
           || gBattlescriptCurrInstr[2] == B_ANIM_HAIL_CONTINUES)
     {
-        BtlController_EmitBattleAnimation(B_COMM_TO_CONTROLLER, gBattlescriptCurrInstr[2], *argumentPtr);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitBattleAnimation(B_COMM_FROM_SERVER, gBattlescriptCurrInstr[2], *argumentPtr);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 7;
     }
     else if (gStatuses3[gActiveBattler] & STATUS3_SEMI_INVULNERABLE)
@@ -4036,8 +4036,8 @@ static void Cmd_playanimation(void)
     }
     else
     {
-        BtlController_EmitBattleAnimation(B_COMM_TO_CONTROLLER, gBattlescriptCurrInstr[2], *argumentPtr);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitBattleAnimation(B_COMM_FROM_SERVER, gBattlescriptCurrInstr[2], *argumentPtr);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 7;
     }
 }
@@ -4056,8 +4056,8 @@ static void Cmd_playanimation_var(void)
      || *animationIdPtr == B_ANIM_SNATCH_MOVE
      || *animationIdPtr == B_ANIM_SUBSTITUTE_FADE)
     {
-        BtlController_EmitBattleAnimation(B_COMM_TO_CONTROLLER, *animationIdPtr, *argumentPtr);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitBattleAnimation(B_COMM_FROM_SERVER, *animationIdPtr, *argumentPtr);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 10;
     }
     else if (gHitMarker & HITMARKER_NO_ANIMATIONS)
@@ -4069,8 +4069,8 @@ static void Cmd_playanimation_var(void)
           || *animationIdPtr == B_ANIM_SANDSTORM_CONTINUES
           || *animationIdPtr == B_ANIM_HAIL_CONTINUES)
     {
-        BtlController_EmitBattleAnimation(B_COMM_TO_CONTROLLER, *animationIdPtr, *argumentPtr);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitBattleAnimation(B_COMM_FROM_SERVER, *animationIdPtr, *argumentPtr);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 10;
     }
     else if (gStatuses3[gActiveBattler] & STATUS3_SEMI_INVULNERABLE)
@@ -4079,8 +4079,8 @@ static void Cmd_playanimation_var(void)
     }
     else
     {
-        BtlController_EmitBattleAnimation(B_COMM_TO_CONTROLLER, *animationIdPtr, *argumentPtr);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitBattleAnimation(B_COMM_FROM_SERVER, *animationIdPtr, *argumentPtr);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 10;
     }
 }
@@ -4195,8 +4195,8 @@ static void Cmd_playstatchangeanimation(void)
     }
     else if (changeableStatsCount != 0 && !gBattleScripting.statAnimPlayed)
     {
-        BtlController_EmitBattleAnimation(B_COMM_TO_CONTROLLER, B_ANIM_STATS_CHANGE, statAnimId);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitBattleAnimation(B_COMM_FROM_SERVER, B_ANIM_STATS_CHANGE, statAnimId);
+        MarkBattlerForClientExec(gActiveBattler);
         if (gBattlescriptCurrInstr[3] & STAT_CHANGE_MULTIPLE_STATS && changeableStatsCount > 1)
             gBattleScripting.statAnimPlayed = TRUE;
         gBattlescriptCurrInstr += 4;
@@ -4264,8 +4264,8 @@ static void Cmd_moveend(void)
             {
                 gBattleMons[gBattlerTarget].status1 &= ~STATUS1_FREEZE;
                 gActiveBattler = gBattlerTarget;
-                BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gBattlerTarget].status1), &gBattleMons[gBattlerTarget].status1);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gBattlerTarget].status1), &gBattleMons[gBattlerTarget].status1);
+                MarkBattlerForClientExec(gActiveBattler);
                 BattleScriptPushCursor();
                 gBattlescriptCurrInstr = BattleScript_DefrostedViaFireMove;
                 effect = TRUE;
@@ -4343,8 +4343,8 @@ static void Cmd_moveend(void)
                 && gHitMarker & HITMARKER_NO_ANIMATIONS)
             {
                 gActiveBattler = gBattlerAttacker;
-                BtlController_EmitSpriteInvisibility(B_COMM_TO_CONTROLLER, TRUE);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitSpriteInvisibility(B_COMM_FROM_SERVER, TRUE);
+                MarkBattlerForClientExec(gActiveBattler);
                 gBattleScripting.moveendState++;
                 return;
             }
@@ -4356,8 +4356,8 @@ static void Cmd_moveend(void)
                 || WasUnableToUseMove(gBattlerAttacker))
             {
                 gActiveBattler = gBattlerAttacker;
-                BtlController_EmitSpriteInvisibility(B_COMM_TO_CONTROLLER, FALSE);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitSpriteInvisibility(B_COMM_FROM_SERVER, FALSE);
+                MarkBattlerForClientExec(gActiveBattler);
                 gStatuses3[gBattlerAttacker] &= ~STATUS3_SEMI_INVULNERABLE;
                 gSpecialStatuses[gBattlerAttacker].restoredBattlerSprite = 1;
                 gBattleScripting.moveendState++;
@@ -4370,8 +4370,8 @@ static void Cmd_moveend(void)
                 && !(gStatuses3[gBattlerTarget] & STATUS3_SEMI_INVULNERABLE))
             {
                 gActiveBattler = gBattlerTarget;
-                BtlController_EmitSpriteInvisibility(B_COMM_TO_CONTROLLER, FALSE);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitSpriteInvisibility(B_COMM_FROM_SERVER, FALSE);
+                MarkBattlerForClientExec(gActiveBattler);
                 gStatuses3[gBattlerTarget] &= ~STATUS3_SEMI_INVULNERABLE;
                 gBattleScripting.moveendState++;
                 return;
@@ -4597,23 +4597,23 @@ static void Cmd_returnatktoball(void)
     gActiveBattler = gBattlerAttacker;
     if (!(gHitMarker & HITMARKER_FAINTED(gActiveBattler)))
     {
-        BtlController_EmitReturnMonToBall(B_COMM_TO_CONTROLLER, FALSE);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitReturnMonToBall(B_COMM_FROM_SERVER, FALSE);
+        MarkBattlerForClientExec(gActiveBattler);
     }
     gBattlescriptCurrInstr++;
 }
 
 static void Cmd_getswitchedmondata(void)
 {
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
 
     gBattlerPartyIndexes[gActiveBattler] = *(gBattleStruct->monToSwitchIntoId + gActiveBattler);
 
-    BtlController_EmitGetMonData(B_COMM_TO_CONTROLLER, REQUEST_ALL_BATTLE, gBitTable[gBattlerPartyIndexes[gActiveBattler]]);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitGetMonData(B_COMM_FROM_SERVER, REQUEST_ALL_BATTLE, gBitTable[gBattlerPartyIndexes[gActiveBattler]]);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 2;
 }
@@ -4624,7 +4624,7 @@ static void Cmd_switchindataupdate(void)
     s32 i;
     u8 *monData;
 
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
@@ -4632,7 +4632,7 @@ static void Cmd_switchindataupdate(void)
     monData = (u8 *)(&gBattleMons[gActiveBattler]);
 
     for (i = 0; i < sizeof(struct BattlePokemon); i++)
-        monData[i] = gBattleBufferB[gActiveBattler][4 + i];
+        monData[i] = gBattleClientBuffer[gActiveBattler][4 + i];
 
     gBattleMons[gActiveBattler].types[0] = gSpeciesInfo[gBattleMons[gActiveBattler].species].types[0];
     gBattleMons[gActiveBattler].types[1] = gSpeciesInfo[gBattleMons[gActiveBattler].species].types[1];
@@ -4673,7 +4673,7 @@ static void Cmd_switchindataupdate(void)
 
 static void Cmd_switchinanim(void)
 {
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
@@ -4688,8 +4688,8 @@ static void Cmd_switchinanim(void)
 
     gAbsentBattlerFlags &= ~(gBitTable[gActiveBattler]);
 
-    BtlController_EmitSwitchInAnim(B_COMM_TO_CONTROLLER, gBattlerPartyIndexes[gActiveBattler], gBattlescriptCurrInstr[2]);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitSwitchInAnim(B_COMM_FROM_SERVER, gBattlerPartyIndexes[gActiveBattler], gBattlescriptCurrInstr[2]);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 3;
 
@@ -4856,10 +4856,10 @@ static void ChooseMonToSendOut(u8 slotId)
 {
     *(gBattleStruct->battlerPartyIndexes + gActiveBattler) = gBattlerPartyIndexes[gActiveBattler];
     *(gBattleStruct->monToSwitchIntoId + gActiveBattler) = PARTY_SIZE;
-    gBattleStruct->field_93 &= ~(gBitTable[gActiveBattler]);
+    gBattleStruct->switchInRecorded &= ~(gBitTable[gActiveBattler]);
 
-    BtlController_EmitChoosePokemon(B_COMM_TO_CONTROLLER, PARTY_ACTION_SEND_OUT, slotId, ABILITY_NONE, gBattleStruct->battlerPartyOrders[gActiveBattler]);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitChoosePokemon(B_COMM_FROM_SERVER, PARTY_ACTION_SEND_OUT, slotId, ABILITY_NONE, gBattleStruct->battlerPartyOrders[gActiveBattler]);
+    MarkBattlerForClientExec(gActiveBattler);
 }
 
 static void Cmd_openpartyscreen(void)
@@ -4885,8 +4885,8 @@ static void Cmd_openpartyscreen(void)
                     {
                         gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                         gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                        BtlController_EmitLinkStandbyMsg(B_COMM_TO_CONTROLLER, LINK_STANDBY_MSG_ONLY, FALSE);
-                        MarkBattlerForControllerExec(gActiveBattler);
+                        BtlClient_EmitLinkStandbyMsg(B_COMM_FROM_SERVER, LINK_STANDBY_MSG_ONLY, FALSE);
+                        MarkBattlerForClientExec(gActiveBattler);
                     }
                     else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
                     {
@@ -4896,8 +4896,8 @@ static void Cmd_openpartyscreen(void)
                 }
                 else
                 {
-                    BtlController_EmitLinkStandbyMsg(B_COMM_TO_CONTROLLER, LINK_STANDBY_MSG_ONLY, FALSE);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitLinkStandbyMsg(B_COMM_FROM_SERVER, LINK_STANDBY_MSG_ONLY, FALSE);
+                    MarkBattlerForClientExec(gActiveBattler);
                 }
             }
         }
@@ -4914,8 +4914,8 @@ static void Cmd_openpartyscreen(void)
                 {
                     gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                     gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                    BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitHideHealthbox(B_COMM_FROM_SERVER);
+                    MarkBattlerForClientExec(gActiveBattler);
                 }
                 else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
                 {
@@ -4924,8 +4924,8 @@ static void Cmd_openpartyscreen(void)
                 }
                 else
                 {
-                    BtlController_EmitLinkStandbyMsg(B_COMM_TO_CONTROLLER, LINK_STANDBY_MSG_ONLY, FALSE);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitLinkStandbyMsg(B_COMM_FROM_SERVER, LINK_STANDBY_MSG_ONLY, FALSE);
+                    MarkBattlerForClientExec(gActiveBattler);
                     flags |= 1;
                 }
             }
@@ -4936,8 +4936,8 @@ static void Cmd_openpartyscreen(void)
                 {
                     gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                     gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                    BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitHideHealthbox(B_COMM_FROM_SERVER);
+                    MarkBattlerForClientExec(gActiveBattler);
                 }
                 else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
                 {
@@ -4946,8 +4946,8 @@ static void Cmd_openpartyscreen(void)
                 }
                 else if (!(flags & 1))
                 {
-                    BtlController_EmitLinkStandbyMsg(B_COMM_TO_CONTROLLER, LINK_STANDBY_MSG_ONLY, FALSE);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitLinkStandbyMsg(B_COMM_FROM_SERVER, LINK_STANDBY_MSG_ONLY, FALSE);
+                    MarkBattlerForClientExec(gActiveBattler);
                 }
             }
             if (gBitTable[1] & hitmarkerFaintBits)
@@ -4957,8 +4957,8 @@ static void Cmd_openpartyscreen(void)
                 {
                     gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                     gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                    BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitHideHealthbox(B_COMM_FROM_SERVER);
+                    MarkBattlerForClientExec(gActiveBattler);
                 }
                 else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
                 {
@@ -4967,8 +4967,8 @@ static void Cmd_openpartyscreen(void)
                 }
                 else
                 {
-                    BtlController_EmitLinkStandbyMsg(B_COMM_TO_CONTROLLER, LINK_STANDBY_MSG_ONLY, FALSE);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitLinkStandbyMsg(B_COMM_FROM_SERVER, LINK_STANDBY_MSG_ONLY, FALSE);
+                    MarkBattlerForClientExec(gActiveBattler);
                     flags |= 2;
                 }
             }
@@ -4979,8 +4979,8 @@ static void Cmd_openpartyscreen(void)
                 {
                     gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                     gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                    BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitHideHealthbox(B_COMM_FROM_SERVER);
+                    MarkBattlerForClientExec(gActiveBattler);
                 }
                 else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
                 {
@@ -4989,8 +4989,8 @@ static void Cmd_openpartyscreen(void)
                 }
                 else if (!(flags & 2))
                 {
-                    BtlController_EmitLinkStandbyMsg(B_COMM_TO_CONTROLLER, LINK_STANDBY_MSG_ONLY, FALSE);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitLinkStandbyMsg(B_COMM_FROM_SERVER, LINK_STANDBY_MSG_ONLY, FALSE);
+                    MarkBattlerForClientExec(gActiveBattler);
                 }
             }
 
@@ -5005,8 +5005,8 @@ static void Cmd_openpartyscreen(void)
                     else
                         gActiveBattler = 0;
 
-                    BtlController_EmitLinkStandbyMsg(B_COMM_TO_CONTROLLER, LINK_STANDBY_MSG_ONLY, FALSE);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitLinkStandbyMsg(B_COMM_FROM_SERVER, LINK_STANDBY_MSG_ONLY, FALSE);
+                    MarkBattlerForClientExec(gActiveBattler);
                 }
 
             }
@@ -5021,8 +5021,8 @@ static void Cmd_openpartyscreen(void)
                     else
                         gActiveBattler = 1;
 
-                    BtlController_EmitLinkStandbyMsg(B_COMM_TO_CONTROLLER, LINK_STANDBY_MSG_ONLY, FALSE);
-                    MarkBattlerForControllerExec(gActiveBattler);
+                    BtlClient_EmitLinkStandbyMsg(B_COMM_FROM_SERVER, LINK_STANDBY_MSG_ONLY, FALSE);
+                    MarkBattlerForClientExec(gActiveBattler);
                 }
             }
         }
@@ -5038,12 +5038,12 @@ static void Cmd_openpartyscreen(void)
                 if (gBitTable[2] & hitmarkerFaintBits && gBitTable[0] & hitmarkerFaintBits)
                 {
                     gActiveBattler = 2;
-                    if (HasNoMonsToSwitch(gActiveBattler, gBattleBufferB[0][1], PARTY_SIZE))
+                    if (HasNoMonsToSwitch(gActiveBattler, gBattleClientBuffer[0][1], PARTY_SIZE))
                     {
                         gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                         gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                        BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
-                        MarkBattlerForControllerExec(gActiveBattler);
+                        BtlClient_EmitHideHealthbox(B_COMM_FROM_SERVER);
+                        MarkBattlerForClientExec(gActiveBattler);
                     }
                     else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
                     {
@@ -5054,12 +5054,12 @@ static void Cmd_openpartyscreen(void)
                 if (gBitTable[3] & hitmarkerFaintBits && hitmarkerFaintBits & gBitTable[1])
                 {
                     gActiveBattler = 3;
-                    if (HasNoMonsToSwitch(gActiveBattler, gBattleBufferB[1][1], PARTY_SIZE))
+                    if (HasNoMonsToSwitch(gActiveBattler, gBattleClientBuffer[1][1], PARTY_SIZE))
                     {
                         gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                         gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                        BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
-                        MarkBattlerForControllerExec(gActiveBattler);
+                        BtlClient_EmitHideHealthbox(B_COMM_FROM_SERVER);
+                        MarkBattlerForClientExec(gActiveBattler);
                     }
                     else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
                     {
@@ -5115,10 +5115,10 @@ static void Cmd_openpartyscreen(void)
             gActiveBattler = battler;
             *(gBattleStruct->battlerPartyIndexes + gActiveBattler) = gBattlerPartyIndexes[gActiveBattler];
             *(gBattleStruct->monToSwitchIntoId + gActiveBattler) = PARTY_SIZE;
-            gBattleStruct->field_93 &= ~(gBitTable[gActiveBattler]);
+            gBattleStruct->switchInRecorded &= ~(gBitTable[gActiveBattler]);
 
-            BtlController_EmitChoosePokemon(B_COMM_TO_CONTROLLER, hitmarkerFaintBits, *(gBattleStruct->monToSwitchIntoId + BATTLE_PARTNER(gActiveBattler)), ABILITY_NONE, gBattleStruct->battlerPartyOrders[gActiveBattler]);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitChoosePokemon(B_COMM_FROM_SERVER, hitmarkerFaintBits, *(gBattleStruct->monToSwitchIntoId + BATTLE_PARTNER(gActiveBattler)), ABILITY_NONE, gBattleStruct->battlerPartyOrders[gActiveBattler]);
+            MarkBattlerForClientExec(gActiveBattler);
 
             gBattlescriptCurrInstr += 6;
 
@@ -5131,8 +5131,8 @@ static void Cmd_openpartyscreen(void)
                 {
                     if (gActiveBattler != battler)
                     {
-                        BtlController_EmitLinkStandbyMsg(B_COMM_TO_CONTROLLER, LINK_STANDBY_MSG_ONLY, FALSE);
-                        MarkBattlerForControllerExec(gActiveBattler);
+                        BtlClient_EmitLinkStandbyMsg(B_COMM_FROM_SERVER, LINK_STANDBY_MSG_ONLY, FALSE);
+                        MarkBattlerForClientExec(gActiveBattler);
                     }
                 }
             }
@@ -5142,8 +5142,8 @@ static void Cmd_openpartyscreen(void)
                 if (gAbsentBattlerFlags & gBitTable[gActiveBattler])
                     gActiveBattler ^= BIT_FLANK;
 
-                BtlController_EmitLinkStandbyMsg(B_COMM_TO_CONTROLLER, LINK_STANDBY_MSG_ONLY, FALSE);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitLinkStandbyMsg(B_COMM_FROM_SERVER, LINK_STANDBY_MSG_ONLY, FALSE);
+                MarkBattlerForClientExec(gActiveBattler);
             }
         }
     }
@@ -5152,7 +5152,7 @@ static void Cmd_openpartyscreen(void)
 static void Cmd_switchhandleorder(void)
 {
     s32 i;
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
@@ -5162,13 +5162,13 @@ static void Cmd_switchhandleorder(void)
     case 0:
         for (i = 0; i < gBattlersCount; i++)
         {
-            if (gBattleBufferB[i][0] == CONTROLLER_CHOSENMONRETURNVALUE)
+            if (gBattleClientBuffer[i][0] == CLIENT_CHOSENMON)
             {
-                *(gBattleStruct->monToSwitchIntoId + i) = gBattleBufferB[i][1];
-                if (!(gBattleStruct->field_93 & gBitTable[i]))
+                *(gBattleStruct->monToSwitchIntoId + i) = gBattleClientBuffer[i][1];
+                if (!(gBattleStruct->switchInRecorded & gBitTable[i]))
                 {
-                    RecordedBattle_SetBattlerAction(i, gBattleBufferB[i][1]);
-                    gBattleStruct->field_93 |= gBitTable[i];
+                    RecordedBattle_SetBattlerAction(i, gBattleClientBuffer[i][1]);
+                    gBattleStruct->switchInRecorded |= gBitTable[i];
                 }
             }
         }
@@ -5178,25 +5178,25 @@ static void Cmd_switchhandleorder(void)
             SwitchPartyOrder(gActiveBattler);
         break;
     case 2:
-        if (!(gBattleStruct->field_93 & gBitTable[gActiveBattler]))
+        if (!(gBattleStruct->switchInRecorded & gBitTable[gActiveBattler]))
         {
-            RecordedBattle_SetBattlerAction(gActiveBattler, gBattleBufferB[gActiveBattler][1]);
-            gBattleStruct->field_93 |= gBitTable[gActiveBattler];
+            RecordedBattle_SetBattlerAction(gActiveBattler, gBattleClientBuffer[gActiveBattler][1]);
+            gBattleStruct->switchInRecorded |= gBitTable[gActiveBattler];
         }
         // fall through
     case 3:
-        gBattleCommunication[0] = gBattleBufferB[gActiveBattler][1];
-        *(gBattleStruct->monToSwitchIntoId + gActiveBattler) = gBattleBufferB[gActiveBattler][1];
+        gBattleCommunication[0] = gBattleClientBuffer[gActiveBattler][1];
+        *(gBattleStruct->monToSwitchIntoId + gActiveBattler) = gBattleClientBuffer[gActiveBattler][1];
 
         if (gBattleTypeFlags & BATTLE_TYPE_LINK && gBattleTypeFlags & BATTLE_TYPE_MULTI)
         {
             *(gActiveBattler * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 0) &= 0xF;
-            *(gActiveBattler * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 0) |= (gBattleBufferB[gActiveBattler][2] & 0xF0);
-            *(gActiveBattler * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 1) = gBattleBufferB[gActiveBattler][3];
+            *(gActiveBattler * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 0) |= (gBattleClientBuffer[gActiveBattler][2] & 0xF0);
+            *(gActiveBattler * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 1) = gBattleClientBuffer[gActiveBattler][3];
 
             *((BATTLE_PARTNER(gActiveBattler)) * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 0) &= (0xF0);
-            *((BATTLE_PARTNER(gActiveBattler)) * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 0) |= (gBattleBufferB[gActiveBattler][2] & 0xF0) >> 4;
-            *((BATTLE_PARTNER(gActiveBattler)) * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 2) = gBattleBufferB[gActiveBattler][3];
+            *((BATTLE_PARTNER(gActiveBattler)) * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 0) |= (gBattleClientBuffer[gActiveBattler][2] & 0xF0) >> 4;
+            *((BATTLE_PARTNER(gActiveBattler)) * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 2) = gBattleClientBuffer[gActiveBattler][3];
         }
         else if (gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER)
         {
@@ -5208,7 +5208,7 @@ static void Cmd_switchhandleorder(void)
         }
 
         PREPARE_SPECIES_BUFFER(gBattleTextBuff1, gBattleMons[gBattlerAttacker].species)
-        PREPARE_MON_NICK_BUFFER(gBattleTextBuff2, gActiveBattler, gBattleBufferB[gActiveBattler][1])
+        PREPARE_MON_NICK_BUFFER(gBattleTextBuff2, gActiveBattler, gBattleClientBuffer[gActiveBattler][1])
 
         break;
     }
@@ -5301,8 +5301,8 @@ static void Cmd_switchineffects(void)
 static void Cmd_trainerslidein(void)
 {
     gActiveBattler = GetBattlerAtPosition(gBattlescriptCurrInstr[1]);
-    BtlController_EmitTrainerSlide(B_COMM_TO_CONTROLLER);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitTrainerSlide(B_COMM_FROM_SERVER);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 2;
 }
@@ -5310,8 +5310,8 @@ static void Cmd_trainerslidein(void)
 static void Cmd_playse(void)
 {
     gActiveBattler = gBattlerAttacker;
-    BtlController_EmitPlaySE(B_COMM_TO_CONTROLLER, T2_READ_16(gBattlescriptCurrInstr + 1));
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitPlaySE(B_COMM_FROM_SERVER, T2_READ_16(gBattlescriptCurrInstr + 1));
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 3;
 }
@@ -5319,8 +5319,8 @@ static void Cmd_playse(void)
 static void Cmd_fanfare(void)
 {
     gActiveBattler = gBattlerAttacker;
-    BtlController_EmitPlayFanfareOrBGM(B_COMM_TO_CONTROLLER, T2_READ_16(gBattlescriptCurrInstr + 1), FALSE);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitPlayFanfareOrBGM(B_COMM_FROM_SERVER, T2_READ_16(gBattlescriptCurrInstr + 1), FALSE);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 3;
 }
@@ -5328,8 +5328,8 @@ static void Cmd_fanfare(void)
 static void Cmd_playfaintcry(void)
 {
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
-    BtlController_EmitFaintingCry(B_COMM_TO_CONTROLLER);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitFaintingCry(B_COMM_FROM_SERVER);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 2;
 }
@@ -5337,8 +5337,8 @@ static void Cmd_playfaintcry(void)
 static void Cmd_endlinkbattle(void)
 {
     gActiveBattler = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
-    BtlController_EmitEndLinkBattle(B_COMM_TO_CONTROLLER, gBattleOutcome);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitEndLinkBattle(B_COMM_FROM_SERVER, gBattleOutcome);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 1;
 }
@@ -5346,8 +5346,8 @@ static void Cmd_endlinkbattle(void)
 static void Cmd_returntoball(void)
 {
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
-    BtlController_EmitReturnMonToBall(B_COMM_TO_CONTROLLER, TRUE);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitReturnMonToBall(B_COMM_FROM_SERVER, TRUE);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 2;
 }
@@ -5500,7 +5500,7 @@ static void Cmd_yesnoboxlearnmove(void)
         gBattlescriptCurrInstr += 5;
         break;
     case 6:
-        if (gBattleControllerExecFlags == 0)
+        if (gBattleClientExecFlags == 0)
         {
             gBattleScripting.learnMoveState = 2;
         }
@@ -5565,8 +5565,8 @@ static void Cmd_hitanimation(void)
     }
     else if (!(gHitMarker & HITMARKER_IGNORE_SUBSTITUTE) || !(gBattleMons[gActiveBattler].status2 & STATUS2_SUBSTITUTE) || gDisableStructs[gActiveBattler].substituteHP == 0)
     {
-        BtlController_EmitHitAnimation(B_COMM_TO_CONTROLLER);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitHitAnimation(B_COMM_FROM_SERVER);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 2;
     }
     else
@@ -5652,15 +5652,15 @@ static void Cmd_updatebattlermoves(void)
     switch (gBattleCommunication[0])
     {
     case 0:
-        BtlController_EmitGetMonData(B_COMM_TO_CONTROLLER, REQUEST_ALL_BATTLE, 0);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitGetMonData(B_COMM_FROM_SERVER, REQUEST_ALL_BATTLE, 0);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattleCommunication[0]++;
         break;
     case 1:
-         if (gBattleControllerExecFlags == 0)
+         if (gBattleClientExecFlags == 0)
          {
             s32 i;
-            struct BattlePokemon *bufferPoke = (struct BattlePokemon *) &gBattleBufferB[gActiveBattler][4];
+            struct BattlePokemon *bufferPoke = (struct BattlePokemon *) &gBattleClientBuffer[gActiveBattler][4];
             for (i = 0; i < MAX_MON_MOVES; i++)
             {
                 gBattleMons[gActiveBattler].moves[i] = bufferPoke->moves[i];
@@ -5700,7 +5700,7 @@ static void Cmd_drawpartystatussummary(void)
     struct Pokemon *party;
     struct HpAndStatus hpStatuses[PARTY_SIZE];
 
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
@@ -5725,8 +5725,8 @@ static void Cmd_drawpartystatussummary(void)
         }
     }
 
-    BtlController_EmitDrawPartyStatusSummary(B_COMM_TO_CONTROLLER, hpStatuses, 1);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitDrawPartyStatusSummary(B_COMM_FROM_SERVER, hpStatuses, 1);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 2;
 }
@@ -5734,8 +5734,8 @@ static void Cmd_drawpartystatussummary(void)
 static void Cmd_hidepartystatussummary(void)
 {
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
-    BtlController_EmitHidePartyStatusSummary(B_COMM_TO_CONTROLLER);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitHidePartyStatusSummary(B_COMM_FROM_SERVER);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 2;
 }
@@ -5752,15 +5752,15 @@ static void Cmd_jumptocalledmove(void)
 
 static void Cmd_statusanimation(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
         if (!(gStatuses3[gActiveBattler] & STATUS3_SEMI_INVULNERABLE)
             && gDisableStructs[gActiveBattler].substituteHP == 0
             && !(gHitMarker & HITMARKER_NO_ANIMATIONS))
         {
-            BtlController_EmitStatusAnimation(B_COMM_TO_CONTROLLER, FALSE, gBattleMons[gActiveBattler].status1);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitStatusAnimation(B_COMM_FROM_SERVER, FALSE, gBattleMons[gActiveBattler].status1);
+            MarkBattlerForClientExec(gActiveBattler);
         }
         gBattlescriptCurrInstr += 2;
     }
@@ -5770,7 +5770,7 @@ static void Cmd_status2animation(void)
 {
     u32 wantedToAnimate;
 
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
         wantedToAnimate = T1_READ_32(gBattlescriptCurrInstr + 2);
@@ -5778,8 +5778,8 @@ static void Cmd_status2animation(void)
             && gDisableStructs[gActiveBattler].substituteHP == 0
             && !(gHitMarker & HITMARKER_NO_ANIMATIONS))
         {
-            BtlController_EmitStatusAnimation(B_COMM_TO_CONTROLLER, TRUE, gBattleMons[gActiveBattler].status2 & wantedToAnimate);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitStatusAnimation(B_COMM_FROM_SERVER, TRUE, gBattleMons[gActiveBattler].status2 & wantedToAnimate);
+            MarkBattlerForClientExec(gActiveBattler);
         }
         gBattlescriptCurrInstr += 6;
     }
@@ -5789,7 +5789,7 @@ static void Cmd_chosenstatusanimation(void)
 {
     u32 wantedStatus;
 
-    if (gBattleControllerExecFlags == 0)
+    if (gBattleClientExecFlags == 0)
     {
         gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
         wantedStatus = T1_READ_32(gBattlescriptCurrInstr + 3);
@@ -5797,8 +5797,8 @@ static void Cmd_chosenstatusanimation(void)
             && gDisableStructs[gActiveBattler].substituteHP == 0
             && !(gHitMarker & HITMARKER_NO_ANIMATIONS))
         {
-            BtlController_EmitStatusAnimation(B_COMM_TO_CONTROLLER, gBattlescriptCurrInstr[2], wantedStatus);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitStatusAnimation(B_COMM_FROM_SERVER, gBattlescriptCurrInstr[2], wantedStatus);
+            MarkBattlerForClientExec(gActiveBattler);
         }
         gBattlescriptCurrInstr += 7;
     }
@@ -5908,8 +5908,8 @@ static void Cmd_removeitem(void)
     *usedHeldItem = gBattleMons[gActiveBattler].item;
     gBattleMons[gActiveBattler].item = ITEM_NONE;
 
-    BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_HELDITEM_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].item), &gBattleMons[gActiveBattler].item);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_HELDITEM_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].item), &gBattleMons[gActiveBattler].item);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 2;
 }
@@ -6217,8 +6217,8 @@ static void Cmd_setatktoplayer0(void)
 static void Cmd_makevisible(void)
 {
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
-    BtlController_EmitSpriteInvisibility(B_COMM_TO_CONTROLLER, FALSE);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitSpriteInvisibility(B_COMM_FROM_SERVER, FALSE);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 2;
 }
@@ -6431,8 +6431,8 @@ static void Cmd_various(void)
         gDisableStructs[1].truantSwitchInHack = 1;
         break;
     case VARIOUS_EMIT_YESNOBOX:
-        BtlController_EmitYesNoBox(B_COMM_TO_CONTROLLER);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitYesNoBox(B_COMM_FROM_SERVER);
+        MarkBattlerForClientExec(gActiveBattler);
         break;
     case VARIOUS_DRAW_ARENA_REF_TEXT_BOX:
         DrawArenaRefereeTextBox();
@@ -6456,8 +6456,8 @@ static void Cmd_various(void)
         gActiveBattler = 1;
         if (gBattleMons[gActiveBattler].hp != 0)
         {
-            BtlController_EmitReturnMonToBall(B_COMM_TO_CONTROLLER, FALSE);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitReturnMonToBall(B_COMM_FROM_SERVER, FALSE);
+            MarkBattlerForClientExec(gActiveBattler);
         }
         break;
     case VARIOUS_RETURN_OPPONENT_MON2:
@@ -6466,8 +6466,8 @@ static void Cmd_various(void)
             gActiveBattler = 3;
             if (gBattleMons[gActiveBattler].hp != 0)
             {
-                BtlController_EmitReturnMonToBall(B_COMM_TO_CONTROLLER, FALSE);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitReturnMonToBall(B_COMM_FROM_SERVER, FALSE);
+                MarkBattlerForClientExec(gActiveBattler);
             }
         }
         break;
@@ -6491,8 +6491,8 @@ static void Cmd_various(void)
             gBattleOutcome = B_OUTCOME_MON_TELEPORTED;
         break;
     case VARIOUS_PLAY_TRAINER_DEFEATED_MUSIC:
-        BtlController_EmitPlayFanfareOrBGM(B_COMM_TO_CONTROLLER, MUS_VICTORY_TRAINER, TRUE);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitPlayFanfareOrBGM(B_COMM_FROM_SERVER, MUS_VICTORY_TRAINER, TRUE);
+        MarkBattlerForClientExec(gActiveBattler);
         break;
     }
 
@@ -6537,7 +6537,7 @@ static void Cmd_setprotectlike(void)
 
 static void Cmd_tryexplosion(void)
 {
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     // Explosion can only fail if any battler has Damp
@@ -6552,8 +6552,8 @@ static void Cmd_tryexplosion(void)
         // Success, no battlers with Damp. Drop user's HP bar to 0
         gActiveBattler = gBattlerAttacker;
         gBattleMoveDamage = gBattleMons[gActiveBattler].hp;
-        BtlController_EmitHealthBarUpdate(B_COMM_TO_CONTROLLER, INSTANT_HP_BAR_DROP);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitHealthBarUpdate(B_COMM_FROM_SERVER, INSTANT_HP_BAR_DROP);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr++;
 
         // Find first target
@@ -6576,13 +6576,13 @@ static void Cmd_tryexplosion(void)
 
 static void Cmd_setatkhptozero(void)
 {
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     gActiveBattler = gBattlerAttacker;
     gBattleMons[gActiveBattler].hp = 0;
-    BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_HP_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].hp), &gBattleMons[gActiveBattler].hp);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_HP_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].hp), &gBattleMons[gActiveBattler].hp);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr++;
 }
@@ -6777,8 +6777,8 @@ static void Cmd_trysetrest(void)
             gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_REST;
 
         gBattleMons[gBattlerTarget].status1 = STATUS1_SLEEP_TURN(3);
-        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].status1), &gBattleMons[gActiveBattler].status1);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].status1), &gBattleMons[gActiveBattler].status1);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 5;
     }
 }
@@ -7698,14 +7698,14 @@ static void Cmd_tryinfatuating(void)
 
 static void Cmd_updatestatusicon(void)
 {
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     if (gBattlescriptCurrInstr[1] != BS_ATTACKER_WITH_PARTNER)
     {
         gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
-        BtlController_EmitStatusIconUpdate(B_COMM_TO_CONTROLLER, gBattleMons[gActiveBattler].status1, gBattleMons[gActiveBattler].status2);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitStatusIconUpdate(B_COMM_FROM_SERVER, gBattleMons[gActiveBattler].status1, gBattleMons[gActiveBattler].status2);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 2;
     }
     else
@@ -7713,16 +7713,16 @@ static void Cmd_updatestatusicon(void)
         gActiveBattler = gBattlerAttacker;
         if (!(gAbsentBattlerFlags & gBitTable[gActiveBattler]))
         {
-            BtlController_EmitStatusIconUpdate(B_COMM_TO_CONTROLLER, gBattleMons[gActiveBattler].status1, gBattleMons[gActiveBattler].status2);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitStatusIconUpdate(B_COMM_FROM_SERVER, gBattleMons[gActiveBattler].status1, gBattleMons[gActiveBattler].status2);
+            MarkBattlerForClientExec(gActiveBattler);
         }
         if ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
         {
             gActiveBattler = GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gBattlerAttacker)));
             if (!(gAbsentBattlerFlags & gBitTable[gActiveBattler]))
             {
-                BtlController_EmitStatusIconUpdate(B_COMM_TO_CONTROLLER, gBattleMons[gActiveBattler].status1, gBattleMons[gActiveBattler].status2);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitStatusIconUpdate(B_COMM_FROM_SERVER, gBattleMons[gActiveBattler].status1, gBattleMons[gActiveBattler].status2);
+                MarkBattlerForClientExec(gActiveBattler);
             }
         }
         gBattlescriptCurrInstr += 2;
@@ -7799,8 +7799,8 @@ static void Cmd_transformdataexecution(void)
         }
 
         gActiveBattler = gBattlerAttacker;
-        BtlController_EmitResetActionMoveSelection(B_COMM_TO_CONTROLLER, RESET_MOVE_SELECTION);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitResetActionMoveSelection(B_COMM_FROM_SERVER, RESET_MOVE_SELECTION);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_TRANSFORMED;
     }
 }
@@ -8179,8 +8179,8 @@ static void Cmd_copymovepermanently(void)
             }
             movePPData.ppBonuses = gBattleMons[gBattlerAttacker].ppBonuses;
 
-            BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_MOVES_PP_BATTLE, 0, sizeof(movePPData), &movePPData);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_MOVES_PP_BATTLE, 0, sizeof(movePPData), &movePPData);
+            MarkBattlerForClientExec(gActiveBattler);
 
             PREPARE_MOVE_BUFFER(gBattleTextBuff1, gLastPrintedMoves[gBattlerTarget])
 
@@ -8347,8 +8347,8 @@ static void Cmd_tryspiteppreduce(void)
             if (!(gDisableStructs[gActiveBattler].mimickedMoves & gBitTable[i])
                 && !(gBattleMons[gActiveBattler].status2 & STATUS2_TRANSFORMED))
             {
-                BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_PPMOVE1_BATTLE + i, 0, sizeof(gBattleMons[gActiveBattler].pp[i]), &gBattleMons[gActiveBattler].pp[i]);
-                MarkBattlerForControllerExec(gActiveBattler);
+                BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_PPMOVE1_BATTLE + i, 0, sizeof(gBattleMons[gActiveBattler].pp[i]), &gBattleMons[gActiveBattler].pp[i]);
+                MarkBattlerForClientExec(gActiveBattler);
             }
 
             gBattlescriptCurrInstr += 5;
@@ -8458,8 +8458,8 @@ static void Cmd_healpartystatus(void)
     if (toHeal)
     {
         gActiveBattler = gBattlerAttacker;
-        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, toHeal, sizeof(zero), &zero);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, toHeal, sizeof(zero), &zero);
+        MarkBattlerForClientExec(gActiveBattler);
     }
 
     gBattlescriptCurrInstr++;
@@ -9083,8 +9083,8 @@ static void Cmd_trymemento(void)
         // Success, drop user's HP bar to 0
         gActiveBattler = gBattlerAttacker;
         gBattleMoveDamage = gBattleMons[gActiveBattler].hp;
-        BtlController_EmitHealthBarUpdate(B_COMM_TO_CONTROLLER, INSTANT_HP_BAR_DROP);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitHealthBarUpdate(B_COMM_FROM_SERVER, INSTANT_HP_BAR_DROP);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr += 5;
     }
 }
@@ -9123,8 +9123,8 @@ static void Cmd_cureifburnedparalyzedorpoisoned(void)
         gBattleMons[gBattlerAttacker].status1 = 0;
         gBattlescriptCurrInstr += 5;
         gActiveBattler = gBattlerAttacker;
-        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].status1), &gBattleMons[gActiveBattler].status1);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].status1), &gBattleMons[gActiveBattler].status1);
+        MarkBattlerForClientExec(gActiveBattler);
     }
     else
     {
@@ -9245,12 +9245,12 @@ static void Cmd_tryswapitems(void)
             gBattleMons[gBattlerTarget].item = oldItemAtk;
 
             gActiveBattler = gBattlerAttacker;
-            BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_HELDITEM_BATTLE, 0, sizeof(*newItemAtk), newItemAtk);
-            MarkBattlerForControllerExec(gBattlerAttacker);
+            BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_HELDITEM_BATTLE, 0, sizeof(*newItemAtk), newItemAtk);
+            MarkBattlerForClientExec(gBattlerAttacker);
 
             gActiveBattler = gBattlerTarget;
-            BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_HELDITEM_BATTLE, 0, sizeof(gBattleMons[gBattlerTarget].item), &gBattleMons[gBattlerTarget].item);
-            MarkBattlerForControllerExec(gBattlerTarget);
+            BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_HELDITEM_BATTLE, 0, sizeof(gBattleMons[gBattlerTarget].item), &gBattleMons[gBattlerTarget].item);
+            MarkBattlerForClientExec(gBattlerTarget);
 
             *(u8 *)((u8 *)(&gBattleStruct->choicedMove[gBattlerTarget]) + 0) = 0;
             *(u8 *)((u8 *)(&gBattleStruct->choicedMove[gBattlerTarget]) + 1) = 0;
@@ -9595,11 +9595,11 @@ static void Cmd_switchoutabilities(void)
     {
     case ABILITY_NATURAL_CURE:
         gBattleMons[gActiveBattler].status1 = 0;
-        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE,
+        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_STATUS_BATTLE,
                                      gBitTable[*(gBattleStruct->battlerPartyIndexes + gActiveBattler)],
                                      sizeof(gBattleMons[gActiveBattler].status1),
                                      &gBattleMons[gActiveBattler].status1);
-        MarkBattlerForControllerExec(gActiveBattler);
+        MarkBattlerForClientExec(gActiveBattler);
         break;
     }
 
@@ -9735,8 +9735,8 @@ static void Cmd_docastformchangeanimation(void)
     if (gBattleMons[gActiveBattler].status2 & STATUS2_SUBSTITUTE)
         *(&gBattleStruct->formToChangeInto) |= CASTFORM_SUBSTITUTE;
 
-    BtlController_EmitBattleAnimation(B_COMM_TO_CONTROLLER, B_ANIM_CASTFORM_CHANGE, gBattleStruct->formToChangeInto);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitBattleAnimation(B_COMM_FROM_SERVER, B_ANIM_CASTFORM_CHANGE, gBattleStruct->formToChangeInto);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr++;
 }
@@ -9817,8 +9817,8 @@ static void Cmd_tryrecycleitem(void)
         *usedHeldItem = ITEM_NONE;
         gBattleMons[gActiveBattler].item = gLastUsedItem;
 
-        BtlController_EmitSetMonData(B_COMM_TO_CONTROLLER, REQUEST_HELDITEM_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].item), &gBattleMons[gActiveBattler].item);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitSetMonData(B_COMM_FROM_SERVER, REQUEST_HELDITEM_BATTLE, 0, sizeof(gBattleMons[gActiveBattler].item), &gBattleMons[gActiveBattler].item);
+        MarkBattlerForClientExec(gActiveBattler);
 
         gBattlescriptCurrInstr += 5;
     }
@@ -9906,7 +9906,7 @@ static void Cmd_handleballthrow(void)
 {
     u8 ballMultiplier = 0;
 
-    if (gBattleControllerExecFlags)
+    if (gBattleClientExecFlags)
         return;
 
     gActiveBattler = gBattlerAttacker;
@@ -9914,14 +9914,14 @@ static void Cmd_handleballthrow(void)
 
     if (gBattleTypeFlags & BATTLE_TYPE_TRAINER)
     {
-        BtlController_EmitBallThrowAnim(B_COMM_TO_CONTROLLER, BALL_TRAINER_BLOCK);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitBallThrowAnim(B_COMM_FROM_SERVER, BALL_TRAINER_BLOCK);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr = BattleScript_TrainerBallBlock;
     }
     else if (gBattleTypeFlags & BATTLE_TYPE_WALLY_TUTORIAL)
     {
-        BtlController_EmitBallThrowAnim(B_COMM_TO_CONTROLLER, BALL_3_SHAKES_SUCCESS);
-        MarkBattlerForControllerExec(gActiveBattler);
+        BtlClient_EmitBallThrowAnim(B_COMM_FROM_SERVER, BALL_3_SHAKES_SUCCESS);
+        MarkBattlerForClientExec(gActiveBattler);
         gBattlescriptCurrInstr = BattleScript_WallyBallThrow;
     }
     else
@@ -10008,8 +10008,8 @@ static void Cmd_handleballthrow(void)
 
         if (odds > 254) // mon caught
         {
-            BtlController_EmitBallThrowAnim(B_COMM_TO_CONTROLLER, BALL_3_SHAKES_SUCCESS);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitBallThrowAnim(B_COMM_FROM_SERVER, BALL_3_SHAKES_SUCCESS);
+            MarkBattlerForClientExec(gActiveBattler);
             gBattlescriptCurrInstr = BattleScript_SuccessBallThrow;
             SetMonData(&gEnemyParty[gBattlerPartyIndexes[gBattlerTarget]], MON_DATA_POKEBALL, &gLastUsedItem);
 
@@ -10030,8 +10030,8 @@ static void Cmd_handleballthrow(void)
             if (gLastUsedItem == ITEM_MASTER_BALL)
                 shakes = BALL_3_SHAKES_SUCCESS; // why calculate the shakes before that check?
 
-            BtlController_EmitBallThrowAnim(B_COMM_TO_CONTROLLER, shakes);
-            MarkBattlerForControllerExec(gActiveBattler);
+            BtlClient_EmitBallThrowAnim(B_COMM_FROM_SERVER, shakes);
+            MarkBattlerForClientExec(gActiveBattler);
 
             if (shakes == BALL_3_SHAKES_SUCCESS) // mon caught, copy of the code above
             {
@@ -10319,8 +10319,8 @@ static void Cmd_finishturn(void)
 static void Cmd_trainerslideout(void)
 {
     gActiveBattler = GetBattlerAtPosition(gBattlescriptCurrInstr[1]);
-    BtlController_EmitTrainerSlideBack(B_COMM_TO_CONTROLLER);
-    MarkBattlerForControllerExec(gActiveBattler);
+    BtlClient_EmitTrainerSlideBack(B_COMM_FROM_SERVER);
+    MarkBattlerForClientExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 2;
 }

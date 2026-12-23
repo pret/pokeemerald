@@ -1,6 +1,6 @@
 #include "global.h"
 #include "battle.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "battle_ai_script_commands.h"
 #include "battle_anim.h"
 #include "constants/battle_anim.h"
@@ -110,7 +110,7 @@ u16 ChooseMoveAndTargetInBattlePalace(void)
 {
     s32 i, var1, var2;
     s32 chosenMoveId = -1;
-    struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
+    struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct *)(&gBattleServerBuffer[gActiveBattler][4]);
     u8 unusableMovesBits = CheckMoveLimitations(gActiveBattler, 0, MOVE_LIMITATIONS_ALL);
     s32 percent = Random() % 100;
 

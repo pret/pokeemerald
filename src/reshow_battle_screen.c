@@ -8,7 +8,7 @@
 #include "text.h"
 #include "gpu_regs.h"
 #include "bg.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "link.h"
 #include "sprite.h"
 #include "constants/trainers.h"

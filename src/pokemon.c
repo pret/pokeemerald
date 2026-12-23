@@ -3,7 +3,7 @@
 #include "apprentice.h"
 #include "battle.h"
 #include "battle_anim.h"
-#include "battle_controllers.h"
+#include "battle_client.h"
 #include "battle_message.h"
 #include "battle_pike.h"
 #include "battle_pyramid.h"
@@ -5101,8 +5101,8 @@ bool8 PokemonUseItemEffects(struct Pokemon *mon, u16 item, u8 partyIndex, u8 mov
 
                                         temp2 = gActiveBattler;
                                         gActiveBattler = battler;
-                                        BtlController_EmitGetMonData(B_COMM_TO_CONTROLLER, REQUEST_ALL_BATTLE, 0);
-                                        MarkBattlerForControllerExec(gActiveBattler);
+                                        BtlClient_EmitGetMonData(B_COMM_FROM_SERVER, REQUEST_ALL_BATTLE, 0);
+                                        MarkBattlerForClientExec(gActiveBattler);
                                         gActiveBattler = temp2;
                                     }
                                 }
