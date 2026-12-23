@@ -1718,7 +1718,7 @@ void CB2_ContinueSavedGame(void)
     if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
         LoadBattlePyramidFloorObjectEventScripts();
     else if (trainerHillMapId != 0 && trainerHillMapId != TRAINER_HILL_ENTRANCE)
-        LoadTrainerHillFloorObjectEventScripts();
+        CheckTrainerHillObjectEvents();
     else
         LoadSaveblockObjEventScripts();
 
@@ -1972,7 +1972,7 @@ static bool32 ReturnToFieldLocal(u8 *state)
         break;
     case 1:
         InitViewGraphics();
-        TryLoadTrainerHillEReaderPalette();
+        TryBlackOutTrainerHillPalette();
         (*state)++;
         break;
     case 2:

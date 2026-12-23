@@ -35,7 +35,7 @@ struct TrainerHillFloor
 struct TrainerHillChallenge
 {
     u8 numTrainers;
-    u8 unused1;
+    u8 unused1; // An ID that changes each time e-Reader data is saved. Never read.
     u8 numFloors;
     u32 checksum; // A byte array sum of the floor data
     struct TrainerHillFloor floors[0]; // Floor data is assumed to follow, so this will be intentionally read out of bounds
@@ -54,7 +54,7 @@ void CopyTrainerHillTrainerText(u8 which, u16 trainerId);
 bool8 InTrainerHillChallenge(void);
 void PrintOnTrainerHillRecordsWindow(void);
 void LoadTrainerHillObjectEventTemplates(void);
-bool32 LoadTrainerHillFloorObjectEventScripts(void);
+bool32 CheckTrainerHillObjectEvents(void);
 void GenerateTrainerHillFloorLayout(u16 *mapArg);
 bool32 InTrainerHill(void);
 u8 GetCurrentTrainerHillMapId(void);
@@ -68,7 +68,7 @@ void FillHillTrainerParty(void);
 void FillHillTrainersParties(void);
 u8 GetTrainerEncounterMusicIdInTrainerHill(u16 trainerId);
 u8 GetNumFloorsInTrainerHillChallenge(void);
-void TryLoadTrainerHillEReaderPalette(void);
-bool32 OnTrainerHillEReaderChallengeFloor(void);
+void TryBlackOutTrainerHillPalette(void);
+bool32 EReaderDataChangedDuringChallenge(void);
 
 #endif // GUARD_TRAINER_HILL_H

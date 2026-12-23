@@ -48,6 +48,7 @@ COMMON_DATA struct EReaderData gEReaderData = {0};
 extern const u8 gMultiBootProgram_EReader_Start[];
 extern const u8 gMultiBootProgram_EReader_End[];
 
+// Sets up the interrupts for sending the e-Reader program to the e-Reader.
 static void EReader_Load(struct EReaderData *eReader, int size, u32 *data)
 {
     volatile u16 backupIME = REG_IME;
@@ -63,6 +64,7 @@ static void EReader_Load(struct EReaderData *eReader, int size, u32 *data)
     eReader->data = data;
 }
 
+// Restores the interrupts after sending the e-Reader program.
 static void EReader_Reset(struct EReaderData *eReader)
 {
     volatile u16 backupIME = REG_IME;
@@ -81,6 +83,7 @@ enum {
     TRANSFER_TIMEOUT,
 };
 
+// Sends the e-Reader program. Must be called every frame.
 static u8 EReader_Transfer(struct EReaderData *eReader)
 {
     u8 transferStatus = TRANSFER_ACTIVE;
@@ -107,14 +110,20 @@ static void OpenEReaderLink(void)
     SetSuppressLinkErrorMessage(TRUE);
 }
 
+// Returns TRUE if the e-Reader is connected and ready for the e-Reader program to be sent.
 static bool32 ValidateEReaderConnection(void)
 {
     volatile u16 backupIME;
     u16 handshakes[MAX_LINK_PLAYERS];
 
     backupIME = REG_IME;
+    // Interrupts are disabled while copying, since the link interrupt writes these.
     REG_IME = 0;
+#ifdef UBFIX
+    memcpy(handshakes, gLink.handshakeBuffer, sizeof(handshakes));
+#else
     *(u64 *)handshakes = *(u64 *)gLink.handshakeBuffer;
+#endif
     REG_IME = backupIME;
 
     // Validate that we are player 1, the EReader is player 2,
@@ -128,6 +137,8 @@ static bool32 ValidateEReaderConnection(void)
     return FALSE;
 }
 
+// Returns TRUE if the e-Reader program is already running on the e-Reader.
+// It links the same way another Pokémon game would.
 static bool32 IsChildConnected(void)
 {
     if (IsLinkMaster() && GetLinkPlayerCount_2() == 2)
@@ -156,6 +167,7 @@ enum {
     RECV_TIMEOUT,
 };
 
+// Connects to the e-Reader program, the same way as connecting to another Pokémon game.
 static u32 TryReceiveCard(u8 *state, u16 *timer)
 {
     if (*state >= RECV_STATE_EXCHANGE
@@ -203,6 +215,7 @@ static u32 TryReceiveCard(u8 *state, u16 *timer)
         }
         break;
     case RECV_STATE_EXCHANGE:
+        // The e-Reader didn't respond within half a second of being told to start.
         if (++(*timer) > 30)
         {
             *state = 0;
@@ -213,6 +226,7 @@ static u32 TryReceiveCard(u8 *state, u16 *timer)
         {
             if (gReceivedRemoteLinkPlayers)
             {
+                // Check the other side sent the right ID code.
                 if (IsLinkPlayerDataExchangeComplete())
                 {
                     *state = 0;
@@ -230,6 +244,7 @@ static u32 TryReceiveCard(u8 *state, u16 *timer)
         }
         break;
     case RECV_STATE_START_DISCONNECT:
+        // The ID code was wrong, so end the link with a failure code.
         SetCloseLinkCallbackAndType(0);
         *state = RECV_STATE_WAIT_DISCONNECT;
         break;
@@ -240,8 +255,6 @@ static u32 TryReceiveCard(u8 *state, u16 *timer)
             return RECV_DISCONNECTED;
         }
         break;
-    default:
-        return RECV_ACTIVE;
     }
 
     return RECV_ACTIVE;
@@ -352,6 +365,7 @@ static void Task_EReader(u8 taskId)
         }
         break;
     case ER_STATE_MSG_SELECT_CONNECT_WAIT:
+        // Leave the message up long enough to read before connecting.
         if (UpdateTimer(&data->timer, 90))
         {
             OpenEReaderLink();
@@ -428,6 +442,7 @@ static void Task_EReader(u8 taskId)
         }
         break;
     case ER_STATE_TRANSFER_SUCCESS:
+        // Wait 14 seconds for the e-Reader to save and start the program it was sent.
         if (UpdateTimer(&data->timer, 840))
             data->state = ER_STATE_LOAD_CARD_START;
         break;

@@ -453,8 +453,8 @@ struct BattleFrontier
     /*0xEE0*/ u8 trainerFlags;
     /*0xEE1*/ u8 opponentNames[FRONTIER_LVL_MODE_COUNT][PLAYER_NAME_LENGTH + 1];
     /*0xEF1*/ u8 opponentTrainerIds[FRONTIER_LVL_MODE_COUNT][TRAINER_ID_LENGTH];
-    /*0xEF9*/ u8 unk_EF9:7; // Never read
-    /*0xEF9*/ u8 savedGame:1;
+    /*0xEF9*/ u8 prizeId:7; // Meant to save the Trainer Hill prize for a later visit. Only ever cleared.
+    /*0xEF9*/ u8 savedGame:1; // Whether the game was saved before the first Trainer Hill challenge.
     /*0xEFA*/ u8 unused_EFA;
     /*0xEFB*/ u8 unused_EFB;
     /*0xEFC*/ struct DomeMonData domePlayerPartyData[FRONTIER_PARTY_SIZE];
@@ -866,14 +866,14 @@ struct TrainerHillSave
 {
     /*0x3D64*/ u32 timer;
     /*0x3D68*/ u32 bestTime;
-    /*0x3D6C*/ u8 unk_3D6C;
-    /*0x3D6D*/ u8 unused;
+    /*0x3D6C*/ u8 challengeFloor; // Reset at the start of a challenge, never otherwise used.
+    /*0x3D6D*/ u8 unused; // Meant to be the ID of the e-Reader data last challenged. Never set.
     /*0x3D6E*/ u16 receivedPrize:1;
                u16 checkedFinalTime:1;
                u16 spokeToOwner:1;
                u16 hasLost:1;
-               u16 maybeECardScanDuringChallenge:1;
-               u16 field_3D6E_0f:1;
+               u16 eReaderDataChanged:1; // Set if the e-Reader data changed during a challenge. Only ever cleared.
+               u16 noEReaderData:1; // Set if the challenge started without valid e-Reader data saved. Never read.
                u16 mode:2; // HILL_MODE_*
                //u16 padding:8;
 };
