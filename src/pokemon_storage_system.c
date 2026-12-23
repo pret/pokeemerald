@@ -1325,7 +1325,7 @@ static const u8 sHandCursorShadow_Gfx[] = INCGFX_U8("graphics/pokemon_storage/ha
 //------------------------------------------------------------------------------
 
 
-void DrawTextWindowAndBufferTiles(const u8 *string, void *dst, u8 zero1, u8 zero2, s32 bytesToBuffer)
+void DrawTextWindowAndBufferTiles(const u8 *string, void *dst, u8 zero1, u8 zero2, u32 bytesToBuffer)
 {
     s32 i, tileBytesToBuffer, remainingBytes;
     u16 windowId;
@@ -1348,25 +1348,19 @@ void DrawTextWindowAndBufferTiles(const u8 *string, void *dst, u8 zero1, u8 zero
     txtColor[2] = TEXT_DYNAMIC_COLOR_5;
     AddTextPrinterParameterized4(windowId, FONT_NORMAL, 0, 1, 0, 0, txtColor, TEXT_SKIP_DRAW, string);
 
-    tileBytesToBuffer = bytesToBuffer;
-    if (tileBytesToBuffer > 6u)
-        tileBytesToBuffer = 6;
-    remainingBytes = bytesToBuffer - 6;
-    if (tileBytesToBuffer > 0)
+    tileBytesToBuffer = bytesToBuffer <= 6 ? bytesToBuffer : 6;
+    for (i = 0; i < tileBytesToBuffer; i++)
     {
-        for (i = tileBytesToBuffer; i != 0; i--)
-        {
-            CpuCopy16(tileData1, dst, 0x80);
-            CpuCopy16(tileData2, dst + 0x80, 0x80);
-            tileData1 += 0x80;
-            tileData2 += 0x80;
-            dst += 0x100;
-        }
+        CpuCopy16(tileData1, dst, 0x80);
+        CpuCopy16(tileData2, dst + 0x80, 0x80);
+        tileData1 += 0x80;
+        tileData2 += 0x80;
+        dst += 0x100;
     }
 
     // Never used. bytesToBuffer is always passed <= 6, so remainingBytes is always <= 0 here
-    if (remainingBytes > 0)
-        CpuFill16((zero2 << 4) | zero2, dst, (u32)(remainingBytes) * 0x100);
+    if ((remainingBytes = bytesToBuffer - 6) > 0)
+        CpuFill16((zero2 << 4) | zero2, dst, 0x100 * remainingBytes);
 
     RemoveWindow(windowId);
 }
@@ -1488,14 +1482,14 @@ u8 *StringCopyAndFillWithSpaces(u8 *dst, const u8 *src, u16 n)
 
 static void UNUSED UnusedWriteRectCpu(u16 *dest, u16 dest_left, u16 dest_top, const u16 *src, u16 src_left, u16 src_top, u16 dest_width, u16 dest_height, u16 src_width)
 {
-    u16 i;
+    u16 size, i;
 
-    dest_width *= 2;
+    size = dest_width * 2;
     dest += dest_top * 0x20 + dest_left;
     src += src_top * src_width + src_left;
     for (i = 0; i < dest_height; i++)
     {
-        CpuCopy16(src, dest, dest_width);
+        CpuCopy16(src, dest, size);
         dest += 0x20;
         src += src_width;
     }
@@ -1503,12 +1497,15 @@ static void UNUSED UnusedWriteRectCpu(u16 *dest, u16 dest_left, u16 dest_top, co
 
 static void UNUSED UnusedWriteRectDma(u16 *dest, u16 dest_left, u16 dest_top, u16 width, u16 height)
 {
-    u16 i;
+    u16 i, size;
 
     dest += dest_top * 0x20 + dest_left;
-    width *= 2;
-    for (i = 0; i < height; dest += 0x20, i++)
-        Dma3FillLarge16_(0, dest, width);
+    size = width * 2;
+    for (i = 0; i < height; i++)
+    {
+        Dma3FillLarge16_(0, dest, size);
+        dest += 0x20;
+    }
 }
 
 
@@ -4816,14 +4813,20 @@ static void MovePartySpriteToNextSlot(struct Sprite *sprite, u16 partyId)
 
     sprite->sPartyId = partyId;
     if (partyId == 0)
-        x = 104, y = 64;
+    {
+        x = 104;
+        y = 64;
+    }
     else
-        x = 152, y = 8 * (3 * (partyId - 1)) + 16;
+    {
+        x = 152;
+        y = 16 + (partyId - 1) * 24;
+    }
 
-    sprite->sMonX = (u16)(sprite->x) * 8;
-    sprite->sMonY = (u16)(sprite->y) * 8;
-    sprite->sSpeedX = ((x * 8) - sprite->sMonX) / 8;
-    sprite->sSpeedY = ((y * 8) - sprite->sMonY) / 8;
+    sprite->sMonX = sprite->x << 3;
+    sprite->sMonY = sprite->y << 3;
+    sprite->sSpeedX = ((x << 3) - sprite->sMonX) / 8;
+    sprite->sSpeedY = ((y << 3) - sprite->sMonY) / 8;
     sprite->sMoveSteps = 8;
     sprite->callback = SpriteCB_MovePartyMonToNextSlot;
 }
@@ -4832,10 +4835,10 @@ static void SpriteCB_MovePartyMonToNextSlot(struct Sprite *sprite)
 {
     if (sprite->sMoveSteps != 0)
     {
-        s16 x = sprite->sMonX += sprite->sSpeedX;
-        s16 y = sprite->sMonY += sprite->sSpeedY;
-        sprite->x = x / 8u;
-        sprite->y = y / 8u;
+        sprite->sMonX += sprite->sSpeedX;
+        sprite->sMonY += sprite->sSpeedY;
+        sprite->x = sprite->sMonX >> 3;
+        sprite->y = sprite->sMonY >> 3;
         sprite->sMoveSteps--;
     }
     else
@@ -4848,7 +4851,7 @@ static void SpriteCB_MovePartyMonToNextSlot(struct Sprite *sprite)
         else
         {
             sprite->x = 152;
-            sprite->y = 8 * (3 * (sprite->sPartyId - 1)) + 16;
+            sprite->y = 16 + (sprite->sPartyId - 1) * 24;
         }
         sprite->callback = SpriteCallbackDummy;
         sStorage->partySprites[sprite->sPartyId] = sprite;
