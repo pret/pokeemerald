@@ -1547,7 +1547,8 @@ static void ContestAICmd_setvar(void)
 
 static void ContestAICmd_add(void)
 {
-    // wtf? shouldn't T1_READ_16 work here? why the signed 8 load by gAIScriptPtr[2]?
+    // The low byte is read as signed, so if it's 0x80 or above,
+    // the sign extension sets every bit of the high byte.
     eContestAI.vars[gAIScriptPtr[1]] += ((s8)gAIScriptPtr[2] | gAIScriptPtr[3] << 8);
     gAIScriptPtr += 4;
 }

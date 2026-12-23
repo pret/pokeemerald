@@ -73,7 +73,7 @@ static void Task_LinkContest_StartInitFlags(u8 taskId)
 
 static void Task_LinkContest_InitFlags(u8 taskId)
 {
-    int i;
+    int i, version;
 
     if (!gReceivedRemoteLinkPlayers)
         return;
@@ -84,9 +84,13 @@ static void Task_LinkContest_InitFlags(u8 taskId)
     if (gWirelessCommType == 1)
         gLinkContestFlags = LINK_CONTEST_FLAG_IS_LINK | LINK_CONTEST_FLAG_IS_WIRELESS;
 
-    // Get number of players using Emerald/FRLG
-    for (i = 0; i < gNumLinkContestPlayers && (u32)(gLinkPlayers[i].version & 0xFF) - 1 > VERSION_RUBY - 1; i++)
-        ;
+    // Check for any players using Ruby/Sapphire
+    for (i = 0; i < gNumLinkContestPlayers; i++)
+    {
+        version = gLinkPlayers[i].version & 0xFF;
+        if (version == VERSION_RUBY || version == VERSION_SAPPHIRE)
+            break;
+    }
 
     if (i < gNumLinkContestPlayers)
         gLinkContestFlags |= LINK_CONTEST_FLAG_HAS_RS_PLAYER;

@@ -106,7 +106,7 @@ struct ContestPokemon
     u8 sheen;
     u8 highestRank;
     bool8 gameCleared;
-    u8 unused[10];
+    u8 unused[10]; // With the two fields above, this was a 12-byte message buffer
     u32 personality;
     u32 otId;
 };
@@ -134,7 +134,7 @@ struct Contest
 {
     u8 playerMoveChoice;
     u8 appealNumber;
-    u8 unk[CONTESTANT_COUNT]; // never read
+    u8 unused[CONTESTANT_COUNT]; // Set, but never read
     bool16 unused1:1;
     bool16 unused2:1;
     bool16 unused3:1;
@@ -147,16 +147,16 @@ struct Contest
     bool16 sliderHeartsAnimating:1; // When the slider heart is appearing/disappearing
     bool16 waitForLink:1;
     u8 mainTaskId;
-    u8 filler1[4];
+    u8 unusedRankIconSpriteIds[CONTESTANT_COUNT];
     u8 judgeAttentionTaskId;
     u8 blendTaskId;
-    u8 filler2;
+    s8 unusedJam;
     u8 turnNumber;
     u8 currentContestant;
     u8 judgeSpeechBubbleSpriteId;
     s8 applauseLevel;
     u8 prevTurnOrder[CONTESTANT_COUNT];
-    u32 unusedRng;
+    u32 unusedRng; // Copy of gRngValue, never read
     u16 moveHistory[CONTEST_NUM_APPEALS][CONTESTANT_COUNT];
     u8 excitementHistory[CONTEST_NUM_APPEALS][CONTESTANT_COUNT];
     u8 applauseMeterSpriteId;
@@ -175,7 +175,7 @@ struct ContestantStatus
     u8 ranking:2;
     u8 unused1:2;
     u8 moveRepeatCount:3;
-    bool8 noMoreTurns:1;  // used a one-time move?
+    bool8 noMoreTurns:1; // Can't make any more appeals this contest
     bool8 nervous:1;
     u8 numTurnsSkipped:2;
     s8 condition;
@@ -196,7 +196,7 @@ struct ContestantStatus
     bool8 appealTripleCondition:1;
 
     u8 jamSafetyCount;
-    u8 effectStringId;   // status action?
+    u8 effectStringId;  // Message to print about this contestant after a move
     u8 effectStringId2;
     bool8 repeatedMove:1;
     bool8 unused2:1;
@@ -230,7 +230,7 @@ struct ContestAIInfo
     /*0x04*/ u8 nextMoveIndex;
     /*0x05*/ u8 moveScores[MAX_MON_MOVES];
     /*0x09*/ u8 aiAction;
-    /*0x0A*/ u8 filler[6];
+    /*0x0C*/ u32 unused;
     /*0x10*/ u8 currentAIFlag;
     /*0x14*/ u32 aiFlags;
     /*0x18*/ s16 scriptResult;
@@ -275,6 +275,7 @@ struct ContestTV
     bool8 madeExcitingAppeal:1;
 };
 
+// Debug info about the TV show events, only filled in by GF's debug build
 struct ContestUnused
 {
     u8 filler[12];
