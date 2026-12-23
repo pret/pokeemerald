@@ -1074,7 +1074,6 @@ static void SpriteCB_OptionSlide(struct Sprite *sprite)
 
 static void SpriteCB_OptionZoom(struct Sprite *sprite)
 {
-    s32 temp;
     s32 x;
     if (sprite->sZoomDelay == 0)
     {
@@ -1089,8 +1088,7 @@ static void SpriteCB_OptionZoom(struct Sprite *sprite)
         else
         {
             sprite->sZoomSpeed += 16;
-            temp = sprite->sZoomSpeed;
-            x = temp >> 3;
+            x = (32 * sprite->sZoomSpeed) >> 8;
             x = (x - 32) / 2;
 
             // Each subsprite needs to zoom to a different degree/direction
