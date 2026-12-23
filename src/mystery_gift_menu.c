@@ -1482,7 +1482,8 @@ static void Task_MysteryGift(u8 taskId)
     case MG_STATE_ASK_TOSS_UNRECEIVED:
         // Player has selected to toss a Wonder Card that they haven't received the gift for.
         // Ask for confirmation again.
-        switch ((u32)DoMysteryGiftYesNo(&data->textState, &data->var, TRUE, gText_HaventReceivedGiftOkayToDiscard))
+        input = DoMysteryGiftYesNo(&data->textState, &data->var, TRUE, gText_HaventReceivedGiftOkayToDiscard);
+        switch (input)
         {
         case 0: // Yes
             data->state = MG_STATE_TOSS;

@@ -339,29 +339,26 @@ bool32 MysteryGift_TrySaveStamp(const u16 *stamp)
     return FALSE;
 }
 
-#define GAME_DATA_VALID_VAR 0x101
-#define GAME_DATA_VALID_GIFT_TYPE_1 (1 << 2)
-#define GAME_DATA_VALID_GIFT_TYPE_2 (1 << 9)
+#define MYSTERY_GIFT_VERSION 0x101
 
 void MysteryGift_LoadLinkGameData(struct MysteryGiftLinkGameData *data, bool32 isWonderNews)
 {
     int i;
     CpuFill32(0, data, sizeof(*data));
-    data->validationVar = GAME_DATA_VALID_VAR;
-    data->validationFlag1 = 1;
-    data->validationFlag2 = 1;
+    data->version = MYSTERY_GIFT_VERSION;
+    data->areaMask = AREA_MASK;
+    data->languageMask = LANGUAGE_MASK;
 
     if (isWonderNews)
     {
-        // Despite setting these for News, they are
-        // only ever checked for Cards
-        data->validationGiftType1 = GAME_DATA_VALID_GIFT_TYPE_1 | 1;
-        data->validationGiftType2 = GAME_DATA_VALID_GIFT_TYPE_2 | 1;
+        // Also claim to be FireRed for News, though only Cards check these
+        data->generationMask = COMPAT_MASK(COMPAT_SERIES_FRLG) | GEN_MASK;
+        data->gameVersionMask = COMPAT_MASK(COMPAT_VERSION_FIRERED) | VERSION_MASK;
     }
     else // Wonder Card
     {
-        data->validationGiftType1 = GAME_DATA_VALID_GIFT_TYPE_1;
-        data->validationGiftType2 = GAME_DATA_VALID_GIFT_TYPE_2;
+        data->generationMask = GEN_MASK;
+        data->gameVersionMask = VERSION_MASK;
     }
 
     if (ValidateSavedWonderCard())
@@ -389,21 +386,22 @@ void MysteryGift_LoadLinkGameData(struct MysteryGiftLinkGameData *data, bool32 i
 
 bool32 MysteryGift_ValidateLinkGameData(const struct MysteryGiftLinkGameData *data, bool32 isWonderNews)
 {
-    if (data->validationVar != GAME_DATA_VALID_VAR)
+    if (data->version != MYSTERY_GIFT_VERSION)
         return FALSE;
 
-    if (!(data->validationFlag1 & 1))
+    if (!(data->areaMask & AREA_MASK))
         return FALSE;
 
-    if (!(data->validationFlag2 & 1))
+    if (!(data->languageMask & LANGUAGE_MASK))
         return FALSE;
 
+    // Wonder News can be sent to any game
     if (!isWonderNews)
     {
-        if (!(data->validationGiftType1 & GAME_DATA_VALID_GIFT_TYPE_1))
+        if (!(data->generationMask & GEN_MASK))
             return FALSE;
 
-        if (!(data->validationGiftType2 & (GAME_DATA_VALID_GIFT_TYPE_2 | 0x180)))
+        if (!(data->gameVersionMask & (COMPAT_MASK(COMPAT_VERSION_RUBY) | COMPAT_MASK(COMPAT_VERSION_SAPPHIRE) | VERSION_MASK)))
             return FALSE;
     }
 

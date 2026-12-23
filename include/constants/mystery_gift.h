@@ -1,6 +1,29 @@
 #ifndef GUARD_CONSTANTS_MYSTERY_GIFT_H
 #define GUARD_CONSTANTS_MYSTERY_GIFT_H
 
+// Mystery Gift and Mystery Event data say what they're compatible with
+// using bitmasks of these IDs
+#define COMPAT_MASK(id) (1 << ((id) - 1))
+
+#define COMPAT_AREA_JAPAN      1
+#define COMPAT_LANGUAGE_JAPAN  1
+
+// Which series a game belongs to, so FRLG count as Red/Green's
+#define COMPAT_SERIES_FRLG     1
+#define COMPAT_SERIES_RSE      3
+
+#define COMPAT_VERSION_FIRERED   1
+#define COMPAT_VERSION_LEAFGREEN 2
+#define COMPAT_VERSION_RUBY     8
+#define COMPAT_VERSION_SAPPHIRE 9
+#define COMPAT_VERSION_EMERALD 10
+
+// Non-Japanese games kept the Japanese area and language, to match FRLG
+#define AREA_MASK     COMPAT_MASK(COMPAT_AREA_JAPAN)
+#define LANGUAGE_MASK COMPAT_MASK(COMPAT_LANGUAGE_JAPAN)
+#define GEN_MASK      COMPAT_MASK(COMPAT_SERIES_RSE)
+#define VERSION_MASK  COMPAT_MASK(COMPAT_VERSION_EMERALD)
+
 #define GET_NUM_STAMPS        0
 #define GET_MAX_STAMPS        1
 #define GET_CARD_BATTLES_WON  2

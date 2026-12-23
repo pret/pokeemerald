@@ -737,10 +737,10 @@ struct LinkBattleRecords
 
 struct RecordMixingGiftData
 {
-    u8 unk0;
+    u8 type; // Only one type exists; just has to be nonzero
     u8 quantity;
     u16 itemId;
-    u8 filler4[8];
+    u8 unused[8]; // Room for two more gifts, never used
 };
 
 struct RecordMixingGift

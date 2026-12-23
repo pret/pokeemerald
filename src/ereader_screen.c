@@ -14,7 +14,7 @@
 #include "util.h"
 #include "constants/songs.h"
 
-// Equivalent to MysteryGiftTaskData
+// Same layout as MysteryGiftTaskData, since GF used one struct for both
 struct EReaderTaskData
 {
     u16 timer;
