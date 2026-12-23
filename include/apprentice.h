@@ -21,5 +21,21 @@ void ResetApprenticeStruct(struct Apprentice *apprentice);
 void ResetAllApprenticeData(void);
 void CallApprenticeFunction(void);
 const u8 *GetApprenticeNameInLanguage(u32 apprenticeId, s32 language);
+#ifdef DEBUG
+bool8 DebugApprenticeAllocData(void);
+bool8 DebugApprenticeFreeData(void);
+void DebugInitApprenticeData(void);
+void DebugResetApprenticeFlags(void);
+void DebugResetPlayerApprentice(void);
+void DebugSetApprenticeQuestions(void);
+void Task_DebugApprenticeSchedule(u8 taskId);
+void Task_DebugApprenticeSaved(u8 taskId);
+void Task_DebugApprenticeDayFlag(u8 taskId);
+void Task_DebugApprenticeEncounterChance(u8 taskId);
+void Task_DebugApprenticeLeaveAnimation(u8 taskId);
+void Task_DebugApprenticeWritePtr(u8 taskId);
+void Task_DebugApprenticeQuestionCount(u8 taskId);
+void Task_DebugApprenticeNo(u8 taskId);
+#endif
 
 #endif // GUARD_APPRENTICE_H

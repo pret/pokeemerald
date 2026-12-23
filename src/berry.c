@@ -13,6 +13,7 @@
 #include "text.h"
 #include "constants/event_object_movement.h"
 #include "constants/items.h"
+#include "constants/item_effects.h"
 
 static u32 GetEnigmaBerryChecksum(struct EnigmaBerry *enigmaBerry);
 static bool32 BerryTreeGrow(struct BerryTree *tree);
@@ -966,6 +967,39 @@ static u32 GetEnigmaBerryChecksum(struct EnigmaBerry *enigmaBerry)
     return checksum;
 }
 
+#ifdef DEBUG
+static const u8 sDebugBerryItemEffect[BERRY_ITEM_EFFECT_COUNT] =
+{
+    ITEM0_SACRED_ASH, 0, 0, 0, ITEM4_HEAL_HP | ITEM4_REVIVE, 0, ITEM6_HEAL_HP_FULL,
+};
+
+void SetDebugEnigmaBerry(const u8 *name, u8 holdEffect, u8 holdEffectParam)
+{
+    int i;
+    memcpy(&gSaveBlock1Ptr->enigmaBerry.berry, &gBerries[0], sizeof(gBerries[0]));
+    StringCopy(gSaveBlock1Ptr->enigmaBerry.berry.name, name);
+
+    for (i = 0; i < 18; i++)
+    {
+        gSaveBlock1Ptr->enigmaBerry.itemEffect[i] = sDebugBerryItemEffect[i];
+    }
+    gSaveBlock1Ptr->enigmaBerry.holdEffect = holdEffect;
+    gSaveBlock1Ptr->enigmaBerry.holdEffectParam = holdEffectParam;
+    gSaveBlock1Ptr->enigmaBerry.checksum = GetEnigmaBerryChecksum(&gSaveBlock1Ptr->enigmaBerry);
+}
+
+void SetDebugEnigmaBerryFlavor(u8 spicy, u8 dry, u8 sweet, u8 bitter, u8 sour, u8 smoothness)
+{
+    gSaveBlock1Ptr->enigmaBerry.berry.spicy = spicy;
+    gSaveBlock1Ptr->enigmaBerry.berry.dry = dry;
+    gSaveBlock1Ptr->enigmaBerry.berry.sweet = sweet;
+    gSaveBlock1Ptr->enigmaBerry.berry.bitter = bitter;
+    gSaveBlock1Ptr->enigmaBerry.berry.sour = sour;
+    gSaveBlock1Ptr->enigmaBerry.berry.smoothness = smoothness;
+    gSaveBlock1Ptr->enigmaBerry.checksum = GetEnigmaBerryChecksum(&gSaveBlock1Ptr->enigmaBerry);
+}
+#endif
+
 bool32 IsEnigmaBerryValid(void)
 {
     if (!gSaveBlock1Ptr->enigmaBerry.berry.stageDuration)
@@ -990,6 +1024,51 @@ const struct Berry *GetBerryInfo(u8 berry)
         return &gBerries[berry - 1];
     }
 }
+
+#ifdef DEBUG
+static void DebugAppendNumber(const u8 *msg, int num, u8 digits)
+{
+    StringAppend(gStringVar4, msg);
+    ConvertIntToDecimalStringN(gStringVar1, num, STR_CONV_MODE_LEADING_ZEROS, digits);
+    StringAppend(gStringVar4, gStringVar1);
+}
+
+const u8 *DebugGetFacingBerryTreeInfo(void)
+{
+    int i, treeId;
+    struct BerryTree *tree;
+    static const u8 sText_BerryPos[] = _("POS:");
+    static const u8 sText_BerryType[] = _("\nTYPE:");
+    static const u8 sText_BerryGrowth[] = _("\nGROW:");
+    static const u8 sText_BerryTime[] = _("\nTIME:");
+    static const u8 sText_BerryFruit[] = _("\nFCNT:");
+    static const u8 sText_BerrySeeds[] = _("\nSCNT:");
+    static const u8 sText_BerryHook[] = _("\nHOOK:");
+    static const u8 sText_BerryWaterBit[] = _("\nWBIT:");
+    static const u8 sText_BerryEmpty[] = _("");
+
+    if (GetObjectEventScriptPointerPlayerFacing() != BerryTreeScript)
+        return NULL;
+
+    treeId = GetObjectEventBerryTreeId(gSelectedObjectEvent);
+    tree = GetBerryTreeInfo(treeId);
+
+    for (i = 0; i < 500; i++)
+        gStringVar4[i] = EOS;
+    DebugAppendNumber(sText_BerryPos, treeId, 3);
+    DebugAppendNumber(sText_BerryType, tree->berry, 2);
+    DebugAppendNumber(sText_BerryGrowth, tree->stage, 2);
+    DebugAppendNumber(sText_BerryTime, tree->minutesUntilNextStage, 5);
+    DebugAppendNumber(sText_BerryFruit, tree->berryYield, 2);
+    DebugAppendNumber(sText_BerrySeeds, tree->regrowthCount, 3);
+    DebugAppendNumber(sText_BerryHook, tree->stopGrowth, 1);
+    DebugAppendNumber(sText_BerryWaterBit, tree->watered1, 1);
+    DebugAppendNumber(sText_BerryEmpty, tree->watered2, 1);
+    DebugAppendNumber(sText_BerryEmpty, tree->watered3, 1);
+    DebugAppendNumber(sText_BerryEmpty, tree->watered4, 1);
+    return gStringVar4;
+}
+#endif
 
 struct BerryTree *GetBerryTreeInfo(u8 id)
 {

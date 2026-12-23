@@ -1,7 +1,11 @@
 #include "global.h"
+#include "random.h"
 #include "malloc.h"
 #include "bg.h"
 #include "data.h"
+#ifdef DEBUG
+#include "debug_diagnostics.h"
+#endif
 #include "decompress.h"
 #include "dma3.h"
 #include "dynamic_placeholder_text_util.h"
@@ -1748,6 +1752,86 @@ void ResetPokemonStorageSystem(void)
     ResetWaldaWallpaper();
 }
 
+#ifdef DEBUG
+void DebugSetDummyBoxData(void)
+{
+    static const struct {
+        u16 species;
+        u16 level;
+        u16 item;
+        u16 moves[4];
+    } sDummyBoxMons[] = {
+        {
+            SPECIES_SWAMPERT, 50, ITEM_LEFTOVERS,
+            {
+                MOVE_SURF, MOVE_ICE_BEAM,
+                MOVE_EARTHQUAKE, MOVE_PROTECT,
+            }
+        },
+        {
+            SPECIES_SALAMENCE, 50, ITEM_SCOPE_LENS,
+            {
+                MOVE_BRICK_BREAK, MOVE_DRAGON_DANCE,
+                MOVE_AERIAL_ACE, MOVE_OUTRAGE,
+            }
+        },
+        {
+            SPECIES_NINETALES, 50, ITEM_WHITE_HERB,
+            {
+                MOVE_CONFUSE_RAY, MOVE_OVERHEAT,
+                MOVE_ROAR, MOVE_WILL_O_WISP,
+            }
+        },
+        {
+            SPECIES_GARDEVOIR, 50, ITEM_BRIGHT_POWDER,
+            {
+                MOVE_PSYCHIC, MOVE_THUNDERBOLT,
+                MOVE_CALM_MIND, MOVE_REFLECT,
+            }
+        }
+    };
+
+    u16 t = 0, i = 0, j = 0, w;
+    u32 val;
+    u16 item;
+    t = 0;
+
+    for (i = 0; i < TOTAL_BOXES_COUNT; i++)
+    {
+        for (j = 0; j < IN_BOX_COUNT; j++)
+        {
+            if (t >= ARRAY_COUNT(sDummyBoxMons))
+            {
+                i = TOTAL_BOXES_COUNT;
+                break;
+            }
+
+            val = Random();
+
+            CreateBoxMonAt(i, j, sDummyBoxMons[t].species, sDummyBoxMons[t].level,
+                USE_RANDOM_IVS, FALSE, 0, OT_ID_PRESET, val);
+
+            if (sDummyBoxMons[t].species == SPECIES_NONE)
+            {
+                t++;
+                continue;
+            }
+
+            for (w = 0; w < 4; w++)
+            {
+                if (sDummyBoxMons[t].moves[w] == 0) { break; }
+                SetBoxMonDataAt(i, j, MON_DATA_MOVE1 + w, &sDummyBoxMons[t].moves[w]);
+            }
+
+            item = sDummyBoxMons[t].item;
+            SetBoxMonDataAt(i, j, MON_DATA_HELD_ITEM, &item);
+
+            t++;
+        }
+    }
+}
+#endif
+
 
 //------------------------------------------------------------------------------
 //  SECTION: Choose Box menu
@@ -1976,6 +2060,23 @@ static void SpriteCB_ChooseBoxArrow(struct Sprite *sprite)
 //------------------------------------------------------------------------------
 
 
+#ifdef DEBUG
+static void Task_CheckBoxOption(u8 taskId)
+{
+    if (sStorage == NULL)
+        return;
+
+    DEBUG_ASSERT(sStorage->boxOption == gTasks[taskId].data[0]);
+}
+
+static void CreateBoxOptionCheckTask(u8 boxOption)
+{
+    u8 taskId = CreateTask(Task_CheckBoxOption, 255);
+
+    gTasks[taskId].data[0] = boxOption;
+}
+#endif
+
 static void VBlankCB_PokeStorage(void)
 {
     LoadOam();
@@ -2028,6 +2129,9 @@ static void CB2_ReturnToPokeStorage(void)
     {
         sStorage->boxOption = sCurrentBoxOption;
         sStorage->isReopening = TRUE;
+#ifdef DEBUG
+        CreateBoxOptionCheckTask(sStorage->boxOption);
+#endif
         sStorage->state = 0;
         sStorage->taskId = CreateTask(Task_InitPokeStorage, 3);
         SetMainCallback2(CB2_PokeStorage);
@@ -3416,6 +3520,50 @@ static void Task_HandleBoxOptions(u8 taskId)
     }
 }
 
+#ifdef DEBUG
+static void CycleWaldaWallpaperDebug(void)
+{
+    s32 pattern;
+
+    if (JOY_NEW(L_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        pattern = (s32)GetWaldaWallpaperIconId() - 1;
+        if (pattern < 0)
+            pattern = ARRAY_COUNT(sWaldaWallpaperIcons) - 1;
+        SetWaldaWallpaperIconId(pattern);
+        return;
+    }
+    if (JOY_NEW(R_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        pattern = GetWaldaWallpaperIconId() + 1;
+        if (pattern >= (s32)ARRAY_COUNT(sWaldaWallpaperIcons))
+            pattern = 0;
+        SetWaldaWallpaperIconId(pattern);
+        return;
+    }
+    if (JOY_NEW(SELECT_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        pattern = (s32)GetWaldaWallpaperPatternId() - 1;
+        if (pattern < 0)
+            pattern = ARRAY_COUNT(sWaldaWallpapers) - 1;
+        SetWaldaWallpaperPatternId(pattern);
+        return;
+    }
+    if (JOY_NEW(START_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        pattern = GetWaldaWallpaperPatternId() + 1;
+        if (pattern >= (s32)ARRAY_COUNT(sWaldaWallpapers))
+            pattern = 0;
+        SetWaldaWallpaperPatternId(pattern);
+        return;
+    }
+}
+#endif
+
 static void Task_HandleWallpapers(u8 taskId)
 {
     switch (sStorage->state)
@@ -3433,6 +3581,11 @@ static void Task_HandleWallpapers(u8 taskId)
         sStorage->wallpaperSetId = HandleMenuInput();
         switch (sStorage->wallpaperSetId)
         {
+#ifdef DEBUG
+        case MENU_NOTHING_CHOSEN:
+            CycleWaldaWallpaperDebug();
+            break;
+#endif
         case MENU_B_PRESSED:
             AnimateBoxScrollArrows(TRUE);
             ClearBottomWindow();

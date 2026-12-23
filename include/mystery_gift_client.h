@@ -70,7 +70,7 @@ struct MysteryGiftClientCmd
 
 struct MysteryGiftClient
 {
-    u32 unused;
+    bool32 debug;
     u32 param;
     u32 funcId;
     u32 funcState;
@@ -88,5 +88,8 @@ u32 MysteryGiftClient_Run(u16 *endVal);
 void MysteryGiftClient_AdvanceState(void);
 void * MysteryGiftClient_GetMsg(void);
 void MysteryGiftClient_SetParam(u32 val);
+#ifdef DEBUG
+void DebugMysteryGiftClient_Create(bool32 isWonderNews);
+#endif
 
 #endif //GUARD_MYSTERY_GIFT_CLIENT_H

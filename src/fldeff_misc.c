@@ -544,6 +544,52 @@ static void AdjustSecretPowerSpritePixelOffsets(void)
     }
 }
 
+#ifdef DEBUG
+void DebugTestSecretPower(void)
+{
+    u16 atb;
+
+    CheckPlayerHasSecretBase();
+    if (gSpecialVar_Result == 1)
+    {
+        UnlockPlayerFieldControls();
+        return;
+    }
+
+    if (GetPlayerFacingDirection() != DIR_NORTH)
+    {
+        UnlockPlayerFieldControls();
+        return;
+    }
+
+    GetXYCoordsOneStepInFrontOfPlayer(&gPlayerFacingPosition.x, &gPlayerFacingPosition.y);
+    atb = MapGridGetMetatileBehaviorAt(gPlayerFacingPosition.x, gPlayerFacingPosition.y);
+
+    if (MetatileBehavior_IsSecretBaseCave(atb) == TRUE)
+    {
+        SetCurrentSecretBase();
+        FieldCallback_SecretBaseCave();
+        return;
+    }
+
+    if (MetatileBehavior_IsSecretBaseTree(atb) == TRUE)
+    {
+        SetCurrentSecretBase();
+        FieldCallback_SecretBaseTree();
+        return;
+    }
+
+    if (MetatileBehavior_IsSecretBaseShrub(atb) == TRUE)
+    {
+        SetCurrentSecretBase();
+        FieldCallback_SecretBaseShrub();
+        return;
+    }
+
+    UnlockPlayerFieldControls();
+}
+#endif
+
 bool8 SetUpFieldMove_SecretPower(void)
 {
     u8 mb;

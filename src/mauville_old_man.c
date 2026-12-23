@@ -14,6 +14,7 @@
 #include "menu.h"
 #include "m4a.h"
 #include "bard_music.h"
+#include "debug_menu.h"
 #include "sound.h"
 #include "strings.h"
 #include "overworld.h"
@@ -138,6 +139,33 @@ void SetMauvilleOldMan(void)
     SetMauvilleOldManObjEventGfx();
 }
 
+#ifdef DEBUG
+void DebugSetMauvilleOldMan(u8 id)
+{
+    switch (id)
+    {
+    case MAUVILLE_MAN_BARD:
+        SetupBard();
+        break;
+    case MAUVILLE_MAN_HIPSTER:
+        SetupHipster();
+        break;
+    case MAUVILLE_MAN_TRADER:
+        SetupTrader();
+        break;
+    case MAUVILLE_MAN_STORYTELLER:
+        SetupStoryteller();
+        break;
+    case MAUVILLE_MAN_GIDDY:
+        SetupGiddy();
+        break;
+    default:
+        return;
+    }
+    SetMauvilleOldManObjEventGfx();
+}
+#endif
+
 u8 GetCurrentMauvilleOldMan(void)
 {
     return gSaveBlock1Ptr->oldMan.common.id;
@@ -148,9 +176,31 @@ void Script_GetCurrentMauvilleMan(void)
     gSpecialVar_Result = GetCurrentMauvilleOldMan();
 }
 
+#ifdef DEBUG
+u8 gDebugBardSongTest;
+u8 DebugBardSongTest(void)
+{
+    void HideStartMenuWindow(void);
+
+    gDebugBardSongTest = 1;
+    HideStartMenuWindow();
+    return 1;
+}
+#endif
 void HasBardSongBeenChanged(void)
 {
-    gSpecialVar_Result = (&gSaveBlock1Ptr->oldMan.bard)->hasChangedSong;
+#ifdef DEBUG
+    if (gDebugBardSongTest)
+    {
+        gSpecialVar_Result = 0;
+    }
+    else
+    {
+#endif
+        gSpecialVar_Result = (&gSaveBlock1Ptr->oldMan.bard)->hasChangedSong;
+#ifdef DEBUG
+    }
+#endif
 }
 
 void SaveBardSongLyrics(void)
@@ -1480,3 +1530,51 @@ bool8 Script_StorytellerInitializeRandomStat(void)
     return StorytellerInitializeRandomStat();
 }
 
+#ifdef DEBUG
+int DebugGetOldManLanguages(u8 *data, int languages[])
+{
+    struct MauvilleOldManTrader *trader;
+    struct MauvilleManStoryteller *storyteller;
+    struct MauvilleManGiddy *giddy;
+    struct MauvilleManBard *bard;
+    struct MauvilleManHipster *hipster;
+    int i;
+
+    switch (*data)
+    {
+    case MAUVILLE_MAN_TRADER:
+        trader = (struct MauvilleOldManTrader *)data;
+        for (i = 0; i < 4; i++)
+        {
+            languages[i] = trader->language[i];
+        }
+        return 4;
+
+    case MAUVILLE_MAN_STORYTELLER:
+        storyteller = (struct MauvilleManStoryteller *)data;
+        for (i = 0; i < 4; i++)
+        {
+            languages[i] = storyteller->language[i];
+        }
+        return 4;
+
+    case MAUVILLE_MAN_BARD:
+        bard = (struct MauvilleManBard *)data;
+        languages[0] = bard->language;
+        return 1;
+
+    case MAUVILLE_MAN_HIPSTER:
+        hipster = (struct MauvilleManHipster *)data;
+        languages[0] = hipster->language;
+        return 1;
+
+    case MAUVILLE_MAN_GIDDY:
+        giddy = (struct MauvilleManGiddy *)data;
+        languages[0] = giddy->language;
+        return 1;
+
+    }
+
+    return 0;
+}
+#endif

@@ -22,5 +22,9 @@ void LoadBattlePyramidObjectEventTemplates(void);
 void LoadBattlePyramidFloorObjectEventScripts(void);
 u8 GetNumBattlePyramidObjectEvents(void);
 u16 GetBattlePyramidPickupItemId(void);
+#ifdef DEBUG
+u8 DebugGetPyramidFloorTemplateId(void);
+void DebugGetPyramidFloorLayoutOffsets(u8 *layoutOffsets);
+#endif
 
 #endif // GUARD_BATTLE_PYRAMID_H

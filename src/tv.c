@@ -22,6 +22,7 @@
 #include "event_scripts.h"
 #include "shop.h"
 #include "lilycove_lady.h"
+#include "debug_menu.h"
 #include "pokedex.h"
 #include "event_object_movement.h"
 #include "text.h"
@@ -51,14 +52,6 @@
 #define rbernoulli(num, den) BernoulliTrial(0xFFFF * (num) / (den))
 
 enum {
-    TVGROUP_NONE,
-    TVGROUP_UNUSED,
-    TVGROUP_NORMAL,
-    TVGROUP_RECORD_MIX,
-    TVGROUP_OUTBREAK,
-};
-
-enum {
     SLOT_MACHINE,
     ROULETTE,
 };
@@ -85,7 +78,6 @@ static EWRAM_DATA ALIGNED(4) u8 sTVShowState = 0;
 static EWRAM_DATA u8 sTVSecretBaseSecretsRandomValues[3] = {};
 
 static void ClearPokeNews(void);
-static u8 GetTVGroupByShowId(u8);
 static u8 FindFirstActiveTVShowThatIsNotAMassOutbreak(void);
 static void SetTVMetatilesOnMap(int, int, u16);
 static u8 FindAnyPokeNewsOnTheAir(void);
@@ -93,7 +85,6 @@ static void TakeGabbyAndTyOffTheAir(void);
 static bool8 BernoulliTrial(u16 ratio);
 static s8 FindFirstEmptyRecordMixTVShowSlot(TVShow *);
 static bool8 IsRecordMixShowAlreadySpawned(u8, bool8);
-static void StorePlayerIdInRecordMixShow(TVShow *);
 static void DeleteTVShowInArrayByIdx(TVShow *, u8);
 static s8 FindFirstEmptyNormalTVShowSlot(TVShow *);
 static void TryReplaceOldTVShowOfKind(u8);
@@ -101,7 +92,6 @@ static void InterviewBefore_BravoTrainerPkmnProfile(void);
 static void InterviewBefore_NameRater(void);
 static u16 GetRandomDifferentSpeciesSeenByPlayer(u16);
 static void Script_FindFirstEmptyNormalTVShowSlot(void);
-static void CompactTVShowArray(TVShow *);
 static s8 GetFirstEmptyPokeNewsSlot(PokeNews *);
 static bool8 IsAddingPokeNewsDisallowed(u8);
 static void ClearPokeNewsBySlot(u8);
@@ -189,12 +179,7 @@ static void DoTVShowSecretBaseSecrets(void);
 static void DoTVShowSafariFanClub(void);
 static void DoTVShowLilycoveContestLady(void);
 
-static const struct {
-    u16 species;
-    u16 moves[MAX_MON_MOVES];
-    u8 level;
-    u8 location;
-} sPokeOutbreakSpeciesList[] = {
+const struct OutbreakPokemon gPokeOutbreakSpeciesList[] = {
     {
         .species = SPECIES_SEEDOT,
         .moves = {MOVE_BIDE, MOVE_HARDEN, MOVE_LEECH_SEED},
@@ -1216,7 +1201,7 @@ static void TryPutPokemonTodayFailedOnTheAir(void)
     }
 }
 
-static void StorePlayerIdInRecordMixShow(TVShow *show)
+void StorePlayerIdInRecordMixShow(TVShow *show)
 {
     u32 id = GetPlayerIDAsU32();
     show->common.srcTrainerId2Lo = id;
@@ -1227,7 +1212,7 @@ static void StorePlayerIdInRecordMixShow(TVShow *show)
     show->common.trainerIdHi = id >> 8;
 }
 
-static void StorePlayerIdInNormalShow(TVShow *show)
+void StorePlayerIdInNormalShow(TVShow *show)
 {
     u32 id = GetPlayerIDAsU32();
     show->common.srcTrainerIdLo = id;
@@ -1263,6 +1248,14 @@ static void InterviewAfter_ContestLiveUpdates(void)
         DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, LAST_TVSHOW_IDX);
     }
 }
+
+#ifdef DEBUG
+void DebugAirContestLiveUpdates(void)
+{
+    if (sCurTVShowSlot != -1)
+        InterviewAfter_ContestLiveUpdates();
+}
+#endif
 
 void PutBattleUpdateOnTheAir(u8 opponentLinkPlayerId, u16 move, u16 speciesPlayer, u16 speciesOpponent)
 {
@@ -1582,7 +1575,11 @@ void PutLilycoveContestLadyShowOnTheAir(void)
 {
     TVShow *show;
 
+#ifdef DEBUG
+    TryReplaceOldTVShowOfKind(TVSHOW_LILYCOVE_CONTEST_LADY);
+#else
     Script_FindFirstEmptyNormalTVShowSlot();
+#endif
     if (gSpecialVar_Result != TRUE)
     {
         show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
@@ -1596,6 +1593,28 @@ void PutLilycoveContestLadyShowOnTheAir(void)
         StorePlayerIdInNormalShow(show);
     }
 }
+
+#ifdef DEBUG
+// Same as PutLilycoveContestLadyShowOnTheAir, but with the category and result picked in the debug menu.
+void DebugPutContestLadyShowOnTheAir(void)
+{
+    TVShow *show;
+
+    TryReplaceOldTVShowOfKind(TVSHOW_LILYCOVE_CONTEST_LADY);
+    if (gSpecialVar_Result == TRUE)
+        return;
+
+    show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+    show->contestLady.kind = TVSHOW_LILYCOVE_CONTEST_LADY;
+    show->contestLady.active = TRUE;
+    DebugBufferPlayerName(show->contestLady.playerName);
+    DebugBufferContestLadyTvMon(&show->contestLady.contestCategory, show->contestLady.nickname);
+    show->contestLady.pokeblockState = DebugGetContestLadyTvPokeblockState();
+    StorePlayerIdInNormalShow(show);
+    show->contestLady.language = gGameLanguage;
+    show->contestLady.pokemonNameLanguage = show->contestLady.language;
+}
+#endif
 
 static void InterviewAfter_FanClubLetter(void)
 {
@@ -1661,20 +1680,20 @@ static void TryStartRandomMassOutbreak(void)
             sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
             if (sCurTVShowSlot != -1)
             {
-                outbreakIdx = Random() % ARRAY_COUNT(sPokeOutbreakSpeciesList);
+                outbreakIdx = Random() % ARRAY_COUNT(gPokeOutbreakSpeciesList);
                 show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
                 show->massOutbreak.kind = TVSHOW_MASS_OUTBREAK;
                 show->massOutbreak.active = TRUE;
-                show->massOutbreak.level = sPokeOutbreakSpeciesList[outbreakIdx].level;
+                show->massOutbreak.level = gPokeOutbreakSpeciesList[outbreakIdx].level;
                 show->massOutbreak.unused1 = 0;
                 show->massOutbreak.unused3 = 0;
-                show->massOutbreak.species = sPokeOutbreakSpeciesList[outbreakIdx].species;
+                show->massOutbreak.species = gPokeOutbreakSpeciesList[outbreakIdx].species;
                 show->massOutbreak.unused2 = 0;
-                show->massOutbreak.moves[0] = sPokeOutbreakSpeciesList[outbreakIdx].moves[0];
-                show->massOutbreak.moves[1] = sPokeOutbreakSpeciesList[outbreakIdx].moves[1];
-                show->massOutbreak.moves[2] = sPokeOutbreakSpeciesList[outbreakIdx].moves[2];
-                show->massOutbreak.moves[3] = sPokeOutbreakSpeciesList[outbreakIdx].moves[3];
-                show->massOutbreak.locationMapNum = sPokeOutbreakSpeciesList[outbreakIdx].location;
+                show->massOutbreak.moves[0] = gPokeOutbreakSpeciesList[outbreakIdx].moves[0];
+                show->massOutbreak.moves[1] = gPokeOutbreakSpeciesList[outbreakIdx].moves[1];
+                show->massOutbreak.moves[2] = gPokeOutbreakSpeciesList[outbreakIdx].moves[2];
+                show->massOutbreak.moves[3] = gPokeOutbreakSpeciesList[outbreakIdx].moves[3];
+                show->massOutbreak.locationMapNum = gPokeOutbreakSpeciesList[outbreakIdx].location;
                 show->massOutbreak.locationMapGroup = 0;
                 show->massOutbreak.unused4 = 0;
                 show->massOutbreak.probability = 50;
@@ -2582,7 +2601,7 @@ static void ClearPokeNewsBySlot(u8 i)
     gSaveBlock1Ptr->pokeNews[i].dayCountdown = 0;
 }
 
-static void CompactPokeNews(void)
+void CompactPokeNews(void)
 {
     u8 i;
     u8 j;
@@ -3036,7 +3055,7 @@ static void DeleteTVShowInArrayByIdx(TVShow *shows, u8 idx)
         shows[idx].commonInit.data[i] = 0;
 }
 
-static void CompactTVShowArray(TVShow *shows)
+void CompactTVShowArray(TVShow *shows)
 {
     u8 i;
     u8 j;
@@ -3334,7 +3353,7 @@ void IsMonOTIDNotPlayers(void)
         gSpecialVar_Result = TRUE;
 }
 
-static u8 GetTVGroupByShowId(u8 kind)
+u8 GetTVGroupByShowId(u8 kind)
 {
     if (kind == TVSHOW_OFF_AIR)
         return TVGROUP_NONE;
@@ -6826,3 +6845,80 @@ void ResetTVShowState(void)
 {
     sTVShowState = 0;
 }
+
+#ifdef DEBUG
+
+int DebugGetTvShowLanguages(TVShow *show, int languages[])
+{
+    int ret = 1;
+    switch (show->common.kind)
+    {
+    case TVSHOW_FAN_CLUB_LETTER:
+    case TVSHOW_RECENT_HAPPENINGS:
+        languages[0] = show->fanclubLetter.language;
+        break;
+
+    case TVSHOW_PKMN_FAN_CLUB_OPINIONS:
+        languages[0] = show->fanclubOpinions.language;
+        languages[1] = show->fanclubOpinions.pokemonNameLanguage;
+        ret = 2;
+        break;
+    case TVSHOW_NAME_RATER_SHOW:
+        languages[0] = show->nameRaterShow.language;
+        languages[1] = show->nameRaterShow.pokemonNameLanguage;
+        ret = 2;
+        break;
+    case TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE:
+        languages[0] = show->bravoTrainer.language;
+        languages[1] = show->bravoTrainer.pokemonNameLanguage;
+        ret = 2;
+        break;
+    case TVSHOW_BRAVO_TRAINER_BATTLE_TOWER_PROFILE:
+        languages[0] = show->bravoTrainerTower.playerLanguage;
+        languages[1] = show->bravoTrainerTower.opponentLanguage;
+        ret = 2;
+        break;
+    case TVSHOW_MASS_OUTBREAK:
+        languages[0] = show->massOutbreak.language;
+        break;
+    case TVSHOW_CONTEST_LIVE_UPDATES:
+        languages[0] = show->contestLiveUpdates.winningTrainerLanguage;
+        languages[1] = show->contestLiveUpdates.losingTrainerLanguage;
+        ret = 2;
+        break;
+    case TVSHOW_BATTLE_UPDATE:
+        languages[0] = show->battleUpdate.language;
+        languages[1] = show->battleUpdate.linkOpponentLanguage;
+        ret = 2;
+        break;
+    case TVSHOW_3_CHEERS_FOR_POKEBLOCKS:
+        languages[0] = show->threeCheers.language;
+        languages[1] = show->threeCheers.worstBlenderLanguage;
+        ret = 2;
+        break;
+    case TVSHOW_FAN_CLUB_SPECIAL:
+        languages[0] = show->fanClubSpecial.language;
+        languages[1] = show->fanClubSpecial.idolNameLanguage;
+        ret = 2;
+        break;
+    case TVSHOW_LILYCOVE_CONTEST_LADY:
+        languages[0] = show->contestLady.language;
+        languages[1] = show->contestLady.pokemonNameLanguage;
+        ret = 2;
+        break;
+    case TVSHOW_POKEMON_TODAY_CAUGHT:
+        languages[0] = show->pokemonToday.language;
+        languages[1] = show->pokemonToday.language2;
+        ret = 2;
+        break;
+    case TVSHOW_DUMMY:
+        languages[0] = show->dummy.language;
+        break;
+    case TVSHOW_SMART_SHOPPER:
+        languages[0] = show->smartshopperShow.language;
+        break;
+    case TVSHOW_POKEMON_TODAY_FAILED:
+        break;
+    }
+}
+#endif

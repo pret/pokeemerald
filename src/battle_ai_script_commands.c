@@ -5,6 +5,9 @@
 #include "battle_factory.h"
 #include "battle_setup.h"
 #include "data.h"
+#ifdef DEBUG
+#include "debug_menu.h"
+#endif
 #include "item.h"
 #include "pokemon.h"
 #include "random.h"
@@ -377,6 +380,11 @@ void BattleAI_SetupAIData(u8 defaultScoreMoves)
 
     if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
         AI_THINKING_STRUCT->aiFlags |= AI_SCRIPT_DOUBLE_BATTLE; // act smart in doubles and don't attack your partner
+
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_AI_DEBUG)
+        AI_THINKING_STRUCT->aiFlags = gDebugAiFlags;
+#endif
 }
 
 u8 BattleAI_ChooseMoveOrAction(void)
@@ -447,8 +455,7 @@ static u8 ChooseMoveOrAction_Singles(void)
 
 static u8 ChooseMoveOrAction_Doubles(void)
 {
-    s32 i;
-    s32 j;
+    s32 i, mostViableTargetsNo;
 #ifndef BUGFIX
     s32 scriptsToRun;
 #else
@@ -459,89 +466,95 @@ static u8 ChooseMoveOrAction_Doubles(void)
     // only set when it's the first battle
     u32 scriptsToRun;
 #endif
+    /* Double-battle target evaluation scratch arrays */
+#ifdef DEBUG
+    EWRAM_DATA static s16 bestMovePointsForTarget[MAX_BATTLERS_COUNT] = {0};
+    EWRAM_DATA static u8 mostViableTargetsArray[MAX_BATTLERS_COUNT] = {0};
+    EWRAM_DATA static s8 actionOrMoveIndex[MAX_BATTLERS_COUNT] = {0};
+#else
     s16 bestMovePointsForTarget[MAX_BATTLERS_COUNT];
-    s8 mostViableTargetsArray[MAX_BATTLERS_COUNT];
-    u8 actionOrMoveIndex[MAX_BATTLERS_COUNT];
-    u8 mostViableMovesScores[MAX_MON_MOVES];
-    u8 mostViableMovesIndices[MAX_MON_MOVES];
-    s32 mostViableTargetsNo;
-    s32 mostViableMovesNo;
+    u8 mostViableTargetsArray[MAX_BATTLERS_COUNT];
+    s8 actionOrMoveIndex[MAX_BATTLERS_COUNT];
+#endif
     s16 mostMovePoints;
 
     for (i = 0; i < MAX_BATTLERS_COUNT; i++)
     {
         if (i == sBattler_AI || gBattleMons[i].hp == 0)
         {
-            actionOrMoveIndex[i] = 0xFF;
+            actionOrMoveIndex[i] = -1;
             bestMovePointsForTarget[i] = -1;
+            continue;
+        }
+
+        if (gBattleTypeFlags & BATTLE_TYPE_PALACE)
+            BattleAI_SetupAIData((gBattleStruct->palaceFlags & 0xF0) >> MAX_BATTLERS_COUNT);
+        else
+            BattleAI_SetupAIData(ALL_MOVES_MASK);
+
+        gBattlerTarget = i;
+
+        if ((i & BIT_SIDE) != (sBattler_AI & BIT_SIDE))
+            RecordLastUsedMoveByTarget();
+
+        AI_THINKING_STRUCT->aiLogicId = 0;
+        AI_THINKING_STRUCT->movesetIndex = 0;
+        scriptsToRun = AI_THINKING_STRUCT->aiFlags;
+        while (scriptsToRun != 0)
+        {
+            if (scriptsToRun & 1)
+            {
+                AI_THINKING_STRUCT->aiState = AIState_SettingUp;
+                BattleAI_DoAIProcessing();
+            }
+            scriptsToRun >>= 1;
+            AI_THINKING_STRUCT->aiLogicId++;
+            AI_THINKING_STRUCT->movesetIndex = 0;
+        }
+
+        if (AI_THINKING_STRUCT->aiAction & AI_ACTION_FLEE)
+        {
+            actionOrMoveIndex[i] = AI_CHOICE_FLEE;
+        }
+        else if (AI_THINKING_STRUCT->aiAction & AI_ACTION_WATCH)
+        {
+            actionOrMoveIndex[i] = AI_CHOICE_WATCH;
         }
         else
         {
-            if (gBattleTypeFlags & BATTLE_TYPE_PALACE)
-                BattleAI_SetupAIData(gBattleStruct->palaceFlags >> MAX_BATTLERS_COUNT);
-            else
-                BattleAI_SetupAIData(ALL_MOVES_MASK);
+            u8 mostViableMovesScores[MAX_MON_MOVES];
+            u8 mostViableMovesIndices[MAX_MON_MOVES];
+            s32 mostViableMovesNo, j;
 
-            gBattlerTarget = i;
-
-            if ((i & BIT_SIDE) != (sBattler_AI & BIT_SIDE))
-                RecordLastUsedMoveByTarget();
-
-            AI_THINKING_STRUCT->aiLogicId = 0;
-            AI_THINKING_STRUCT->movesetIndex = 0;
-            scriptsToRun = AI_THINKING_STRUCT->aiFlags;
-            while (scriptsToRun != 0)
+            mostViableMovesScores[0] = AI_THINKING_STRUCT->score[0];
+            mostViableMovesIndices[0] = 0;
+            mostViableMovesNo = 1;
+            for (j = 1; j < MAX_MON_MOVES; j++)
             {
-                if (scriptsToRun & 1)
+                if (gBattleMons[sBattler_AI].moves[j] != 0)
                 {
-                    AI_THINKING_STRUCT->aiState = AIState_SettingUp;
-                    BattleAI_DoAIProcessing();
-                }
-                scriptsToRun >>= 1;
-                AI_THINKING_STRUCT->aiLogicId++;
-                AI_THINKING_STRUCT->movesetIndex = 0;
-            }
-
-            if (AI_THINKING_STRUCT->aiAction & AI_ACTION_FLEE)
-            {
-                actionOrMoveIndex[i] = AI_CHOICE_FLEE;
-            }
-            else if (AI_THINKING_STRUCT->aiAction & AI_ACTION_WATCH)
-            {
-                actionOrMoveIndex[i] = AI_CHOICE_WATCH;
-            }
-            else
-            {
-                mostViableMovesScores[0] = AI_THINKING_STRUCT->score[0];
-                mostViableMovesIndices[0] = 0;
-                mostViableMovesNo = 1;
-                for (j = 1; j < MAX_MON_MOVES; j++)
-                {
-                    if (gBattleMons[sBattler_AI].moves[j] != 0)
+                    if (mostViableMovesScores[0] == AI_THINKING_STRUCT->score[j])
                     {
-                        if (mostViableMovesScores[0] == AI_THINKING_STRUCT->score[j])
-                        {
-                            mostViableMovesScores[mostViableMovesNo] = AI_THINKING_STRUCT->score[j];
-                            mostViableMovesIndices[mostViableMovesNo] = j;
-                            mostViableMovesNo++;
-                        }
-                        if (mostViableMovesScores[0] < AI_THINKING_STRUCT->score[j])
-                        {
-                            mostViableMovesScores[0] = AI_THINKING_STRUCT->score[j];
-                            mostViableMovesIndices[0] = j;
-                            mostViableMovesNo = 1;
-                        }
+                        mostViableMovesScores[mostViableMovesNo] = AI_THINKING_STRUCT->score[j];
+                        mostViableMovesIndices[mostViableMovesNo] = j;
+                        mostViableMovesNo++;
+                    }
+                    if (mostViableMovesScores[0] < AI_THINKING_STRUCT->score[j])
+                    {
+                        mostViableMovesScores[0] = AI_THINKING_STRUCT->score[j];
+                        mostViableMovesIndices[0] = j;
+                        mostViableMovesNo = 1;
                     }
                 }
-                actionOrMoveIndex[i] = mostViableMovesIndices[Random() % mostViableMovesNo];
-                bestMovePointsForTarget[i] = mostViableMovesScores[0];
+            }
+            actionOrMoveIndex[i] = mostViableMovesIndices[Random() % mostViableMovesNo];
+            bestMovePointsForTarget[i] = mostViableMovesScores[0];
 
-                // Don't use a move against ally if it has less than 100 points.
-                if (i == BATTLE_PARTNER(sBattler_AI) && bestMovePointsForTarget[i] < 100)
-                {
+            // Don't use a move against ally if it has less than 100 points.
+            if (i == BATTLE_PARTNER(sBattler_AI))
+            {
+                if (bestMovePointsForTarget[i] < 100)
                     bestMovePointsForTarget[i] = -1;
-                    mostViableMovesScores[0] = mostViableMovesScores[0]; // Needed to match.
-                }
             }
         }
     }
@@ -553,10 +566,7 @@ static u8 ChooseMoveOrAction_Doubles(void)
     for (i = 1; i < MAX_BATTLERS_COUNT; i++)
     {
         if (mostMovePoints == bestMovePointsForTarget[i])
-        {
-            mostViableTargetsArray[mostViableTargetsNo] = i;
-            mostViableTargetsNo++;
-        }
+            mostViableTargetsArray[mostViableTargetsNo++] = i;
         if (mostMovePoints < bestMovePointsForTarget[i])
         {
             mostMovePoints = bestMovePointsForTarget[i];

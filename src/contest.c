@@ -1,6 +1,7 @@
 #include "global.h"
 #include "gpu_regs.h"
 #include "bg.h"
+#include "debug_menu.h"
 #include "malloc.h"
 #include "battle.h"
 #include "battle_anim.h"
@@ -59,6 +60,20 @@ static void Task_DisplayAppealNumberText(u8 taskId);
 static void Task_TryShowMoveSelectScreen(u8 taskId);
 static void Task_ShowMoveSelectScreen(u8 taskId);
 static void Task_HandleMoveSelectInput(u8 taskId);
+#ifdef DEBUG
+static void ContestDebugTogglePointTotal(void);
+void ContestDebugToggleBitfields(bool8 loserFlags);
+static void Contest_PrintTextToBg0WindowStd(u32 windowId, const u8 *text);
+static void Task_DebugContestMoveSelect(u8 taskId);
+static void Task_DebugContestMoveAnim(u8 taskId);
+static void Task_DebugPrintContestTvEvent(u8 taskId);
+
+#define tDebugMoveState data[0]
+#define tDebugMove data[1]
+#define tDebugMoveSprite data[2]
+#define tDebugMoveDelay data[3]
+#define tDebugMoveRepeatTimer data[10]
+#endif
 static void DrawMoveSelectArrow(s8);
 static void EraseMoveSelectArrow(s8);
 static void Task_SelectedMove(u8 taskId);
@@ -1131,7 +1146,7 @@ static void AllocContestResources(void)
     gContestResources->gfxState = AllocZeroed(sizeof(struct ContestGraphicsState) * CONTESTANT_COUNT);
     gContestResources->moveAnim = AllocZeroed(sizeof(struct ContestMoveAnimData));
     gContestResources->tv = AllocZeroed(sizeof(struct ContestTV) * CONTESTANT_COUNT);
-    gContestResources->unused = AllocZeroed(sizeof(struct ContestUnused));
+    gContestResources->tvDebug = AllocZeroed(sizeof(struct ContestTvDebugData));
     gContestResources->contestBgTilemaps[0] = AllocZeroed(0x1000);
     gContestResources->contestBgTilemaps[1] = AllocZeroed(0x1000);
     gContestResources->contestBgTilemaps[2] = AllocZeroed(0x1000);
@@ -1153,7 +1168,7 @@ static void FreeContestResources(void)
     FREE_AND_SET_NULL(gContestResources->gfxState);
     FREE_AND_SET_NULL(gContestResources->moveAnim);
     FREE_AND_SET_NULL(gContestResources->tv);
-    FREE_AND_SET_NULL(gContestResources->unused);
+    FREE_AND_SET_NULL(gContestResources->tvDebug);
     FREE_AND_SET_NULL(gContestResources->contestBgTilemaps[0]);
     FREE_AND_SET_NULL(gContestResources->contestBgTilemaps[1]);
     FREE_AND_SET_NULL(gContestResources->contestBgTilemaps[2]);
@@ -1434,6 +1449,18 @@ static void CB2_ContestMain(void)
 {
     s32 i;
 
+#ifdef DEBUG
+    if (gDebugMainFlag == TRUE)
+    {
+        if (gMain.newKeys == SELECT_BUTTON)
+            ContestDebugTogglePointTotal();
+        else if (gMain.newKeys == R_BUTTON)
+            ContestDebugToggleBitfields(FALSE);
+        else if (gMain.newKeys == L_BUTTON)
+            ContestDebugToggleBitfields(TRUE);
+    }
+#endif
+
     AnimateSprites();
     RunTasks();
     BuildOamBuffer();
@@ -1614,9 +1641,176 @@ static void Task_HandleMoveSelectInput(u8 taskId)
             if (numMoves > 1)
                 PlaySE(SE_SELECT);
             break;
+#ifdef DEBUG
+        case START_BUTTON:
+            if (gDebugMainFlag == TRUE)
+            {
+                if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
+                    break;
+                gTasks[taskId].tDebugMoveState = 0;
+                gTasks[taskId].tDebugMove = gContestMons[gContestPlayerMonIndex].moves[0];
+                gTasks[taskId].func = Task_DebugContestMoveSelect;
+            }
+            break;
+#endif
         }
     }
 }
+
+#ifdef DEBUG
+static void Task_DebugContestMoveSelect(u8 taskId)
+{
+    u8 moveNumber[30];
+
+    switch (gTasks[taskId].tDebugMoveState)
+    {
+    case 0:
+        FillWindowPixelBuffer(WIN_MOVE0, PIXEL_FILL(0));
+        FillWindowPixelBuffer(WIN_MOVE1, PIXEL_FILL(0));
+        ConvertIntToDecimalStringN(moveNumber, gTasks[taskId].tDebugMove, STR_CONV_MODE_LEADING_ZEROS, 3);
+        Contest_PrintTextToBg0WindowStd(WIN_MOVE0, gMoveNames[gTasks[taskId].tDebugMove]);
+        Contest_PrintTextToBg0WindowStd(WIN_MOVE1, moveNumber);
+        PrintContestMoveDescription(gTasks[taskId].tDebugMove);
+        gTasks[taskId].tDebugMoveState++;
+        break;
+    case 1:
+        switch (gMain.newAndRepeatedKeys)
+        {
+        case DPAD_LEFT:
+            gTasks[taskId].tDebugMove--;
+            if (gTasks[taskId].tDebugMove < MOVE_POUND)
+                gTasks[taskId].tDebugMove = MOVES_COUNT - 1;
+            gTasks[taskId].tDebugMoveState--;
+            break;
+        case L_BUTTON:
+            gTasks[taskId].tDebugMove -= 10;
+            if (gTasks[taskId].tDebugMove < MOVE_POUND)
+                gTasks[taskId].tDebugMove = MOVES_COUNT - 1;
+            gTasks[taskId].tDebugMoveState--;
+            break;
+        case DPAD_RIGHT:
+            gTasks[taskId].tDebugMove++;
+            if (gTasks[taskId].tDebugMove >= MOVES_COUNT)
+                gTasks[taskId].tDebugMove = MOVE_POUND;
+            gTasks[taskId].tDebugMoveState--;
+            break;
+        case R_BUTTON:
+            gTasks[taskId].tDebugMove += 10;
+            if (gTasks[taskId].tDebugMove >= MOVES_COUNT)
+                gTasks[taskId].tDebugMove = MOVE_POUND;
+            gTasks[taskId].tDebugMoveState--;
+            break;
+        case START_BUTTON:
+        case SELECT_BUTTON:
+            gBattle_BG0_Y = 0;
+            gBattle_BG2_Y = 0;
+            SlideApplauseMeterOut();
+            gTasks[taskId].tDebugMoveState = 0;
+            gTasks[taskId].func = Task_DebugContestMoveAnim;
+            break;
+        case B_BUTTON:
+            gContestMons[gContestPlayerMonIndex].moves[0] = gTasks[taskId].tDebugMove;
+            gTasks[taskId].tDebugMoveState = 0;
+            gTasks[taskId].tDebugMove = 0;
+            gTasks[taskId].tDebugMoveSprite = 0;
+            gTasks[taskId].tDebugMoveDelay = 0;
+            gTasks[taskId].func = Task_ShowMoveSelectScreen;
+            break;
+        }
+        break;
+    }
+}
+
+static void Task_DebugContestMoveAnim(u8 taskId)
+{
+    u8 spriteId;
+    s32 i;
+
+    switch (gTasks[taskId].tDebugMoveState)
+    {
+    case 0:
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+            gBattleMonForms[i] = 0;
+        memset(gContestResources->moveAnim, 0, sizeof(*gContestResources->moveAnim));
+        SetMoveAnimAttackerData(gContestPlayerMonIndex);
+        spriteId = CreateContestantSprite(
+            gContestMons[gContestPlayerMonIndex].species,
+            gContestMons[gContestPlayerMonIndex].otId,
+            gContestMons[gContestPlayerMonIndex].personality,
+            gContestPlayerMonIndex);
+        gSprites[spriteId].x2 = 120;
+        gSprites[spriteId].callback = SpriteCB_MonSlideIn;
+        gTasks[taskId].tDebugMoveSprite = spriteId;
+        gBattlerSpriteIds[gBattlerAttacker] = spriteId;
+        gTasks[taskId].tDebugMoveDelay = 0;
+        gTasks[taskId].tDebugMoveState++;
+        eContest.moveAnimTurnCount = 0;
+        break;
+    case 1:
+        spriteId = gTasks[taskId].tDebugMoveSprite;
+        if (gSprites[spriteId].callback == SpriteCallbackDummy)
+        {
+            eContestantStatus[gContestPlayerMonIndex].currMove = gTasks[taskId].tDebugMove;
+            SetMoveSpecificAnimData(gContestPlayerMonIndex);
+            SetMoveAnimAttackerData(gContestPlayerMonIndex);
+            SetMoveTargetPosition(gTasks[taskId].tDebugMove);
+            DoMoveAnim(gTasks[taskId].tDebugMove);
+            gTasks[taskId].tDebugMoveDelay = 0;
+            gTasks[taskId].tDebugMoveState++;
+        }
+        break;
+    case 2:
+        gAnimScriptCallback();
+        if (!gAnimScriptActive)
+        {
+            ClearMoveAnimData(gContestPlayerMonIndex);
+            if (eContest.moveAnimTurnCount != 0)
+            {
+                gTasks[taskId].tDebugMoveRepeatTimer = 0;
+                gTasks[taskId].tDebugMoveState = 20;
+                break;
+            }
+            gTasks[taskId].tDebugMoveState++;
+        }
+        break;
+    case 3:
+        if (gTasks[taskId].tDebugMoveDelay++ == 20)
+        {
+            spriteId = gTasks[taskId].tDebugMoveSprite;
+            gSprites[spriteId].callback = SpriteCB_MonSlideOut;
+            SlideApplauseMeterIn();
+            gTasks[taskId].tDebugMoveDelay = 0;
+            gTasks[taskId].tDebugMoveState++;
+        }
+        break;
+    case 4:
+        spriteId = gTasks[taskId].tDebugMoveSprite;
+        if (gSprites[spriteId].invisible)
+        {
+            FreeSpriteOamMatrix(&gSprites[spriteId]);
+            DestroySprite(&gSprites[spriteId]);
+            gTasks[taskId].tDebugMoveState = 0;
+            gTasks[taskId].func = Task_DebugContestMoveSelect;
+            gBattle_BG0_Y = DISPLAY_HEIGHT;
+            gBattle_BG2_Y = DISPLAY_HEIGHT;
+        }
+        break;
+    case 20:
+        if (gTasks[taskId].tDebugMoveRepeatTimer++ > 30)
+        {
+            gTasks[taskId].tDebugMoveRepeatTimer = 0;
+            gTasks[taskId].tDebugMoveState = 1;
+        }
+        break;
+    }
+}
+
+#undef tDebugMoveState
+#undef tDebugMove
+#undef tDebugMoveSprite
+#undef tDebugMoveDelay
+#undef tDebugMoveRepeatTimer
+#endif
 
 static void DrawMoveSelectArrow(s8 moveIndex)
 {
@@ -2668,7 +2862,21 @@ static void Task_EndAppeals(u8 taskId)
     ContestClearGeneralTextWindow();
     if (!(gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK))
     {
+#ifdef DEBUG
+        if (eContestDebugMode == CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS
+         || eContestDebugMode == CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS)
+        {
+            CalculateContestLiveUpdateData();
+            SetConestLiveUpdateTVData();
+            ContestDebugPrintBitStrings();
+        }
+        else
+        {
+            BravoTrainerPokemonProfile_BeforeInterview1(eContestantStatus[gContestPlayerMonIndex].prevMove);
+        }
+#else
         BravoTrainerPokemonProfile_BeforeInterview1(eContestantStatus[gContestPlayerMonIndex].prevMove);
+#endif
     }
     else
     {
@@ -2681,6 +2889,16 @@ static void Task_EndAppeals(u8 taskId)
     Contest_StartTextPrinter(gStringVar4, TRUE);
     gTasks[taskId].data[2] = 0;
     gTasks[taskId].func = Task_WaitForOutOfTimeMsg;
+#ifdef DEBUG
+    if (eContestDebugMode == CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS
+     || eContestDebugMode == CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS)
+    {
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].func = Task_DebugPrintContestTvEvent;
+        if (gContestFinalStandings[gContestPlayerMonIndex] == 0)
+            DebugAirContestLiveUpdates();
+    }
+#endif
 }
 
 static void Task_WaitForOutOfTimeMsg(u8 taskId)
@@ -2707,6 +2925,129 @@ static void Task_DropCurtainAtAppealsEnd(u8 taskId)
         gTasks[taskId].data[0] = 0;
     }
 }
+
+#ifdef DEBUG
+
+static const u8 sDebugText_NotChampion[] = _("Did not win!");
+static const u8 sDebugText_TvChampion[] = _("Champion:\n{STR_VAR_1}'s {STR_VAR_2}");
+static const u8 sDebugText_TvRound1Place[] = _("Round 1 placing: {STR_VAR_1}");
+static const u8 sDebugText_TvRound2Place[] = _("Round 2 placing: {STR_VAR_1}");
+static const u8 sDebugText_TvChampionEvent[] = _("Champion TV event: {STR_VAR_1}");
+static const u8 sDebugText_TvMostUsedMove[] = _("Most used move:\n{STR_VAR_1}");
+static const u8 sDebugText_TvLoser[] = _("Loser:\n{STR_VAR_1}'s {STR_VAR_2}");
+static const u8 sDebugText_TvLoserEvent[] = _("Loser TV event: {STR_VAR_1}");
+
+static void Task_DebugPrintContestTvEvent(u8 taskId)
+{
+    int i;
+    u8 event;
+
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        if (!Contest_RunTextPrinters())
+        {
+            ContestClearGeneralTextWindow();
+            if (gContestFinalStandings[gContestPlayerMonIndex] != 0)
+            {
+                Contest_StartTextPrinter(sDebugText_NotChampion, TRUE);
+                gTasks[taskId].data[0] = 0xFF;
+                break;
+            }
+            StringCopy(gStringVar1, gContestMons[gContestResources->tvDebug->champion].trainerName);
+            StringCopy(gStringVar2, gContestMons[gContestResources->tvDebug->champion].nickname);
+            StringExpandPlaceholders(gStringVar4, sDebugText_TvChampion);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 1:
+        if (!Contest_RunTextPrinters())
+        {
+            ContestClearGeneralTextWindow();
+            ConvertIntToDecimalStringN(gStringVar1, gContestResources->tvDebug->round1Placing + 1, STR_CONV_MODE_LEADING_ZEROS, 1);
+            StringExpandPlaceholders(gStringVar4, sDebugText_TvRound1Place);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 2:
+        if (!Contest_RunTextPrinters())
+        {
+            ContestClearGeneralTextWindow();
+            ConvertIntToDecimalStringN(gStringVar1, gContestResources->tvDebug->round2Placing + 1, STR_CONV_MODE_LEADING_ZEROS, 1);
+            StringExpandPlaceholders(gStringVar4, sDebugText_TvRound2Place);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 3:
+        if (!Contest_RunTextPrinters())
+        {
+            ContestClearGeneralTextWindow();
+            event = gContestResources->tvDebug->championEvent;
+            for (i = 0; i < 8; i++)
+            {
+                if (event & 1)
+                    break;
+                event >>= 1;
+            }
+            ConvertIntToDecimalStringN(gStringVar1, i, STR_CONV_MODE_LEADING_ZEROS, 1);
+            StringExpandPlaceholders(gStringVar4, sDebugText_TvChampionEvent);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 4:
+        if (!Contest_RunTextPrinters())
+        {
+            ContestClearGeneralTextWindow();
+            StringCopy(gStringVar1, gMoveNames[gContestResources->tvDebug->mostUsedMove]);
+            StringExpandPlaceholders(gStringVar4, sDebugText_TvMostUsedMove);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 5:
+        if (!Contest_RunTextPrinters())
+        {
+            ContestClearGeneralTextWindow();
+            StringCopy(gStringVar1, gContestMons[gContestResources->tvDebug->loser].trainerName);
+            StringCopy(gStringVar2, gContestMons[gContestResources->tvDebug->loser].nickname);
+            StringExpandPlaceholders(gStringVar4, sDebugText_TvLoser);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 6:
+        if (!Contest_RunTextPrinters())
+        {
+            ContestClearGeneralTextWindow();
+            event = gContestResources->tvDebug->loserEvent;
+            for (i = 0; i < 8; i++)
+            {
+                if (event & 1)
+                    break;
+                event >>= 1;
+            }
+            ConvertIntToDecimalStringN(gStringVar1, i, STR_CONV_MODE_LEADING_ZEROS, 1);
+            StringExpandPlaceholders(gStringVar4, sDebugText_TvLoserEvent);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 7:
+    default:
+        if (!Contest_RunTextPrinters())
+        {
+            gTasks[taskId].data[0] = 0;
+            gTasks[taskId].func = Task_WaitForOutOfTimeMsg;
+        }
+        break;
+    }
+}
+
+#endif
 
 static void Task_TryCommunicateFinalStandings(u8 taskId)
 {
@@ -3048,7 +3389,7 @@ static void PrintContestantMonNameWithColor(u8 contestant, u8 color)
     Contest_PrintTextToBg0WindowAt(gContestantTurnOrder[contestant], gDisplayedStringBattle, 5, 1, FONT_NARROW);
 }
 
-static u16 CalculateContestantRound1Points(u8 who, u8 contestCategory)
+u16 CalculateContestantRound1Points(u8 who, u8 contestCategory)
 {
     u8 statMain;
     u8 statSub1;
@@ -3562,6 +3903,13 @@ static void CalculateFinalScores(void)
         CalculateTotalPointsForContestant(i);
     DetermineFinalStandings();
 }
+
+#ifdef DEBUG
+void DebugCalculateContestFinalScores(void)
+{
+    CalculateFinalScores();
+}
+#endif
 
 static s16 GetContestantRound2Points(u8 contestant)
 {
@@ -4249,7 +4597,7 @@ static void ContestDebugDoPrint(void)
     u8 *txtPtr;
     u8 text[8];
 
-    if (!gEnableContestDebugging)
+    if (!gDebugMainFlag)
         return;
 
     switch (eContestDebugMode)
@@ -5920,6 +6268,15 @@ static void SetConestLiveUpdateTVData(void)
     ContestLiveUpdates_SetWinnerAppealFlag(winnerFlag);
     ContestLiveUpdates_SetWinnerMoveUsed(gContestResources->tv[winner].move);
     ContestLiveUpdates_SetLoserData(loserFlag, loser);
+#ifdef DEBUG
+    gContestResources->tvDebug->champion = winner;
+    gContestResources->tvDebug->loser = loser;
+    gContestResources->tvDebug->round1Placing = round1Placing;
+    gContestResources->tvDebug->round2Placing = round2Placing;
+    gContestResources->tvDebug->championEvent = winnerFlag;
+    gContestResources->tvDebug->mostUsedMove = gContestResources->tv[winner].move;
+    gContestResources->tvDebug->loserEvent = loserFlag;
+#endif
 }
 
 // Unused
@@ -5957,7 +6314,7 @@ static void ContestDebugPrintBitStrings(void)
     u8 *txtPtr;
     u32 bits;
 
-    if (!gEnableContestDebugging)
+    if (!gDebugMainFlag)
         return;
 
     if (eContestDebugMode != CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS && eContestDebugMode != CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS)
@@ -6122,4 +6479,3 @@ void StripPlayerAndMonNamesForLinkContest(struct ContestPokemon *mon, s32 langua
         name[PLAYER_NAME_LENGTH] = EOS;
     }
 }
-

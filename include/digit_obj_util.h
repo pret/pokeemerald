@@ -1,6 +1,13 @@
 #ifndef GUARD_DIGIT_OBJ_UTIL_H
 #define GUARD_DIGIT_OBJ_UTIL_H
 
+enum
+{
+    DIGIT_OBJ_MODE_LEADING_ZEROS,
+    DIGIT_OBJ_MODE_MINUS_IN_FRONT,
+    DIGIT_OBJ_MODE_MINUS_IN_BACK,
+};
+
 struct DigitObjUtilTemplate
 {
     u8 strConvMode:2;

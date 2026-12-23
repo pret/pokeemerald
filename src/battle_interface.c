@@ -1,5 +1,6 @@
 #include "global.h"
 #include "battle.h"
+#include "debug_menu.h"
 #include "pokemon.h"
 #include "battle_controllers.h"
 #include "battle_interface.h"
@@ -1381,7 +1382,11 @@ void SwapHpBarsWithHpText(void)
     for (i = 0; i < gBattlersCount; i++)
     {
         if (gSprites[gHealthboxSpriteIds[i]].callback == SpriteCallbackDummy
+#ifdef DEBUG
+         && (gDebugMainFlag || GetBattlerSide(i) != B_SIDE_OPPONENT)
+#else
          && GetBattlerSide(i) != B_SIDE_OPPONENT
+#endif
          && (IsDoubleBattle() || GetBattlerSide(i) != B_SIDE_PLAYER))
         {
             bool8 noBars;
@@ -2217,6 +2222,15 @@ void UpdateHealthboxAttribute(u8 healthboxSpriteId, struct Pokemon *mon, u8 elem
     {
         if (elementId == HEALTHBOX_LEVEL || elementId == HEALTHBOX_ALL)
             UpdateLvlInHealthbox(healthboxSpriteId, GetMonData(mon, MON_DATA_LEVEL));
+#ifdef DEBUG
+        if (gDebugMainFlag == TRUE)
+        {
+            if (elementId == HEALTHBOX_CURRENT_HP || elementId == HEALTHBOX_ALL)
+                UpdateHpTextInHealthbox(healthboxSpriteId, GetMonData(mon, MON_DATA_HP), HP_CURRENT);
+            if (elementId == HEALTHBOX_MAX_HP || elementId == HEALTHBOX_ALL)
+                UpdateHpTextInHealthbox(healthboxSpriteId, GetMonData(mon, MON_DATA_MAX_HP), HP_MAX);
+        }
+#endif
         if (elementId == HEALTHBOX_HEALTH_BAR || elementId == HEALTHBOX_ALL)
         {
             LoadBattleBarGfx(0);

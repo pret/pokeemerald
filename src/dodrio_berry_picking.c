@@ -1,6 +1,7 @@
 #include "global.h"
 #include "malloc.h"
 #include "bg.h"
+#include "debug_menu.h"
 #include "dodrio_berry_picking.h"
 #include "dynamic_placeholder_text_util.h"
 #include "event_data.h"
@@ -283,6 +284,9 @@ EWRAM_DATA static struct StatusBar *sStatusBar = NULL;
 EWRAM_DATA static struct DodrioGame_Gfx *sGfx = NULL;
 
 static bool32 sExitingGame;
+#ifdef DEBUG
+EWRAM_DATA static bool32 sDodrioDebugEndless = FALSE;
+#endif
 
 static void ResetTasksAndSprites(void);
 static void InitDodrioGame(struct DodrioGame *);
@@ -663,7 +667,6 @@ static void (*const sMemberFuncs[])(void) =
 void StartDodrioBerryPicking(u16 partyId, MainCallback exitCallback)
 {
     sExitingGame = FALSE;
-
     if (gReceivedRemoteLinkPlayers && (sGame = AllocZeroed(sizeof(*sGame))))
     {
         ResetTasksAndSprites();
@@ -823,6 +826,10 @@ static void Task_DodrioGame_Leader(u8 taskId)
     if (!sExitingGame)
         UpdateGame_Leader();
 
+#ifdef DEBUG
+    if (JOY_NEW(R_BUTTON))
+        sDodrioDebugEndless = sDodrioDebugEndless == TRUE ? FALSE : TRUE;
+#endif
     SendLinkData_Leader();
 }
 
@@ -2076,7 +2083,14 @@ static void UpdateFallingBerries(void)
                     otherBerryMissed = TRUE;
                     sGame->playingSquishSound[i] = FALSE;
                     if (sGame->numGraySquares < NUM_STATUS_SQUARES)
+                    {
+#ifdef DEBUG
+                        if (sDodrioDebugEndless == FALSE)
+                            sGame->numGraySquares++;
+#else
                         sGame->numGraySquares++;
+#endif
+                    }
 
                     IncrementBerryResult(BERRY_MISSED, i, 0);
                     UpdateBerriesPickedInRow(FALSE);

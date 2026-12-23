@@ -1362,6 +1362,36 @@ static void SpriteCB_PlayerHead(struct Sprite *sprite)
 // Forward declarations.
 static void Task_HandleFrontierMap(u8 taskId);
 static void PrintOnFrontierMap(void);
+#ifdef DEBUG
+#include "debug_menu_bmp.h"
+#include "field_screen_effect.h"
+#include "script.h"
+
+static void DebugCallFPassReturn(void)
+{
+    UnlockPlayerFieldControls();
+    gFieldCallback = FadeInFromBlack;
+    SetMainCallback2(CB2_ReturnToField);
+}
+
+static void DebugCallFPassFade(u8 taskId)
+{
+    if (UpdatePaletteFade())
+        return;
+    ShowFrontierPass(DebugCallFPassReturn);
+    DestroyTask(taskId);
+}
+
+u8 DebugCallFPass(void)
+{
+    LockPlayerFieldControls();
+    DebugMenu_Exit();
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+    CreateTask(DebugCallFPassFade, 0);
+    return TRUE;
+}
+#endif
+
 static void InitFrontierMapSprites(void);
 static void HandleFrontierMapCursorMove(u8 direction);
 

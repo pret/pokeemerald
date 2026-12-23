@@ -1,6 +1,12 @@
 #include "global.h"
 #include "malloc.h"
 
+#ifdef DEBUG
+EWRAM_DATA u32 AllocCounter = 0;
+EWRAM_DATA u32 TotalAllocSize = 0;
+EWRAM_DATA u32 RestAllocSize = 0;
+#endif
+
 static void *sHeapStart;
 static u32 sHeapSize;
 
@@ -13,7 +19,7 @@ struct MemBlock {
     bool16 flag;
 
     // Magic number used for error checking. Should equal MALLOC_SYSTEM_ID.
-    u16 magic;
+    u16 magic_number;
 
     // Size of the block (not including this header struct).
     u32 size;
@@ -33,7 +39,7 @@ void PutMemBlockHeader(void *block, struct MemBlock *prev, struct MemBlock *next
     struct MemBlock *header = (struct MemBlock *)block;
 
     header->flag = FALSE;
-    header->magic = MALLOC_SYSTEM_ID;
+    header->magic_number = MALLOC_SYSTEM_ID;
     header->size = size;
     header->prev = prev;
     header->next = next;
@@ -89,47 +95,55 @@ void *AllocInternal(void *heapStart, u32 size)
         }
 
         if (pos->next == head)
+        {
+            AGB_ASSERT_EX(0, "../../gflib/malloc.c", 174);
             return NULL;
+        }
 
         pos = pos->next;
     }
 }
 
-void FreeInternal(void *heapStart, void *pointer)
+void FreeInternal(void *heapStart, void *p)
 {
-    if (pointer)
+    AGB_ASSERT_EX(p != NULL, "../../gflib/malloc.c", 195);
+    if (p)
     {
         struct MemBlock *head = (struct MemBlock *)heapStart;
-        struct MemBlock *block = (struct MemBlock *)((u8 *)pointer - sizeof(struct MemBlock));
-        block->flag = FALSE;
+        struct MemBlock *pos = (struct MemBlock *)((u8 *)p - sizeof(struct MemBlock));
+        AGB_ASSERT_EX(pos->magic_number == MALLOC_SYSTEM_ID, "../../gflib/malloc.c", 204);
+        AGB_ASSERT_EX(pos->flag == TRUE, "../../gflib/malloc.c", 205);
+        pos->flag = FALSE;
 
         // If the freed block isn't the last one, merge with the next block
         // if it's not in use.
-        if (block->next != head)
+        if (pos->next != head)
         {
-            if (!block->next->flag)
+            if (!pos->next->flag)
             {
-                block->size += sizeof(struct MemBlock) + block->next->size;
-                block->next->magic = 0;
-                block->next = block->next->next;
-                if (block->next != head)
-                    block->next->prev = block;
+                AGB_ASSERT_EX(pos->next->magic_number == MALLOC_SYSTEM_ID, "../../gflib/malloc.c", 211);
+                pos->size += sizeof(struct MemBlock) + pos->next->size;
+                pos->next->magic_number = 0;
+                pos->next = pos->next->next;
+                if (pos->next != head)
+                    pos->next->prev = pos;
             }
         }
 
         // If the freed block isn't the first one, merge with the previous block
         // if it's not in use.
-        if (block != head)
+        if (pos != head)
         {
-            if (!block->prev->flag)
+            if (!pos->prev->flag)
             {
-                block->prev->next = block->next;
+                AGB_ASSERT_EX(pos->prev->magic_number == MALLOC_SYSTEM_ID, "../../gflib/malloc.c", 228);
+                pos->prev->next = pos->next;
 
-                if (block->next != head)
-                    block->next->prev = block->prev;
+                if (pos->next != head)
+                    pos->next->prev = pos->prev;
 
-                block->magic = 0;
-                block->prev->size += sizeof(struct MemBlock) + block->size;
+                pos->magic_number = 0;
+                pos->prev->size += sizeof(struct MemBlock) + pos->size;
             }
         }
     }
@@ -155,16 +169,16 @@ bool32 CheckMemBlockInternal(void *heapStart, void *pointer)
     struct MemBlock *head = (struct MemBlock *)heapStart;
     struct MemBlock *block = (struct MemBlock *)((u8 *)pointer - sizeof(struct MemBlock));
 
-    if (block->magic != MALLOC_SYSTEM_ID)
+    if (block->magic_number != MALLOC_SYSTEM_ID)
         return FALSE;
 
-    if (block->next->magic != MALLOC_SYSTEM_ID)
+    if (block->next->magic_number != MALLOC_SYSTEM_ID)
         return FALSE;
 
     if (block->next != head && block->next->prev != block)
         return FALSE;
 
-    if (block->prev->magic != MALLOC_SYSTEM_ID)
+    if (block->prev->magic_number != MALLOC_SYSTEM_ID)
         return FALSE;
 
     if (block->prev != head && block->prev->next != block)
@@ -181,20 +195,56 @@ void InitHeap(void *heapStart, u32 heapSize)
     sHeapStart = heapStart;
     sHeapSize = heapSize;
     PutFirstMemBlockHeader(heapStart, heapSize);
+#ifdef DEBUG
+    AllocCounter = 0;
+    TotalAllocSize = 0;
+    RestAllocSize = sHeapSize;
+#endif
 }
 
 void *Alloc(u32 size)
 {
+#ifdef DEBUG
+    void *p;
+    u32 allocSize;
+
+    p = AllocInternal(sHeapStart, size);
+    allocSize = (((struct MemBlock *)(p - sizeof(struct MemBlock)))->size) + sizeof(struct MemBlock);
+    TotalAllocSize += allocSize;
+    RestAllocSize -= allocSize;
+    AllocCounter++;
+    return p;
+#else
     return AllocInternal(sHeapStart, size);
+#endif
 }
 
 void *AllocZeroed(u32 size)
 {
+#ifdef DEBUG
+    void *p;
+    u32 allocSize;
+
+    p = AllocZeroedInternal(sHeapStart, size);
+    allocSize = (((struct MemBlock *)(p - sizeof(struct MemBlock)))->size) + sizeof(struct MemBlock);
+    TotalAllocSize += allocSize;
+    RestAllocSize -= allocSize;
+    AllocCounter++;
+    return p;
+#else
     return AllocZeroedInternal(sHeapStart, size);
+#endif
 }
 
 void Free(void *pointer)
 {
+#ifdef DEBUG
+    u32 allocSize = ((struct MemBlock *)((u8 *)pointer - sizeof(struct MemBlock)))->size + sizeof(struct MemBlock);
+    TotalAllocSize -= allocSize;
+    RestAllocSize += allocSize;
+    AllocCounter--;
+#endif
+
     FreeInternal(sHeapStart, pointer);
 }
 
@@ -215,3 +265,15 @@ bool32 CheckHeap()
 
     return TRUE;
 }
+
+#ifdef DEBUG
+u32 GetAllocCounter(void)
+{
+    return AllocCounter;
+}
+
+u32 GetRestAllocSize(void)
+{
+    return RestAllocSize;
+}
+#endif

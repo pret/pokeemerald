@@ -220,6 +220,53 @@ static void UpdateLinkBattleRecords(struct LinkBattleRecords *records, const u8 
     SortLinkBattleRecords(records);
 }
 
+#ifdef DEBUG
+static const u8 sText_DebugRecordPlayer1[] = _("No. 1");
+static const u8 sText_DebugRecordPlayer2[] = _("No. 2");
+static const u8 sText_DebugRecordPlayer3[] = _("No. 3");
+static const u8 sText_DebugRecordPlayer4[] = _("No. 4");
+static const u8 sText_DebugRecordPlayer5[] = _("No. 5");
+static const u8 sText_DebugRecordPlayer6[] = _("No. 6");
+static const u8 sText_DebugRecordPlayer7[] = _("No. 7");
+
+static const struct {
+    u16 trainerId;
+    const u8 *name;
+} sDebugRecordPlayers[] =
+{
+    {1, sText_DebugRecordPlayer1},
+    {2, sText_DebugRecordPlayer2},
+    {3, sText_DebugRecordPlayer3},
+    {4, sText_DebugRecordPlayer4},
+    {5, sText_DebugRecordPlayer5},
+    {6, sText_DebugRecordPlayer6},
+    {7, sText_DebugRecordPlayer7},
+};
+
+static const struct {
+    u8 player;
+    u8 outcome;
+} sDebugRecordResults[] =
+{
+    {1, B_OUTCOME_WON},
+    {2, B_OUTCOME_WON},
+    {3, B_OUTCOME_WON},
+};
+
+// Fills the link battle records with sample opponents.
+void DebugSetTestLinkBattleRecords(void)
+{
+    s32 i, n;
+
+    ClearPlayerLinkBattleRecords();
+    for (i = 0; i < (s32)ARRAY_COUNT(sDebugRecordResults); i++)
+    {
+        n = sDebugRecordResults[i].player - 1;
+        UpdateLinkBattleRecords(&gSaveBlock1Ptr->linkBattleRecords, sDebugRecordPlayers[n].name, sDebugRecordPlayers[n].trainerId, sDebugRecordResults[i].outcome, 0);
+    }
+}
+#endif
+
 void ClearPlayerLinkBattleRecords(void)
 {
     ClearLinkBattleRecords(gSaveBlock1Ptr->linkBattleRecords.entries);

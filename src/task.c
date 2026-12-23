@@ -1,7 +1,15 @@
 #include "global.h"
 #include "task.h"
+#ifdef DEBUG
+#include "debug_menu.h"
+#include "debug_message.h"
+#endif
 
 COMMON_DATA struct Task gTasks[NUM_TASKS] = {0};
+
+#ifdef DEBUG
+EWRAM_DATA volatile u8 gDebugTaskCount = 0;
+#endif
 
 static void InsertTask(u8 newTaskId);
 static u8 FindFirstActiveTask(void);
@@ -22,6 +30,9 @@ void ResetTasks(void)
 
     gTasks[0].prev = HEAD_SENTINEL;
     gTasks[NUM_TASKS - 1].next = TAIL_SENTINEL;
+#ifdef DEBUG
+    gDebugTaskCount = 0;
+#endif
 }
 
 u8 CreateTask(TaskFunc func, u8 priority)
@@ -37,10 +48,16 @@ u8 CreateTask(TaskFunc func, u8 priority)
             InsertTask(i);
             memset(gTasks[i].data, 0, sizeof(gTasks[i].data));
             gTasks[i].isActive = TRUE;
+#ifdef DEBUG
+            gDebugTaskCount++;
+#endif
             return i;
         }
     }
 
+#ifdef DEBUG
+    DebugResourceOverflow(gDebugText_TaskOverflow);
+#endif
     return 0;
 }
 
@@ -85,6 +102,9 @@ void DestroyTask(u8 taskId)
 {
     if (gTasks[taskId].isActive)
     {
+#ifdef DEBUG
+        gDebugTaskCount--;
+#endif
         gTasks[taskId].isActive = FALSE;
 
         if (gTasks[taskId].prev == HEAD_SENTINEL)

@@ -35,6 +35,13 @@ static u32 GetGlyphWidth_Short(u16, bool32);
 static u32 GetGlyphWidth_Narrow(u16, bool32);
 static u32 GetGlyphWidth_SmallNarrow(u16, bool32);
 
+#ifdef DEBUG
+EWRAM_DATA bool8 gDebugDefaultJapaneseFont = FALSE;
+#define DEFAULT_JAPANESE_FONT gDebugDefaultJapaneseFont
+#else
+#define DEFAULT_JAPANESE_FONT FALSE
+#endif
+
 static EWRAM_DATA struct TextPrinter sTempTextPrinter = {0};
 static EWRAM_DATA struct TextPrinter sTextPrinters[WINDOWS_MAX] = {0};
 
@@ -288,7 +295,7 @@ bool16 AddTextPrinter(struct TextPrinterTemplate *printerTemplate, u8 speed, Tex
     sTempTextPrinter.printerTemplate = *printerTemplate;
     sTempTextPrinter.callback = callback;
     sTempTextPrinter.minLetterSpacing = 0;
-    sTempTextPrinter.japanese = 0;
+    sTempTextPrinter.japanese = DEFAULT_JAPANESE_FONT;
 
     GenerateFontHalfRowLookupTable(printerTemplate->fgColor, printerTemplate->bgColor, printerTemplate->shadowColor);
     if (speed != TEXT_SKIP_DRAW && speed != 0)
@@ -1087,7 +1094,7 @@ static u16 RenderText(struct TextPrinter *textPrinter)
                 textPrinter->japanese = TRUE;
                 return RENDER_REPEAT;
             case EXT_CTRL_CODE_ENG:
-                textPrinter->japanese = FALSE;
+                textPrinter->japanese = DEFAULT_JAPANESE_FONT;
                 return RENDER_REPEAT;
             }
             break;
@@ -1328,7 +1335,7 @@ s32 GetStringWidth(u8 fontId, const u8 *str, s16 letterSpacing)
     int glyphWidth;
     s32 width;
 
-    isJapanese = 0;
+    isJapanese = DEFAULT_JAPANESE_FONT;
     minGlyphWidth = 0;
 
     func = GetFontWidthFunc(fontId);

@@ -3,6 +3,7 @@
 #include "battle.h"
 #include "battle_tower.h"
 #include "data.h"
+#include "debug_message.h"
 #include "event_data.h"
 #include "event_object_movement.h"
 #include "field_player_avatar.h"
@@ -78,6 +79,21 @@ struct ApprenticeQuestionData
 COMMON_DATA struct ApprenticePartyMovesData *gApprenticePartyMovesData = NULL;
 COMMON_DATA struct ApprenticeQuestionData *gApprenticeQuestionData = NULL;
 COMMON_DATA void (*gApprenticeFunc)(void) = NULL;
+
+#ifdef DEBUG
+u8 gDebugApprenticeWindowId;
+u16 gDebugApprenticeTM;
+u16 gDebugApprenticeMove;
+u16 gDebugApprenticeSpecies;
+u8 gDebugApprenticeNo;
+bool8 gDebugApprenticeUseDayFlag;
+bool8 gDebugApprenticeUseEncounterChance;
+bool8 gDebugApprenticePlayLeaveAnimation;
+u8 gDebugApprenticeWinSpeechQuestion;
+
+static u8 sDebugSavedIdx;
+static u8 sDebugChooseAnswerTaskId;
+#endif
 
 // This file's functions.
 static u16 GetRandomAlternateMove(u8 monId);
@@ -169,6 +185,12 @@ void ResetAllApprenticeData(void)
     }
 
     Script_ResetPlayerApprentice();
+#ifdef DEBUG
+    gDebugApprenticeUseDayFlag = TRUE;
+    gDebugApprenticeUseEncounterChance = FALSE;
+    gDebugApprenticePlayLeaveAnimation = TRUE;
+    gDebugApprenticeWinSpeechQuestion = MAX_APPRENTICE_QUESTIONS;
+#endif
 }
 
 static bool8 GivenApprenticeLvlMode(void)
@@ -274,6 +296,21 @@ static void SetRandomQuestionData(void)
         questionOrder[i] = sQuestionPossibilities[i];
 
     // Shuffle the questions an arbitrary 50 times
+#ifdef DEBUG
+    // Reshuffle until the win speech lands where the debug menu put it
+    do
+    {
+        for (i = 0; i < 50; i++)
+        {
+            u8 temp;
+            rand1 = Random() % ARRAY_COUNT(questionOrder);
+            rand2 = Random() % ARRAY_COUNT(questionOrder);
+            SWAP(questionOrder[rand1], questionOrder[rand2], temp);
+        }
+        if (gDebugApprenticeWinSpeechQuestion == ARRAY_COUNT(questionOrder))
+            break;
+    } while (questionOrder[gDebugApprenticeWinSpeechQuestion] != QUESTION_ID_WIN_SPEECH);
+#else
     for (i = 0; i < 50; i++)
     {
         u8 temp;
@@ -281,6 +318,7 @@ static void SetRandomQuestionData(void)
         rand2 = Random() % ARRAY_COUNT(questionOrder);
         SWAP(questionOrder[rand1], questionOrder[rand2], temp);
     }
+#endif
 
     gApprenticePartyMovesData = AllocZeroed(sizeof(*gApprenticePartyMovesData));
     gApprenticePartyMovesData->moveCounter = 0;
@@ -343,6 +381,9 @@ static u16 GetRandomAlternateMove(u8 monId)
 
     id = APPRENTICE_SPECIES_ID(monId);
     species = gApprentices[PLAYER_APPRENTICE.id].species[id];
+#ifdef DEBUG
+    gDebugApprenticeSpecies = species;
+#endif
     learnset = gLevelUpLearnsets[species];
     j = 0;
 
@@ -375,11 +416,17 @@ static u16 GetRandomAlternateMove(u8 monId)
                 do
                 {
                     id = Random() % (NUM_TECHNICAL_MACHINES + NUM_HIDDEN_MACHINES);
+#ifdef DEBUG
+                    gDebugApprenticeTM = id;
+#endif
                     shouldUseMove = CanSpeciesLearnTMHM(species, id);
                 }
                 while (!shouldUseMove);
 
                 move = ItemIdToBattleMoveId(ITEM_TM01 + id);
+#ifdef DEBUG
+                gDebugApprenticeMove = move;
+#endif
                 shouldUseMove = TRUE;
 
                 if (numLearnsetMoves <= MAX_MON_MOVES)
@@ -668,7 +715,6 @@ static void Task_ChooseAnswer(u8 taskId)
     case MENU_NOTHING_CHOSEN:
         return;
     case MENU_B_PRESSED:
-        // Only ever true. Answering Apprentice questions is required.
         if (tNoBButton)
             return;
 
@@ -713,6 +759,9 @@ static void CreateChooseAnswerTask(bool8 noBButton, u8 answers, u8 windowId)
         gTasks[taskId].tWrapAround = FALSE;
 
     gTasks[taskId].tWindowId = windowId;
+#ifdef DEBUG
+    sDebugChooseAnswerTaskId = taskId;
+#endif
 }
 
 #undef tNoBButton
@@ -1251,13 +1300,670 @@ static void SetPlayerApprenticeTrainerGfxId(void)
 // In all cases theres a conditional for VAR_0x8004 right after the call to these functions
 static void GetShouldCheckApprenticeGone(void)
 {
+#ifdef DEBUG
+    if (gDebugApprenticeUseDayFlag)
+        gSpecialVar_0x8004 = TRUE;
+    else
+        gSpecialVar_0x8004 = FALSE;
+#else
     gSpecialVar_0x8004 = TRUE;
+#endif
 }
 
 static void GetShouldApprenticeLeave(void)
 {
+#ifdef DEBUG
+    if (gDebugApprenticeUseDayFlag)
+        gSpecialVar_0x8004 = TRUE;
+    else
+        gSpecialVar_0x8004 = FALSE;
+#else
     gSpecialVar_0x8004 = TRUE;
+#endif
 }
+
+#ifdef DEBUG
+static const struct WindowTemplate sDebugSavedApprenticeWinTemplate =
+{
+    .bg = 0,
+    .tilemapLeft = 10,
+    .tilemapTop = 0,
+    .width = 8,
+    .height = 16,
+    .paletteNum = 15,
+    .baseBlock = 1,
+};
+
+static const struct WindowTemplate sDebugApprenticeWinTemplate =
+{
+    .bg = 0,
+    .tilemapLeft = 10,
+    .tilemapTop = 0,
+    .width = 4,
+    .height = 20,
+    .paletteNum = 15,
+    .baseBlock = 1,
+};
+
+bool8 DebugApprenticeAllocData(void)
+{
+    return FALSE;
+}
+
+bool8 DebugApprenticeFreeData(void)
+{
+    return FALSE;
+}
+
+void DebugInitApprenticeData(void)
+{
+    ResetAllApprenticeData();
+}
+
+void DebugResetPlayerApprentice(void)
+{
+    Script_ResetPlayerApprentice();
+}
+
+static void PrintDebugScheduleChunk(u8 chunk)
+{
+    u8 i, end, questionId;
+    const u8 *questionNames[] =
+    {
+        [QUESTION_ID_WIN_SPEECH]  = gDebugText_ApprenticeEnd,
+        [QUESTION_ID_WHAT_ITEM]   = gDebugText_ApprenticeItem,
+        [QUESTION_ID_WHICH_MOVE]  = gDebugText_ApprenticeMove,
+        [QUESTION_ID_WHICH_FIRST] = gDebugText_ApprenticeOrder,
+    };
+    i = chunk * 2;
+    end = (chunk + 1) * 2;
+    do
+    {
+        if (i >= APPRENTICE_MAX_QUESTIONS)
+            break;
+        questionId = PLAYER_APPRENTICE.questions[i].questionId;
+        AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, questionNames[questionId], 0, 1 + i * 16, 0, NULL);
+        i++;
+    } while (i < end);
+    CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+}
+
+void Task_DebugApprenticeSchedule(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        gDebugApprenticeWindowId = AddWindow(&sDebugApprenticeWinTemplate);
+        PutWindowTilemap(gDebugApprenticeWindowId);
+        FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        PrintDebugScheduleChunk(0);
+        gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        PrintDebugScheduleChunk(1);
+        gTasks[taskId].data[0]++;
+        break;
+    case 3:
+        PrintDebugScheduleChunk(2);
+        gTasks[taskId].data[0]++;
+        break;
+    case 4:
+        PrintDebugScheduleChunk(3);
+        gTasks[taskId].data[0]++;
+        break;
+    case 5:
+        PrintDebugScheduleChunk(4);
+        gTasks[taskId].data[0]++;
+        break;
+    case 6:
+        if (JOY_NEW(B_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 7:
+        RemoveWindow(gDebugApprenticeWindowId);
+        UnlockPlayerFieldControls();
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+void DebugSetApprenticeQuestions(void)
+{
+    SetRandomQuestionData();
+}
+
+static bool8 PrintSavedApprenticeInfo(void)
+{
+    u8 i;
+    u8 text[6];
+    u8 number[4];
+    u8 slot[5];
+    u8 trainerIdText[5];
+    u16 trainerId;
+    u8 playerName[10];
+
+    ConvertIntToDecimalStringN(slot, sDebugSavedIdx, STR_CONV_MODE_LEFT_ALIGN, 1);
+    StringAppendN(slot, gDebugText_ApprenticeSlotSuffix, 4);
+    AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, slot, 8, 1, TEXT_SKIP_DRAW, NULL);
+    if (gSaveBlock2Ptr->apprentices[sDebugSavedIdx].lvlMode == 0)
+    {
+        AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, gDebugText_ApprenticeNoApprentice, 8, 17, TEXT_SKIP_DRAW, NULL);
+        CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+        return FALSE;
+    }
+
+    StringCopy_PlayerName(playerName, gSaveBlock2Ptr->apprentices[sDebugSavedIdx].playerName);
+    ConvertIntToDecimalStringN(number, gSaveBlock2Ptr->apprentices[sDebugSavedIdx].number, STR_CONV_MODE_LEFT_ALIGN, 3);
+    StringAppend(playerName, number);
+    AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, playerName, 0, 17, TEXT_SKIP_DRAW, NULL);
+
+    trainerId = (u16)((gSaveBlock2Ptr->apprentices[sDebugSavedIdx].playerId[1] << 8) | gSaveBlock2Ptr->apprentices[sDebugSavedIdx].playerId[0]);
+
+    ConvertIntToDecimalStringN(trainerIdText, trainerId, STR_CONV_MODE_LEADING_ZEROS, 5);
+    AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, trainerIdText, 0, 33, TEXT_SKIP_DRAW, NULL);
+
+    ConvertIntToDecimalStringN(number, gSaveBlock2Ptr->apprentices[sDebugSavedIdx].lvlMode * 50, STR_CONV_MODE_LEFT_ALIGN, 3);
+    StringCopy(text, gDebugText_ApprenticeLevel);
+    StringAppendN(text, number, 3);
+    AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, text, 0, 49, TEXT_SKIP_DRAW, NULL);
+    for (i = 0; i < MULTI_PARTY_SIZE; i++)
+    {
+        StringCopy(text, gSpeciesNames[gSaveBlock2Ptr->apprentices[sDebugSavedIdx].party[i].species]);
+        AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, text, 8, 65 + i * 16, TEXT_SKIP_DRAW, NULL);
+    }
+    CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+    return TRUE;
+}
+
+static void PrintSavedApprenticeMonDetails(u8 monIdx)
+{
+    u8 i;
+    u8 text[8];
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        StringCopy(text, gMoveNames[gSaveBlock2Ptr->apprentices[sDebugSavedIdx].party[monIdx].moves[i]]);
+        AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, text, 0, 1 + i * 16, 0, NULL);
+    }
+    StringCopy(text, GetItemName(gSaveBlock2Ptr->apprentices[sDebugSavedIdx].party[monIdx].item));
+    AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, text, 0, 1 + 4 * 16, 0, NULL);
+
+    CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+}
+
+static void PrintDebugDayFlag(void)
+{
+    const u8 *text;
+
+    if (gDebugApprenticeUseDayFlag == FALSE)
+        text = gDebugText_ApprenticeOff;
+    else
+        text = gDebugText_ApprenticeOn;
+    AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, text, 0, 17, 0, NULL);
+    CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+}
+
+static void PrintDebugEncounterChance(void)
+{
+    const u8 *text;
+
+    if (gDebugApprenticeUseEncounterChance == FALSE)
+        text = gDebugText_ApprenticeOff;
+    else
+        text = gDebugText_ApprenticeOn;
+    AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, text, 0, 17, 0, NULL);
+    CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+}
+
+static void PrintDebugLeaveAnimation(void)
+{
+    const u8 *text;
+
+    if (gDebugApprenticePlayLeaveAnimation == FALSE)
+        text = gDebugText_ApprenticeOff;
+    else
+        text = gDebugText_ApprenticeOn;
+    AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, text, 0, 17, 0, NULL);
+    CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+}
+
+#define APPRENTICE_SELECTION_PENDING (MULTI_PARTY_SIZE + 1)
+
+void Task_DebugApprenticeSaved(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        sDebugSavedIdx = 0;
+        sDebugChooseAnswerTaskId = TASK_NONE;
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        gDebugApprenticeWindowId = AddWindow(&sDebugSavedApprenticeWinTemplate);
+        PutWindowTilemap(gDebugApprenticeWindowId);
+        FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+        gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        if (PrintSavedApprenticeInfo())
+            gTasks[taskId].data[0]++;
+        else
+            gTasks[taskId].data[0] = 8;
+        break;
+    case 3:
+        InitMenuNormal(gDebugApprenticeWindowId, FONT_NORMAL, 0, 65, 16, MULTI_PARTY_SIZE, 0);
+        CreateChooseAnswerTask(FALSE, MULTI_PARTY_SIZE, gDebugApprenticeWindowId);
+        gSpecialVar_Result = APPRENTICE_SELECTION_PENDING;
+        gTasks[taskId].data[0]++;
+        break;
+    case 4:
+        if (gSpecialVar_Result != APPRENTICE_SELECTION_PENDING)
+        {
+            if (gSpecialVar_Result == MULTI_B_PRESSED)
+                DestroyTask(taskId);
+            else
+            {
+                LockPlayerFieldControls();
+                gTasks[taskId].data[0]++;
+            }
+        }
+        else if (JOY_NEW(R_BUTTON))
+        {
+            if (++sDebugSavedIdx >= APPRENTICE_COUNT)
+                sDebugSavedIdx = 0;
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            PutWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0] = 1;
+            RemoveWindow(gDebugApprenticeWindowId);
+            DestroyTask(sDebugChooseAnswerTaskId);
+        }
+        else if (JOY_NEW(L_BUTTON))
+        {
+            if (sDebugSavedIdx == 0)
+                sDebugSavedIdx = APPRENTICE_COUNT - 1;
+            else
+                sDebugSavedIdx--;
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            PutWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0] = 1;
+            RemoveWindow(gDebugApprenticeWindowId);
+            DestroyTask(sDebugChooseAnswerTaskId);
+        }
+        break;
+    case 5:
+        gDebugApprenticeWindowId = AddWindow(&sDebugSavedApprenticeWinTemplate);
+        PutWindowTilemap(gDebugApprenticeWindowId);
+        FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+        gTasks[taskId].data[0]++;
+        break;
+    case 6:
+        PrintSavedApprenticeMonDetails(gSpecialVar_Result);
+        gTasks[taskId].data[0]++;
+        break;
+    case 7:
+        if (JOY_NEW(B_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            PutWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0] = 2;
+        }
+        break;
+    case 8:
+        if (JOY_NEW(R_BUTTON))
+        {
+            if (++sDebugSavedIdx >= APPRENTICE_COUNT)
+                sDebugSavedIdx = 0;
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0] = 1;
+            if (sDebugChooseAnswerTaskId != TASK_NONE)
+            {
+                DestroyTask(sDebugChooseAnswerTaskId);
+                sDebugChooseAnswerTaskId = TASK_NONE;
+            }
+            RemoveWindow(gDebugApprenticeWindowId);
+        }
+        else if (JOY_NEW(L_BUTTON))
+        {
+            if (sDebugSavedIdx == 0)
+                sDebugSavedIdx = APPRENTICE_COUNT - 1;
+            else
+                sDebugSavedIdx--;
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0] = 1;
+            if (sDebugChooseAnswerTaskId != TASK_NONE)
+            {
+                DestroyTask(sDebugChooseAnswerTaskId);
+                sDebugChooseAnswerTaskId = TASK_NONE;
+            }
+            RemoveWindow(gDebugApprenticeWindowId);
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            RemoveWindow(gDebugApprenticeWindowId);
+            DestroyTask(taskId);
+            UnlockPlayerFieldControls();
+        }
+        break;
+    }
+}
+
+#undef APPRENTICE_SELECTION_PENDING
+
+static void PrintDebugApprenticeNo(void)
+{
+    static u8 text[3];
+
+    ConvertIntToDecimalStringN(text, gDebugApprenticeNo, STR_CONV_MODE_LEFT_ALIGN, 2);
+    AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, text, 0, 17, 0, NULL);
+    CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+}
+
+static void PrintDebugQuestionCount(void)
+{
+    static u8 text[3];
+
+    ConvertIntToDecimalStringN(text, gDebugApprenticeWinSpeechQuestion, STR_CONV_MODE_LEFT_ALIGN, 2);
+    AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, text, 0, 17, 0, NULL);
+    CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+}
+
+void Task_DebugApprenticeDayFlag(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        gDebugApprenticeWindowId = AddWindow(&sDebugApprenticeWinTemplate);
+        PutWindowTilemap(gDebugApprenticeWindowId);
+        FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        PrintDebugDayFlag();
+        gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        if (JOY_NEW(A_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            gDebugApprenticeUseDayFlag = (gDebugApprenticeUseDayFlag + 1) % 2;
+            gTasks[taskId].data[0] = 1;
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 3:
+        RemoveWindow(gDebugApprenticeWindowId);
+        UnlockPlayerFieldControls();
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+void Task_DebugApprenticeEncounterChance(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        gDebugApprenticeWindowId = AddWindow(&sDebugApprenticeWinTemplate);
+        PutWindowTilemap(gDebugApprenticeWindowId);
+        FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        PrintDebugEncounterChance();
+        gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        if (JOY_NEW(A_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            gDebugApprenticeUseEncounterChance = (gDebugApprenticeUseEncounterChance + 1) % 2;
+            gTasks[taskId].data[0] = 1;
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 3:
+        RemoveWindow(gDebugApprenticeWindowId);
+        UnlockPlayerFieldControls();
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+void Task_DebugApprenticeLeaveAnimation(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        gDebugApprenticeWindowId = AddWindow(&sDebugApprenticeWinTemplate);
+        PutWindowTilemap(gDebugApprenticeWindowId);
+        FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        PrintDebugLeaveAnimation();
+        gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        if (JOY_NEW(A_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            gDebugApprenticePlayLeaveAnimation = (gDebugApprenticePlayLeaveAnimation + 1) % 2;
+            gTasks[taskId].data[0] = 1;
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 3:
+        RemoveWindow(gDebugApprenticeWindowId);
+        UnlockPlayerFieldControls();
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+void Task_DebugApprenticeNo(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        gDebugApprenticeWindowId = AddWindow(&sDebugApprenticeWinTemplate);
+        PutWindowTilemap(gDebugApprenticeWindowId);
+        FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+        gTasks[taskId].data[0]++;
+        gDebugApprenticeNo = 0;
+        break;
+    case 1:
+        PrintDebugApprenticeNo();
+        gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        if (JOY_NEW(A_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0]++;
+            PLAYER_APPRENTICE.id = gDebugApprenticeNo;
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0]++;
+        }
+        else if (JOY_NEW(DPAD_UP))
+        {
+            if (gDebugApprenticeNo < NUM_APPRENTICES - 1)
+                gDebugApprenticeNo++;
+            else
+                gDebugApprenticeNo = 0;
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            gTasks[taskId].data[0] = 1;
+        }
+        else if (JOY_NEW(DPAD_DOWN))
+        {
+            if (gDebugApprenticeNo != 0)
+                gDebugApprenticeNo--;
+            else
+                gDebugApprenticeNo = NUM_APPRENTICES - 1;
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            gTasks[taskId].data[0] = 1;
+        }
+        break;
+    case 3:
+        RemoveWindow(gDebugApprenticeWindowId);
+        UnlockPlayerFieldControls();
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+void DebugResetApprenticeFlags(void)
+{
+    gDebugApprenticeUseDayFlag = TRUE;
+    gDebugApprenticeUseEncounterChance = FALSE;
+    gDebugApprenticePlayLeaveAnimation = TRUE;
+    gDebugApprenticeWinSpeechQuestion = MAX_APPRENTICE_QUESTIONS;
+}
+
+void Task_DebugApprenticeWritePtr(u8 taskId)
+{
+    const u8 *text;
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        gDebugApprenticeWindowId = AddWindow(&sDebugApprenticeWinTemplate);
+        PutWindowTilemap(gDebugApprenticeWindowId);
+        FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        text = NULL;
+        switch (PLAYER_APPRENTICE.saveId)
+        {
+        case 0:
+            text = gDebugText_ApprenticeFirst;
+            break;
+        case 1:
+            text = gDebugText_ApprenticeSecond;
+            break;
+        case 2:
+            text = gDebugText_ApprenticeThird;
+            break;
+        }
+        AddTextPrinterParameterized(gDebugApprenticeWindowId, FONT_NORMAL, text, 0, 1, 0, NULL);
+        CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+        gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        if (JOY_NEW(B_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 3:
+        RemoveWindow(gDebugApprenticeWindowId);
+        UnlockPlayerFieldControls();
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+void Task_DebugApprenticeQuestionCount(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        gDebugApprenticeWindowId = AddWindow(&sDebugApprenticeWinTemplate);
+        PutWindowTilemap(gDebugApprenticeWindowId);
+        FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        PrintDebugQuestionCount();
+        gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        if (JOY_NEW(A_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0] = 3;
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            CopyWindowToVram(gDebugApprenticeWindowId, COPYWIN_FULL);
+            ClearWindowTilemap(gDebugApprenticeWindowId);
+            gTasks[taskId].data[0] = 3;
+        }
+        else if (JOY_NEW(DPAD_UP))
+        {
+            if (gDebugApprenticeWinSpeechQuestion < MAX_APPRENTICE_QUESTIONS)
+                gDebugApprenticeWinSpeechQuestion++;
+            else
+                gDebugApprenticeWinSpeechQuestion = 0;
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            gTasks[taskId].data[0] = 1;
+        }
+        else if (JOY_NEW(DPAD_DOWN))
+        {
+            if (gDebugApprenticeWinSpeechQuestion != 0)
+                gDebugApprenticeWinSpeechQuestion--;
+            else
+                gDebugApprenticeWinSpeechQuestion = MAX_APPRENTICE_QUESTIONS;
+            FillWindowPixelBuffer(gDebugApprenticeWindowId, PIXEL_FILL(0));
+            gTasks[taskId].data[0] = 1;
+        }
+        break;
+    case 3:
+        RemoveWindow(gDebugApprenticeWindowId);
+        UnlockPlayerFieldControls();
+        DestroyTask(taskId);
+        break;
+    }
+}
+#endif
 
 const u8 *GetApprenticeNameInLanguage(u32 apprenticeId, s32 language)
 {

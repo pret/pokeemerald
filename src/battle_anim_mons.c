@@ -60,7 +60,7 @@ const struct MonCoords gCastformFrontSpriteCoords[NUM_CASTFORM_FORMS] =
     [CASTFORM_ICE]    = { .size = MON_COORDS_SIZE(64, 48), .y_offset =  8 },
 };
 
-static const u8 sCastformElevations[NUM_CASTFORM_FORMS] =
+const u8 gCastformElevations[NUM_CASTFORM_FORMS] =
 {
     [CASTFORM_NORMAL] = 13,
     [CASTFORM_FIRE]   = 14,
@@ -256,7 +256,7 @@ u8 GetBattlerElevation(u8 battler, u16 species)
         if (!IsContest())
         {
             if (species == SPECIES_CASTFORM)
-                ret = sCastformElevations[gBattleMonForms[battler]];
+                ret = gCastformElevations[gBattleMonForms[battler]];
             else if (species > NUM_SPECIES)
                 ret = gEnemyMonElevation[0];
             else
@@ -1934,7 +1934,7 @@ static u16 GetBattlerYDeltaFromSpriteId(u8 spriteId)
                         species = spriteInfo[battler].transformSpecies;
 
                     if (species == SPECIES_CASTFORM)
-                        return sCastformElevations[gBattleMonForms[battler]];
+                        return gCastformElevations[gBattleMonForms[battler]];
                     else
                         return gMonFrontPicCoords[species].y_offset;
                 }

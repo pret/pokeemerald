@@ -15,6 +15,9 @@
 #include "battle_interface.h"
 #include "battle_anim.h"
 #include "data.h"
+#ifdef DEBUG
+#include "debug_menu.h"
+#endif
 
 // this file's functions
 static void CB2_ReshowBattleScreenAfterMenu(void);
@@ -152,7 +155,11 @@ static void CB2_ReshowBattleScreenAfterMenu(void)
             if (gWirelessCommType != 0 && gReceivedRemoteLinkPlayers)
             {
                 LoadWirelessStatusIndicatorSpriteGfx();
+#ifdef DEBUG
+                CreateWirelessStatusIndicatorSprite(230, 8);
+#else
                 CreateWirelessStatusIndicatorSprite(0, 0);
+#endif
             }
         }
         break;
@@ -162,6 +169,18 @@ static void CB2_ReshowBattleScreenAfterMenu(void)
         BeginHardwarePaletteFade(0xFF, 0, 0x10, 0, 1);
         gPaletteFade.bufferTransferDisabled = 0;
         SetMainCallback2(BattleMainCB2);
+#ifdef DEBUG
+        if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS)
+        {
+            InitLinkTestBG(15, 0, 24, 0, 0x30);
+            CreateTask(Task_ShowBattleMovePoints, 0);
+        }
+        if (!(gDebugBattleFlags & DEBUG_BATTLE_FLAG_RND_VIEW) && (gBattleTypeFlags & (BATTLE_TYPE_FRONTIER | BATTLE_TYPE_LINK)))
+        {
+            InitLinkTestBG(15, 0, 24, 0, 0x40);
+            CreateTask(Task_ShowBattleRngState, 0);
+        }
+#endif
         FillAroundBattleWindows();
         break;
     }

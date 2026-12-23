@@ -1,0 +1,2135 @@
+Debug_EventScript_GameClear::
+	setflag FLAG_SYS_GAME_CLEAR
+	call EverGrandeCity_HallOfFame_EventScript_SetGameClearFlags
+	end
+
+Debug_EventScript_CoinCase::
+	checkitem ITEM_COIN_CASE
+	goto_if_eq VAR_RESULT, TRUE, Debug_EventScript_CoinCaseEnd
+	additem ITEM_COIN_CASE
+	end
+
+Debug_EventScript_CoinCaseEnd:
+	end
+
+Debug_EventScript_OldaleRival::
+	goto Route103_EventScript_RivalEnd
+	end
+
+Debug_EventScript_OpenNewMauville::
+	setvar VAR_NEW_MAUVILLE_STATE, 1
+	end
+
+Debug_EventScript_SSTicket::
+	additem ITEM_SS_TICKET
+	goto Debug_EventScript_GameClear
+	end
+
+Debug_EventScript_KyogreEgg::
+	getpartysize
+	goto_if_eq VAR_RESULT, PARTY_SIZE, Debug_EventScript_KyogreEggEnd
+	giveegg SPECIES_KYOGRE
+	end
+
+Debug_EventScript_KyogreEggEnd:
+	end
+
+Debug_EventScript_FillItems::
+	additem ITEM_MASTER_BALL, 99
+	additem ITEM_ULTRA_BALL, 99
+	additem ITEM_GREAT_BALL, 99
+	additem ITEM_POKE_BALL, 99
+	additem ITEM_NET_BALL, 99
+	additem ITEM_DIVE_BALL, 99
+	additem ITEM_NEST_BALL, 99
+	additem ITEM_REPEAT_BALL, 99
+	additem ITEM_TIMER_BALL, 99
+	additem ITEM_LUXURY_BALL, 99
+	additem ITEM_PREMIER_BALL, 99
+	additem ITEM_MASTER_BALL, 99
+	additem ITEM_ULTRA_BALL, 99
+	additem ITEM_GREAT_BALL, 99
+	additem ITEM_POKE_BALL, 99
+	additem ITEM_NET_BALL, 99
+	additem ITEM_DIVE_BALL, 99
+	additem ITEM_NEST_BALL, 99
+	additem ITEM_REPEAT_BALL, 99
+	additem ITEM_TIMER_BALL, 99
+	additem ITEM_MASTER_BALL, 90
+	additem ITEM_ULTRA_BALL, 90
+	additem ITEM_GREAT_BALL, 90
+	additem ITEM_POKE_BALL, 90
+	additem ITEM_NET_BALL, 90
+	additem ITEM_DIVE_BALL, 90
+	additem ITEM_NEST_BALL, 90
+	additem ITEM_REPEAT_BALL, 90
+	additem ITEM_TIMER_BALL, 90
+	additem ITEM_LUXURY_BALL, 90
+	additem ITEM_PREMIER_BALL, 90
+	additem ITEM_MASTER_BALL, 90
+	additem ITEM_ULTRA_BALL, 90
+	additem ITEM_GREAT_BALL, 90
+	additem ITEM_POKE_BALL, 90
+	additem ITEM_NET_BALL, 90
+	additem ITEM_DIVE_BALL, 90
+	additem ITEM_NEST_BALL, 90
+	additem ITEM_REPEAT_BALL, 90
+	additem ITEM_TIMER_BALL, 90
+	additem ITEM_MASTER_BALL, 80
+	additem ITEM_ULTRA_BALL, 80
+	additem ITEM_GREAT_BALL, 80
+	additem ITEM_POKE_BALL, 80
+	additem ITEM_NET_BALL, 80
+	additem ITEM_DIVE_BALL, 80
+	additem ITEM_NEST_BALL, 80
+	additem ITEM_REPEAT_BALL, 80
+	additem ITEM_TIMER_BALL, 80
+	additem ITEM_LUXURY_BALL, 80
+	additem ITEM_PREMIER_BALL, 80
+	additem ITEM_MASTER_BALL, 80
+	additem ITEM_ULTRA_BALL, 80
+	additem ITEM_GREAT_BALL, 80
+	additem ITEM_POKE_BALL, 80
+	additem ITEM_NET_BALL, 80
+	additem ITEM_DIVE_BALL, 80
+	additem ITEM_NEST_BALL, 80
+	additem ITEM_REPEAT_BALL, 80
+	additem ITEM_TIMER_BALL, 80
+	additem ITEM_MASTER_BALL, 70
+	additem ITEM_ULTRA_BALL, 70
+	additem ITEM_GREAT_BALL, 70
+	additem ITEM_POKE_BALL, 70
+	additem ITEM_NET_BALL, 70
+	additem ITEM_DIVE_BALL, 70
+	additem ITEM_NEST_BALL, 70
+	additem ITEM_REPEAT_BALL, 70
+	additem ITEM_TIMER_BALL, 70
+	additem ITEM_LUXURY_BALL, 70
+	additem ITEM_PREMIER_BALL, 70
+	additem ITEM_MASTER_BALL, 70
+	additem ITEM_ULTRA_BALL, 70
+	additem ITEM_GREAT_BALL, 70
+	additem ITEM_POKE_BALL, 70
+	additem ITEM_NET_BALL, 70
+	additem ITEM_DIVE_BALL, 70
+	additem ITEM_NEST_BALL, 70
+	additem ITEM_REPEAT_BALL, 70
+	additem ITEM_TIMER_BALL, 70
+	additem ITEM_MASTER_BALL, 60
+	additem ITEM_ULTRA_BALL, 60
+	additem ITEM_GREAT_BALL, 60
+	additem ITEM_POKE_BALL, 60
+	additem ITEM_NET_BALL, 60
+	additem ITEM_DIVE_BALL, 60
+	additem ITEM_NEST_BALL, 60
+	additem ITEM_REPEAT_BALL, 60
+	additem ITEM_TIMER_BALL, 60
+	additem ITEM_LUXURY_BALL, 60
+	additem ITEM_PREMIER_BALL, 60
+	additem ITEM_MASTER_BALL, 60
+	additem ITEM_ULTRA_BALL, 60
+	additem ITEM_GREAT_BALL, 60
+	additem ITEM_POKE_BALL, 60
+	additem ITEM_NET_BALL, 60
+	additem ITEM_DIVE_BALL, 60
+	additem ITEM_NEST_BALL, 60
+	additem ITEM_REPEAT_BALL, 60
+	additem ITEM_TIMER_BALL, 60
+	additem ITEM_MASTER_BALL, 50
+	additem ITEM_ULTRA_BALL, 50
+	additem ITEM_GREAT_BALL, 50
+	additem ITEM_POKE_BALL, 50
+	additem ITEM_NET_BALL, 50
+	additem ITEM_DIVE_BALL, 50
+	additem ITEM_NEST_BALL, 50
+	additem ITEM_REPEAT_BALL, 50
+	additem ITEM_TIMER_BALL, 50
+	additem ITEM_LUXURY_BALL, 50
+	additem ITEM_PREMIER_BALL, 50
+	additem ITEM_MASTER_BALL, 50
+	additem ITEM_ULTRA_BALL, 50
+	additem ITEM_GREAT_BALL, 50
+	additem ITEM_POKE_BALL, 50
+	additem ITEM_NET_BALL, 50
+	additem ITEM_DIVE_BALL, 50
+	additem ITEM_NEST_BALL, 50
+	additem ITEM_REPEAT_BALL, 50
+	additem ITEM_TIMER_BALL, 50
+	additem ITEM_MASTER_BALL, 40
+	additem ITEM_ULTRA_BALL, 40
+	additem ITEM_GREAT_BALL, 40
+	additem ITEM_POKE_BALL, 40
+	additem ITEM_NET_BALL, 40
+	additem ITEM_DIVE_BALL, 40
+	additem ITEM_NEST_BALL, 40
+	additem ITEM_REPEAT_BALL, 40
+	additem ITEM_TIMER_BALL, 40
+	additem ITEM_LUXURY_BALL, 40
+	additem ITEM_PREMIER_BALL, 40
+	additem ITEM_MASTER_BALL, 40
+	additem ITEM_ULTRA_BALL, 40
+	additem ITEM_GREAT_BALL, 40
+	additem ITEM_POKE_BALL, 40
+	additem ITEM_NET_BALL, 40
+	additem ITEM_DIVE_BALL, 40
+	additem ITEM_NEST_BALL, 40
+	additem ITEM_REPEAT_BALL, 40
+	additem ITEM_TIMER_BALL, 40
+	additem ITEM_MASTER_BALL, 30
+	additem ITEM_ULTRA_BALL, 30
+	additem ITEM_GREAT_BALL, 30
+	additem ITEM_POKE_BALL, 30
+	additem ITEM_NET_BALL, 30
+	additem ITEM_DIVE_BALL, 30
+	additem ITEM_NEST_BALL, 30
+	additem ITEM_REPEAT_BALL, 30
+	additem ITEM_TIMER_BALL, 30
+	additem ITEM_LUXURY_BALL, 30
+	additem ITEM_PREMIER_BALL, 30
+	additem ITEM_MASTER_BALL, 30
+	additem ITEM_ULTRA_BALL, 30
+	additem ITEM_GREAT_BALL, 30
+	additem ITEM_POKE_BALL, 30
+	additem ITEM_NET_BALL, 30
+	additem ITEM_DIVE_BALL, 30
+	additem ITEM_NEST_BALL, 30
+	additem ITEM_REPEAT_BALL, 30
+	additem ITEM_TIMER_BALL, 30
+	additem ITEM_MASTER_BALL, 20
+	additem ITEM_ULTRA_BALL, 20
+	additem ITEM_GREAT_BALL, 20
+	additem ITEM_POKE_BALL, 20
+	additem ITEM_NET_BALL, 20
+	additem ITEM_DIVE_BALL, 20
+	additem ITEM_NEST_BALL, 20
+	additem ITEM_REPEAT_BALL, 20
+	additem ITEM_TIMER_BALL, 20
+	additem ITEM_LUXURY_BALL, 20
+	additem ITEM_PREMIER_BALL, 20
+	additem ITEM_MASTER_BALL, 20
+	additem ITEM_ULTRA_BALL, 20
+	additem ITEM_GREAT_BALL, 20
+	additem ITEM_POKE_BALL, 20
+	additem ITEM_NET_BALL, 20
+	additem ITEM_DIVE_BALL, 20
+	additem ITEM_NEST_BALL, 20
+	additem ITEM_REPEAT_BALL, 20
+	additem ITEM_TIMER_BALL, 20
+	additem ITEM_MASTER_BALL, 10
+	additem ITEM_ULTRA_BALL, 10
+	additem ITEM_GREAT_BALL, 10
+	additem ITEM_POKE_BALL, 10
+	additem ITEM_NET_BALL, 10
+	additem ITEM_DIVE_BALL, 10
+	additem ITEM_NEST_BALL, 10
+	additem ITEM_REPEAT_BALL, 10
+	additem ITEM_TIMER_BALL, 10
+	additem ITEM_LUXURY_BALL, 10
+	additem ITEM_PREMIER_BALL, 10
+	additem ITEM_MASTER_BALL, 10
+	additem ITEM_ULTRA_BALL, 10
+	additem ITEM_GREAT_BALL, 10
+	additem ITEM_POKE_BALL, 10
+	additem ITEM_NET_BALL, 10
+	additem ITEM_DIVE_BALL, 10
+	additem ITEM_NEST_BALL, 10
+	additem ITEM_REPEAT_BALL, 10
+	additem ITEM_TIMER_BALL, 10
+	additem ITEM_MASTER_BALL, 5
+	additem ITEM_ULTRA_BALL, 5
+	additem ITEM_GREAT_BALL, 5
+	additem ITEM_POKE_BALL, 5
+	additem ITEM_NET_BALL, 5
+	additem ITEM_DIVE_BALL, 5
+	additem ITEM_NEST_BALL, 5
+	additem ITEM_REPEAT_BALL, 5
+	additem ITEM_TIMER_BALL, 5
+	additem ITEM_LUXURY_BALL, 5
+	additem ITEM_PREMIER_BALL, 5
+	additem ITEM_MASTER_BALL, 5
+	additem ITEM_ULTRA_BALL, 5
+	additem ITEM_GREAT_BALL, 5
+	additem ITEM_POKE_BALL, 5
+	additem ITEM_NET_BALL, 5
+	additem ITEM_DIVE_BALL, 5
+	additem ITEM_NEST_BALL, 5
+	additem ITEM_REPEAT_BALL, 5
+	additem ITEM_TIMER_BALL, 5
+	additem ITEM_MASTER_BALL, 3
+	additem ITEM_ULTRA_BALL, 3
+	additem ITEM_GREAT_BALL, 3
+	additem ITEM_POKE_BALL, 3
+	additem ITEM_NET_BALL, 3
+	additem ITEM_DIVE_BALL, 3
+	additem ITEM_NEST_BALL, 3
+	additem ITEM_REPEAT_BALL, 3
+	additem ITEM_TIMER_BALL, 3
+	additem ITEM_LUXURY_BALL, 3
+	additem ITEM_PREMIER_BALL, 3
+	additem ITEM_MASTER_BALL, 3
+	additem ITEM_ULTRA_BALL, 3
+	additem ITEM_GREAT_BALL, 3
+	additem ITEM_POKE_BALL, 3
+	additem ITEM_NET_BALL, 3
+	additem ITEM_DIVE_BALL, 3
+	additem ITEM_NEST_BALL, 3
+	additem ITEM_REPEAT_BALL, 3
+	additem ITEM_TIMER_BALL, 3
+	additem ITEM_MASTER_BALL, 2
+	additem ITEM_ULTRA_BALL, 2
+	additem ITEM_GREAT_BALL, 2
+	additem ITEM_POKE_BALL, 2
+	additem ITEM_NET_BALL, 2
+	additem ITEM_DIVE_BALL, 2
+	additem ITEM_NEST_BALL, 2
+	additem ITEM_REPEAT_BALL, 2
+	additem ITEM_TIMER_BALL, 2
+	additem ITEM_LUXURY_BALL, 2
+	additem ITEM_PREMIER_BALL, 2
+	additem ITEM_MASTER_BALL, 2
+	additem ITEM_ULTRA_BALL, 2
+	additem ITEM_GREAT_BALL, 2
+	additem ITEM_POKE_BALL, 2
+	additem ITEM_NET_BALL, 2
+	additem ITEM_DIVE_BALL, 2
+	additem ITEM_NEST_BALL, 2
+	additem ITEM_REPEAT_BALL, 2
+	additem ITEM_TIMER_BALL, 2
+	additem ITEM_MASTER_BALL, 1
+	additem ITEM_ULTRA_BALL, 1
+	additem ITEM_GREAT_BALL, 1
+	additem ITEM_POKE_BALL, 1
+	additem ITEM_NET_BALL, 1
+	additem ITEM_DIVE_BALL, 1
+	additem ITEM_NEST_BALL, 1
+	additem ITEM_REPEAT_BALL, 1
+	additem ITEM_TIMER_BALL, 1
+	additem ITEM_LUXURY_BALL, 1
+	additem ITEM_PREMIER_BALL, 1
+	additem ITEM_MASTER_BALL, 1
+	additem ITEM_ULTRA_BALL, 1
+	additem ITEM_GREAT_BALL, 1
+	additem ITEM_POKE_BALL, 1
+	additem ITEM_NET_BALL, 1
+	additem ITEM_DIVE_BALL, 1
+	additem ITEM_NEST_BALL, 1
+	additem ITEM_REPEAT_BALL, 1
+	additem ITEM_TIMER_BALL, 1
+	additem ITEM_POTION, 99
+	additem ITEM_ANTIDOTE, 99
+	additem ITEM_BURN_HEAL, 99
+	additem ITEM_ICE_HEAL, 99
+	additem ITEM_AWAKENING, 99
+	additem ITEM_PARALYZE_HEAL, 99
+	additem ITEM_FULL_RESTORE, 99
+	additem ITEM_MAX_POTION, 99
+	additem ITEM_HYPER_POTION, 99
+	additem ITEM_SUPER_POTION, 99
+	additem ITEM_FULL_HEAL, 99
+	additem ITEM_REVIVE, 99
+	additem ITEM_MAX_REVIVE, 99
+	additem ITEM_FRESH_WATER, 99
+	additem ITEM_SODA_POP, 99
+	additem ITEM_LEMONADE, 99
+	additem ITEM_MOOMOO_MILK, 99
+	additem ITEM_ENERGY_POWDER, 99
+	additem ITEM_ENERGY_ROOT, 99
+	additem ITEM_HEAL_POWDER, 99
+	additem ITEM_REVIVAL_HERB, 99
+	additem ITEM_ETHER, 99
+	additem ITEM_MAX_ETHER, 99
+	additem ITEM_ELIXIR, 99
+	additem ITEM_MAX_ELIXIR, 99
+	additem ITEM_LAVA_COOKIE, 99
+	additem ITEM_BLUE_FLUTE, 99
+	additem ITEM_YELLOW_FLUTE, 99
+	additem ITEM_RED_FLUTE, 99
+	additem ITEM_BLACK_FLUTE, 99
+	additem ITEM_WHITE_FLUTE, 99
+	additem ITEM_BERRY_JUICE, 99
+	additem ITEM_WHITE_FLUTE, 99
+	additem ITEM_BERRY_JUICE, 99
+	additem ITEM_SACRED_ASH, 99
+	additem ITEM_RED_SHARD, 99
+	additem ITEM_BLUE_SHARD, 99
+	additem ITEM_YELLOW_SHARD, 99
+	additem ITEM_GREEN_SHARD, 99
+	additem ITEM_HP_UP, 99
+	additem ITEM_PROTEIN, 99
+	additem ITEM_IRON, 99
+	additem ITEM_CARBOS, 99
+	additem ITEM_CALCIUM, 99
+	additem ITEM_RARE_CANDY, 99
+	additem ITEM_PP_UP, 99
+	additem ITEM_ZINC, 99
+	additem ITEM_PP_MAX, 99
+	additem ITEM_GUARD_SPEC, 99
+	additem ITEM_DIRE_HIT, 99
+	additem ITEM_X_ATTACK, 99
+	additem ITEM_X_DEFEND, 99
+	additem ITEM_X_SPEED, 99
+	additem ITEM_X_ACCURACY, 99
+	additem ITEM_X_SPECIAL, 99
+	additem ITEM_POKE_DOLL, 99
+	additem ITEM_FLUFFY_TAIL, 99
+	additem ITEM_SUPER_REPEL, 99
+	additem ITEM_SUPER_REPEL, 99
+	additem ITEM_MAX_REPEL, 99
+	additem ITEM_ESCAPE_ROPE, 99
+	additem ITEM_REPEL, 99
+	additem ITEM_SUN_STONE, 99
+	additem ITEM_MOON_STONE, 99
+	additem ITEM_FIRE_STONE, 99
+	additem ITEM_THUNDER_STONE, 99
+	additem ITEM_WATER_STONE, 99
+	additem ITEM_LEAF_STONE, 99
+	additem ITEM_TINY_MUSHROOM, 99
+	additem ITEM_BIG_MUSHROOM, 99
+	additem ITEM_PEARL, 99
+	additem ITEM_BIG_PEARL, 99
+	additem ITEM_STARDUST, 99
+	additem ITEM_STAR_PIECE, 99
+	additem ITEM_NUGGET, 99
+	additem ITEM_HEART_SCALE, 99
+	additem ITEM_ORANGE_MAIL, 99
+	additem ITEM_HARBOR_MAIL, 99
+	additem ITEM_GLITTER_MAIL, 99
+	additem ITEM_MECH_MAIL, 99
+	additem ITEM_WOOD_MAIL, 99
+	additem ITEM_WAVE_MAIL, 99
+	additem ITEM_BEAD_MAIL, 99
+	additem ITEM_SHADOW_MAIL, 99
+	additem ITEM_TROPIC_MAIL, 99
+	additem ITEM_DREAM_MAIL, 99
+	additem ITEM_FAB_MAIL, 99
+	additem ITEM_RETRO_MAIL, 99
+	additem ITEM_POTION, 90
+	additem ITEM_ANTIDOTE, 90
+	additem ITEM_BURN_HEAL, 90
+	additem ITEM_ICE_HEAL, 90
+	additem ITEM_AWAKENING, 90
+	additem ITEM_PARALYZE_HEAL, 90
+	additem ITEM_FULL_RESTORE, 90
+	additem ITEM_MAX_POTION, 90
+	additem ITEM_HYPER_POTION, 90
+	additem ITEM_SUPER_POTION, 90
+	additem ITEM_FULL_HEAL, 90
+	additem ITEM_REVIVE, 90
+	additem ITEM_MAX_REVIVE, 90
+	additem ITEM_FRESH_WATER, 90
+	additem ITEM_SODA_POP, 90
+	additem ITEM_LEMONADE, 90
+	additem ITEM_MOOMOO_MILK, 90
+	additem ITEM_ENERGY_POWDER, 90
+	additem ITEM_ENERGY_ROOT, 90
+	additem ITEM_HEAL_POWDER, 90
+	additem ITEM_REVIVAL_HERB, 90
+	additem ITEM_ETHER, 90
+	additem ITEM_MAX_ETHER, 90
+	additem ITEM_ELIXIR, 90
+	additem ITEM_MAX_ELIXIR, 90
+	additem ITEM_LAVA_COOKIE, 90
+	additem ITEM_BLUE_FLUTE, 90
+	additem ITEM_YELLOW_FLUTE, 90
+	additem ITEM_RED_FLUTE, 90
+	additem ITEM_BLACK_FLUTE, 90
+	additem ITEM_WHITE_FLUTE, 90
+	additem ITEM_BERRY_JUICE, 90
+	additem ITEM_WHITE_FLUTE, 90
+	additem ITEM_BERRY_JUICE, 90
+	additem ITEM_SACRED_ASH, 90
+	additem ITEM_RED_SHARD, 90
+	additem ITEM_BLUE_SHARD, 90
+	additem ITEM_YELLOW_SHARD, 90
+	additem ITEM_GREEN_SHARD, 90
+	additem ITEM_HP_UP, 90
+	additem ITEM_PROTEIN, 90
+	additem ITEM_IRON, 90
+	additem ITEM_CARBOS, 90
+	additem ITEM_CALCIUM, 90
+	additem ITEM_RARE_CANDY, 90
+	additem ITEM_PP_UP, 90
+	additem ITEM_ZINC, 90
+	additem ITEM_PP_MAX, 90
+	additem ITEM_GUARD_SPEC, 90
+	additem ITEM_DIRE_HIT, 90
+	additem ITEM_X_ATTACK, 90
+	additem ITEM_X_DEFEND, 90
+	additem ITEM_X_SPEED, 90
+	additem ITEM_X_ACCURACY, 90
+	additem ITEM_X_SPECIAL, 90
+	additem ITEM_POKE_DOLL, 90
+	additem ITEM_FLUFFY_TAIL, 90
+	additem ITEM_SUPER_REPEL, 90
+	additem ITEM_SUPER_REPEL, 90
+	additem ITEM_MAX_REPEL, 90
+	additem ITEM_ESCAPE_ROPE, 90
+	additem ITEM_REPEL, 90
+	additem ITEM_SUN_STONE, 90
+	additem ITEM_MOON_STONE, 90
+	additem ITEM_FIRE_STONE, 90
+	additem ITEM_THUNDER_STONE, 90
+	additem ITEM_WATER_STONE, 90
+	additem ITEM_LEAF_STONE, 90
+	additem ITEM_TINY_MUSHROOM, 90
+	additem ITEM_BIG_MUSHROOM, 90
+	additem ITEM_PEARL, 90
+	additem ITEM_BIG_PEARL, 90
+	additem ITEM_STARDUST, 90
+	additem ITEM_STAR_PIECE, 90
+	additem ITEM_NUGGET, 90
+	additem ITEM_HEART_SCALE, 90
+	additem ITEM_ORANGE_MAIL, 90
+	additem ITEM_HARBOR_MAIL, 90
+	additem ITEM_GLITTER_MAIL, 90
+	additem ITEM_MECH_MAIL, 90
+	additem ITEM_WOOD_MAIL, 90
+	additem ITEM_WAVE_MAIL, 90
+	additem ITEM_BEAD_MAIL, 90
+	additem ITEM_SHADOW_MAIL, 90
+	additem ITEM_TROPIC_MAIL, 90
+	additem ITEM_DREAM_MAIL, 90
+	additem ITEM_FAB_MAIL, 90
+	additem ITEM_RETRO_MAIL, 90
+	additem ITEM_POTION, 80
+	additem ITEM_ANTIDOTE, 80
+	additem ITEM_BURN_HEAL, 80
+	additem ITEM_ICE_HEAL, 80
+	additem ITEM_AWAKENING, 80
+	additem ITEM_PARALYZE_HEAL, 80
+	additem ITEM_FULL_RESTORE, 80
+	additem ITEM_MAX_POTION, 80
+	additem ITEM_HYPER_POTION, 80
+	additem ITEM_SUPER_POTION, 80
+	additem ITEM_FULL_HEAL, 80
+	additem ITEM_REVIVE, 80
+	additem ITEM_MAX_REVIVE, 80
+	additem ITEM_FRESH_WATER, 80
+	additem ITEM_SODA_POP, 80
+	additem ITEM_LEMONADE, 80
+	additem ITEM_MOOMOO_MILK, 80
+	additem ITEM_ENERGY_POWDER, 80
+	additem ITEM_ENERGY_ROOT, 80
+	additem ITEM_HEAL_POWDER, 80
+	additem ITEM_REVIVAL_HERB, 80
+	additem ITEM_ETHER, 80
+	additem ITEM_MAX_ETHER, 80
+	additem ITEM_ELIXIR, 80
+	additem ITEM_MAX_ELIXIR, 80
+	additem ITEM_LAVA_COOKIE, 80
+	additem ITEM_BLUE_FLUTE, 80
+	additem ITEM_YELLOW_FLUTE, 80
+	additem ITEM_RED_FLUTE, 80
+	additem ITEM_BLACK_FLUTE, 80
+	additem ITEM_WHITE_FLUTE, 80
+	additem ITEM_BERRY_JUICE, 80
+	additem ITEM_WHITE_FLUTE, 80
+	additem ITEM_BERRY_JUICE, 80
+	additem ITEM_SACRED_ASH, 80
+	additem ITEM_RED_SHARD, 80
+	additem ITEM_BLUE_SHARD, 80
+	additem ITEM_YELLOW_SHARD, 80
+	additem ITEM_GREEN_SHARD, 80
+	additem ITEM_HP_UP, 80
+	additem ITEM_PROTEIN, 80
+	additem ITEM_IRON, 80
+	additem ITEM_CARBOS, 80
+	additem ITEM_CALCIUM, 80
+	additem ITEM_RARE_CANDY, 80
+	additem ITEM_PP_UP, 80
+	additem ITEM_ZINC, 80
+	additem ITEM_PP_MAX, 80
+	additem ITEM_GUARD_SPEC, 80
+	additem ITEM_DIRE_HIT, 80
+	additem ITEM_X_ATTACK, 80
+	additem ITEM_X_DEFEND, 80
+	additem ITEM_X_SPEED, 80
+	additem ITEM_X_ACCURACY, 80
+	additem ITEM_X_SPECIAL, 80
+	additem ITEM_POKE_DOLL, 80
+	additem ITEM_FLUFFY_TAIL, 80
+	additem ITEM_SUPER_REPEL, 80
+	additem ITEM_SUPER_REPEL, 80
+	additem ITEM_MAX_REPEL, 80
+	additem ITEM_ESCAPE_ROPE, 80
+	additem ITEM_REPEL, 80
+	additem ITEM_SUN_STONE, 80
+	additem ITEM_MOON_STONE, 80
+	additem ITEM_FIRE_STONE, 80
+	additem ITEM_THUNDER_STONE, 80
+	additem ITEM_WATER_STONE, 80
+	additem ITEM_LEAF_STONE, 80
+	additem ITEM_TINY_MUSHROOM, 80
+	additem ITEM_BIG_MUSHROOM, 80
+	additem ITEM_PEARL, 80
+	additem ITEM_BIG_PEARL, 80
+	additem ITEM_STARDUST, 80
+	additem ITEM_STAR_PIECE, 80
+	additem ITEM_NUGGET, 80
+	additem ITEM_HEART_SCALE, 80
+	additem ITEM_ORANGE_MAIL, 80
+	additem ITEM_HARBOR_MAIL, 80
+	additem ITEM_GLITTER_MAIL, 80
+	additem ITEM_MECH_MAIL, 80
+	additem ITEM_WOOD_MAIL, 80
+	additem ITEM_WAVE_MAIL, 80
+	additem ITEM_BEAD_MAIL, 80
+	additem ITEM_SHADOW_MAIL, 80
+	additem ITEM_TROPIC_MAIL, 80
+	additem ITEM_DREAM_MAIL, 80
+	additem ITEM_FAB_MAIL, 80
+	additem ITEM_RETRO_MAIL, 80
+	additem ITEM_POTION, 70
+	additem ITEM_ANTIDOTE, 70
+	additem ITEM_BURN_HEAL, 70
+	additem ITEM_ICE_HEAL, 70
+	additem ITEM_AWAKENING, 70
+	additem ITEM_PARALYZE_HEAL, 70
+	additem ITEM_FULL_RESTORE, 70
+	additem ITEM_MAX_POTION, 70
+	additem ITEM_HYPER_POTION, 70
+	additem ITEM_SUPER_POTION, 70
+	additem ITEM_FULL_HEAL, 70
+	additem ITEM_REVIVE, 70
+	additem ITEM_MAX_REVIVE, 70
+	additem ITEM_FRESH_WATER, 70
+	additem ITEM_SODA_POP, 70
+	additem ITEM_LEMONADE, 70
+	additem ITEM_MOOMOO_MILK, 70
+	additem ITEM_ENERGY_POWDER, 70
+	additem ITEM_ENERGY_ROOT, 70
+	additem ITEM_HEAL_POWDER, 70
+	additem ITEM_REVIVAL_HERB, 70
+	additem ITEM_ETHER, 70
+	additem ITEM_MAX_ETHER, 70
+	additem ITEM_ELIXIR, 70
+	additem ITEM_MAX_ELIXIR, 70
+	additem ITEM_LAVA_COOKIE, 70
+	additem ITEM_BLUE_FLUTE, 70
+	additem ITEM_YELLOW_FLUTE, 70
+	additem ITEM_RED_FLUTE, 70
+	additem ITEM_BLACK_FLUTE, 70
+	additem ITEM_WHITE_FLUTE, 70
+	additem ITEM_BERRY_JUICE, 70
+	additem ITEM_WHITE_FLUTE, 70
+	additem ITEM_BERRY_JUICE, 70
+	additem ITEM_SACRED_ASH, 70
+	additem ITEM_RED_SHARD, 70
+	additem ITEM_BLUE_SHARD, 70
+	additem ITEM_YELLOW_SHARD, 70
+	additem ITEM_GREEN_SHARD, 70
+	additem ITEM_HP_UP, 70
+	additem ITEM_PROTEIN, 70
+	additem ITEM_IRON, 70
+	additem ITEM_CARBOS, 70
+	additem ITEM_CALCIUM, 70
+	additem ITEM_RARE_CANDY, 70
+	additem ITEM_PP_UP, 70
+	additem ITEM_ZINC, 70
+	additem ITEM_PP_MAX, 70
+	additem ITEM_GUARD_SPEC, 70
+	additem ITEM_DIRE_HIT, 70
+	additem ITEM_X_ATTACK, 70
+	additem ITEM_X_DEFEND, 70
+	additem ITEM_X_SPEED, 70
+	additem ITEM_X_ACCURACY, 70
+	additem ITEM_X_SPECIAL, 70
+	additem ITEM_POKE_DOLL, 70
+	additem ITEM_FLUFFY_TAIL, 70
+	additem ITEM_SUPER_REPEL, 70
+	additem ITEM_SUPER_REPEL, 70
+	additem ITEM_MAX_REPEL, 70
+	additem ITEM_ESCAPE_ROPE, 70
+	additem ITEM_REPEL, 70
+	additem ITEM_SUN_STONE, 70
+	additem ITEM_MOON_STONE, 70
+	additem ITEM_FIRE_STONE, 70
+	additem ITEM_THUNDER_STONE, 70
+	additem ITEM_WATER_STONE, 70
+	additem ITEM_LEAF_STONE, 70
+	additem ITEM_TINY_MUSHROOM, 70
+	additem ITEM_BIG_MUSHROOM, 70
+	additem ITEM_PEARL, 70
+	additem ITEM_BIG_PEARL, 70
+	additem ITEM_STARDUST, 70
+	additem ITEM_STAR_PIECE, 70
+	additem ITEM_NUGGET, 70
+	additem ITEM_HEART_SCALE, 70
+	additem ITEM_ORANGE_MAIL, 70
+	additem ITEM_HARBOR_MAIL, 70
+	additem ITEM_GLITTER_MAIL, 70
+	additem ITEM_MECH_MAIL, 70
+	additem ITEM_WOOD_MAIL, 70
+	additem ITEM_WAVE_MAIL, 70
+	additem ITEM_BEAD_MAIL, 70
+	additem ITEM_SHADOW_MAIL, 70
+	additem ITEM_TROPIC_MAIL, 70
+	additem ITEM_DREAM_MAIL, 70
+	additem ITEM_FAB_MAIL, 70
+	additem ITEM_RETRO_MAIL, 70
+	additem ITEM_POTION, 60
+	additem ITEM_ANTIDOTE, 60
+	additem ITEM_BURN_HEAL, 60
+	additem ITEM_ICE_HEAL, 60
+	additem ITEM_AWAKENING, 60
+	additem ITEM_PARALYZE_HEAL, 60
+	additem ITEM_FULL_RESTORE, 60
+	additem ITEM_MAX_POTION, 60
+	additem ITEM_HYPER_POTION, 60
+	additem ITEM_SUPER_POTION, 60
+	additem ITEM_FULL_HEAL, 60
+	additem ITEM_REVIVE, 60
+	additem ITEM_MAX_REVIVE, 60
+	additem ITEM_FRESH_WATER, 60
+	additem ITEM_SODA_POP, 60
+	additem ITEM_LEMONADE, 60
+	additem ITEM_MOOMOO_MILK, 60
+	additem ITEM_ENERGY_POWDER, 60
+	additem ITEM_ENERGY_ROOT, 60
+	additem ITEM_HEAL_POWDER, 60
+	additem ITEM_REVIVAL_HERB, 60
+	additem ITEM_ETHER, 60
+	additem ITEM_MAX_ETHER, 60
+	additem ITEM_ELIXIR, 60
+	additem ITEM_MAX_ELIXIR, 60
+	additem ITEM_LAVA_COOKIE, 60
+	additem ITEM_BLUE_FLUTE, 60
+	additem ITEM_YELLOW_FLUTE, 60
+	additem ITEM_RED_FLUTE, 60
+	additem ITEM_BLACK_FLUTE, 60
+	additem ITEM_WHITE_FLUTE, 60
+	additem ITEM_BERRY_JUICE, 60
+	additem ITEM_WHITE_FLUTE, 60
+	additem ITEM_BERRY_JUICE, 60
+	additem ITEM_SACRED_ASH, 60
+	additem ITEM_RED_SHARD, 60
+	additem ITEM_BLUE_SHARD, 60
+	additem ITEM_YELLOW_SHARD, 60
+	additem ITEM_GREEN_SHARD, 60
+	additem ITEM_HP_UP, 60
+	additem ITEM_PROTEIN, 60
+	additem ITEM_IRON, 60
+	additem ITEM_CARBOS, 60
+	additem ITEM_CALCIUM, 60
+	additem ITEM_RARE_CANDY, 60
+	additem ITEM_PP_UP, 60
+	additem ITEM_ZINC, 60
+	additem ITEM_PP_MAX, 60
+	additem ITEM_GUARD_SPEC, 60
+	additem ITEM_DIRE_HIT, 60
+	additem ITEM_X_ATTACK, 60
+	additem ITEM_X_DEFEND, 60
+	additem ITEM_X_SPEED, 60
+	additem ITEM_X_ACCURACY, 60
+	additem ITEM_X_SPECIAL, 60
+	additem ITEM_POKE_DOLL, 60
+	additem ITEM_FLUFFY_TAIL, 60
+	additem ITEM_SUPER_REPEL, 60
+	additem ITEM_SUPER_REPEL, 60
+	additem ITEM_MAX_REPEL, 60
+	additem ITEM_ESCAPE_ROPE, 60
+	additem ITEM_REPEL, 60
+	additem ITEM_SUN_STONE, 60
+	additem ITEM_MOON_STONE, 60
+	additem ITEM_FIRE_STONE, 60
+	additem ITEM_THUNDER_STONE, 60
+	additem ITEM_WATER_STONE, 60
+	additem ITEM_LEAF_STONE, 60
+	additem ITEM_TINY_MUSHROOM, 60
+	additem ITEM_BIG_MUSHROOM, 60
+	additem ITEM_PEARL, 60
+	additem ITEM_BIG_PEARL, 60
+	additem ITEM_STARDUST, 60
+	additem ITEM_STAR_PIECE, 60
+	additem ITEM_NUGGET, 60
+	additem ITEM_HEART_SCALE, 60
+	additem ITEM_ORANGE_MAIL, 60
+	additem ITEM_HARBOR_MAIL, 60
+	additem ITEM_GLITTER_MAIL, 60
+	additem ITEM_MECH_MAIL, 60
+	additem ITEM_WOOD_MAIL, 60
+	additem ITEM_WAVE_MAIL, 60
+	additem ITEM_BEAD_MAIL, 60
+	additem ITEM_SHADOW_MAIL, 60
+	additem ITEM_TROPIC_MAIL, 60
+	additem ITEM_DREAM_MAIL, 60
+	additem ITEM_FAB_MAIL, 60
+	additem ITEM_RETRO_MAIL, 60
+	additem ITEM_POTION, 50
+	additem ITEM_ANTIDOTE, 50
+	additem ITEM_BURN_HEAL, 50
+	additem ITEM_ICE_HEAL, 50
+	additem ITEM_AWAKENING, 50
+	additem ITEM_PARALYZE_HEAL, 50
+	additem ITEM_FULL_RESTORE, 50
+	additem ITEM_MAX_POTION, 50
+	additem ITEM_HYPER_POTION, 50
+	additem ITEM_SUPER_POTION, 50
+	additem ITEM_FULL_HEAL, 50
+	additem ITEM_REVIVE, 50
+	additem ITEM_MAX_REVIVE, 50
+	additem ITEM_FRESH_WATER, 50
+	additem ITEM_SODA_POP, 50
+	additem ITEM_LEMONADE, 50
+	additem ITEM_MOOMOO_MILK, 50
+	additem ITEM_ENERGY_POWDER, 50
+	additem ITEM_ENERGY_ROOT, 50
+	additem ITEM_HEAL_POWDER, 50
+	additem ITEM_REVIVAL_HERB, 50
+	additem ITEM_ETHER, 50
+	additem ITEM_MAX_ETHER, 50
+	additem ITEM_ELIXIR, 50
+	additem ITEM_MAX_ELIXIR, 50
+	additem ITEM_LAVA_COOKIE, 50
+	additem ITEM_BLUE_FLUTE, 50
+	additem ITEM_YELLOW_FLUTE, 50
+	additem ITEM_RED_FLUTE, 50
+	additem ITEM_BLACK_FLUTE, 50
+	additem ITEM_WHITE_FLUTE, 50
+	additem ITEM_BERRY_JUICE, 50
+	additem ITEM_WHITE_FLUTE, 50
+	additem ITEM_BERRY_JUICE, 50
+	additem ITEM_SACRED_ASH, 50
+	additem ITEM_RED_SHARD, 50
+	additem ITEM_BLUE_SHARD, 50
+	additem ITEM_YELLOW_SHARD, 50
+	additem ITEM_GREEN_SHARD, 50
+	additem ITEM_HP_UP, 50
+	additem ITEM_PROTEIN, 50
+	additem ITEM_IRON, 50
+	additem ITEM_CARBOS, 50
+	additem ITEM_CALCIUM, 50
+	additem ITEM_RARE_CANDY, 50
+	additem ITEM_PP_UP, 50
+	additem ITEM_ZINC, 50
+	additem ITEM_PP_MAX, 50
+	additem ITEM_GUARD_SPEC, 50
+	additem ITEM_DIRE_HIT, 50
+	additem ITEM_X_ATTACK, 50
+	additem ITEM_X_DEFEND, 50
+	additem ITEM_X_SPEED, 50
+	additem ITEM_X_ACCURACY, 50
+	additem ITEM_X_SPECIAL, 50
+	additem ITEM_POKE_DOLL, 50
+	additem ITEM_FLUFFY_TAIL, 50
+	additem ITEM_SUPER_REPEL, 50
+	additem ITEM_SUPER_REPEL, 50
+	additem ITEM_MAX_REPEL, 50
+	additem ITEM_ESCAPE_ROPE, 50
+	additem ITEM_REPEL, 50
+	additem ITEM_SUN_STONE, 50
+	additem ITEM_MOON_STONE, 50
+	additem ITEM_FIRE_STONE, 50
+	additem ITEM_THUNDER_STONE, 50
+	additem ITEM_WATER_STONE, 50
+	additem ITEM_LEAF_STONE, 50
+	additem ITEM_TINY_MUSHROOM, 50
+	additem ITEM_BIG_MUSHROOM, 50
+	additem ITEM_PEARL, 50
+	additem ITEM_BIG_PEARL, 50
+	additem ITEM_STARDUST, 50
+	additem ITEM_STAR_PIECE, 50
+	additem ITEM_NUGGET, 50
+	additem ITEM_HEART_SCALE, 50
+	additem ITEM_ORANGE_MAIL, 50
+	additem ITEM_HARBOR_MAIL, 50
+	additem ITEM_GLITTER_MAIL, 50
+	additem ITEM_MECH_MAIL, 50
+	additem ITEM_WOOD_MAIL, 50
+	additem ITEM_WAVE_MAIL, 50
+	additem ITEM_BEAD_MAIL, 50
+	additem ITEM_SHADOW_MAIL, 50
+	additem ITEM_TROPIC_MAIL, 50
+	additem ITEM_DREAM_MAIL, 50
+	additem ITEM_FAB_MAIL, 50
+	additem ITEM_RETRO_MAIL, 50
+	additem ITEM_POTION, 40
+	additem ITEM_ANTIDOTE, 40
+	additem ITEM_BURN_HEAL, 40
+	additem ITEM_ICE_HEAL, 40
+	additem ITEM_AWAKENING, 40
+	additem ITEM_PARALYZE_HEAL, 40
+	additem ITEM_FULL_RESTORE, 40
+	additem ITEM_MAX_POTION, 40
+	additem ITEM_HYPER_POTION, 40
+	additem ITEM_SUPER_POTION, 40
+	additem ITEM_FULL_HEAL, 40
+	additem ITEM_REVIVE, 40
+	additem ITEM_MAX_REVIVE, 40
+	additem ITEM_FRESH_WATER, 40
+	additem ITEM_SODA_POP, 40
+	additem ITEM_LEMONADE, 40
+	additem ITEM_MOOMOO_MILK, 40
+	additem ITEM_ENERGY_POWDER, 40
+	additem ITEM_ENERGY_ROOT, 40
+	additem ITEM_HEAL_POWDER, 40
+	additem ITEM_REVIVAL_HERB, 40
+	additem ITEM_ETHER, 40
+	additem ITEM_MAX_ETHER, 40
+	additem ITEM_ELIXIR, 40
+	additem ITEM_MAX_ELIXIR, 40
+	additem ITEM_LAVA_COOKIE, 40
+	additem ITEM_BLUE_FLUTE, 40
+	additem ITEM_YELLOW_FLUTE, 40
+	additem ITEM_RED_FLUTE, 40
+	additem ITEM_BLACK_FLUTE, 40
+	additem ITEM_WHITE_FLUTE, 40
+	additem ITEM_BERRY_JUICE, 40
+	additem ITEM_WHITE_FLUTE, 40
+	additem ITEM_BERRY_JUICE, 40
+	additem ITEM_SACRED_ASH, 40
+	additem ITEM_RED_SHARD, 40
+	additem ITEM_BLUE_SHARD, 40
+	additem ITEM_YELLOW_SHARD, 40
+	additem ITEM_GREEN_SHARD, 40
+	additem ITEM_HP_UP, 40
+	additem ITEM_PROTEIN, 40
+	additem ITEM_IRON, 40
+	additem ITEM_CARBOS, 40
+	additem ITEM_CALCIUM, 40
+	additem ITEM_RARE_CANDY, 40
+	additem ITEM_PP_UP, 40
+	additem ITEM_ZINC, 40
+	additem ITEM_PP_MAX, 40
+	additem ITEM_GUARD_SPEC, 40
+	additem ITEM_DIRE_HIT, 40
+	additem ITEM_X_ATTACK, 40
+	additem ITEM_X_DEFEND, 40
+	additem ITEM_X_SPEED, 40
+	additem ITEM_X_ACCURACY, 40
+	additem ITEM_X_SPECIAL, 40
+	additem ITEM_POKE_DOLL, 40
+	additem ITEM_FLUFFY_TAIL, 40
+	additem ITEM_SUPER_REPEL, 40
+	additem ITEM_SUPER_REPEL, 40
+	additem ITEM_MAX_REPEL, 40
+	additem ITEM_ESCAPE_ROPE, 40
+	additem ITEM_REPEL, 40
+	additem ITEM_SUN_STONE, 40
+	additem ITEM_MOON_STONE, 40
+	additem ITEM_FIRE_STONE, 40
+	additem ITEM_THUNDER_STONE, 40
+	additem ITEM_WATER_STONE, 40
+	additem ITEM_LEAF_STONE, 40
+	additem ITEM_TINY_MUSHROOM, 40
+	additem ITEM_BIG_MUSHROOM, 40
+	additem ITEM_PEARL, 40
+	additem ITEM_BIG_PEARL, 40
+	additem ITEM_STARDUST, 40
+	additem ITEM_STAR_PIECE, 40
+	additem ITEM_NUGGET, 40
+	additem ITEM_HEART_SCALE, 40
+	additem ITEM_ORANGE_MAIL, 40
+	additem ITEM_HARBOR_MAIL, 40
+	additem ITEM_GLITTER_MAIL, 40
+	additem ITEM_MECH_MAIL, 40
+	additem ITEM_WOOD_MAIL, 40
+	additem ITEM_WAVE_MAIL, 40
+	additem ITEM_BEAD_MAIL, 40
+	additem ITEM_SHADOW_MAIL, 40
+	additem ITEM_TROPIC_MAIL, 40
+	additem ITEM_DREAM_MAIL, 40
+	additem ITEM_FAB_MAIL, 40
+	additem ITEM_RETRO_MAIL, 40
+	additem ITEM_POTION, 30
+	additem ITEM_ANTIDOTE, 30
+	additem ITEM_BURN_HEAL, 30
+	additem ITEM_ICE_HEAL, 30
+	additem ITEM_AWAKENING, 30
+	additem ITEM_PARALYZE_HEAL, 30
+	additem ITEM_FULL_RESTORE, 30
+	additem ITEM_MAX_POTION, 30
+	additem ITEM_HYPER_POTION, 30
+	additem ITEM_SUPER_POTION, 30
+	additem ITEM_FULL_HEAL, 30
+	additem ITEM_REVIVE, 30
+	additem ITEM_MAX_REVIVE, 30
+	additem ITEM_FRESH_WATER, 30
+	additem ITEM_SODA_POP, 30
+	additem ITEM_LEMONADE, 30
+	additem ITEM_MOOMOO_MILK, 30
+	additem ITEM_ENERGY_POWDER, 30
+	additem ITEM_ENERGY_ROOT, 30
+	additem ITEM_HEAL_POWDER, 30
+	additem ITEM_REVIVAL_HERB, 30
+	additem ITEM_ETHER, 30
+	additem ITEM_MAX_ETHER, 30
+	additem ITEM_ELIXIR, 30
+	additem ITEM_MAX_ELIXIR, 30
+	additem ITEM_LAVA_COOKIE, 30
+	additem ITEM_BLUE_FLUTE, 30
+	additem ITEM_YELLOW_FLUTE, 30
+	additem ITEM_RED_FLUTE, 30
+	additem ITEM_BLACK_FLUTE, 30
+	additem ITEM_WHITE_FLUTE, 30
+	additem ITEM_BERRY_JUICE, 30
+	additem ITEM_WHITE_FLUTE, 30
+	additem ITEM_BERRY_JUICE, 30
+	additem ITEM_SACRED_ASH, 30
+	additem ITEM_RED_SHARD, 30
+	additem ITEM_BLUE_SHARD, 30
+	additem ITEM_YELLOW_SHARD, 30
+	additem ITEM_GREEN_SHARD, 30
+	additem ITEM_HP_UP, 30
+	additem ITEM_PROTEIN, 30
+	additem ITEM_IRON, 30
+	additem ITEM_CARBOS, 30
+	additem ITEM_CALCIUM, 30
+	additem ITEM_RARE_CANDY, 30
+	additem ITEM_PP_UP, 30
+	additem ITEM_ZINC, 30
+	additem ITEM_PP_MAX, 30
+	additem ITEM_GUARD_SPEC, 30
+	additem ITEM_DIRE_HIT, 30
+	additem ITEM_X_ATTACK, 30
+	additem ITEM_X_DEFEND, 30
+	additem ITEM_X_SPEED, 30
+	additem ITEM_X_ACCURACY, 30
+	additem ITEM_X_SPECIAL, 30
+	additem ITEM_POKE_DOLL, 30
+	additem ITEM_FLUFFY_TAIL, 30
+	additem ITEM_SUPER_REPEL, 30
+	additem ITEM_SUPER_REPEL, 30
+	additem ITEM_MAX_REPEL, 30
+	additem ITEM_ESCAPE_ROPE, 30
+	additem ITEM_REPEL, 30
+	additem ITEM_SUN_STONE, 30
+	additem ITEM_MOON_STONE, 30
+	additem ITEM_FIRE_STONE, 30
+	additem ITEM_THUNDER_STONE, 30
+	additem ITEM_WATER_STONE, 30
+	additem ITEM_LEAF_STONE, 30
+	additem ITEM_TINY_MUSHROOM, 30
+	additem ITEM_BIG_MUSHROOM, 30
+	additem ITEM_PEARL, 30
+	additem ITEM_BIG_PEARL, 30
+	additem ITEM_STARDUST, 30
+	additem ITEM_STAR_PIECE, 30
+	additem ITEM_NUGGET, 30
+	additem ITEM_HEART_SCALE, 30
+	additem ITEM_ORANGE_MAIL, 30
+	additem ITEM_HARBOR_MAIL, 30
+	additem ITEM_GLITTER_MAIL, 30
+	additem ITEM_MECH_MAIL, 30
+	additem ITEM_WOOD_MAIL, 30
+	additem ITEM_WAVE_MAIL, 30
+	additem ITEM_BEAD_MAIL, 30
+	additem ITEM_SHADOW_MAIL, 30
+	additem ITEM_TROPIC_MAIL, 30
+	additem ITEM_DREAM_MAIL, 30
+	additem ITEM_FAB_MAIL, 30
+	additem ITEM_RETRO_MAIL, 30
+	additem ITEM_POTION, 20
+	additem ITEM_ANTIDOTE, 20
+	additem ITEM_BURN_HEAL, 20
+	additem ITEM_ICE_HEAL, 20
+	additem ITEM_AWAKENING, 20
+	additem ITEM_PARALYZE_HEAL, 20
+	additem ITEM_FULL_RESTORE, 20
+	additem ITEM_MAX_POTION, 20
+	additem ITEM_HYPER_POTION, 20
+	additem ITEM_SUPER_POTION, 20
+	additem ITEM_FULL_HEAL, 20
+	additem ITEM_REVIVE, 20
+	additem ITEM_MAX_REVIVE, 20
+	additem ITEM_FRESH_WATER, 20
+	additem ITEM_SODA_POP, 20
+	additem ITEM_LEMONADE, 20
+	additem ITEM_MOOMOO_MILK, 20
+	additem ITEM_ENERGY_POWDER, 20
+	additem ITEM_ENERGY_ROOT, 20
+	additem ITEM_HEAL_POWDER, 20
+	additem ITEM_REVIVAL_HERB, 20
+	additem ITEM_ETHER, 20
+	additem ITEM_MAX_ETHER, 20
+	additem ITEM_ELIXIR, 20
+	additem ITEM_MAX_ELIXIR, 20
+	additem ITEM_LAVA_COOKIE, 20
+	additem ITEM_BLUE_FLUTE, 20
+	additem ITEM_YELLOW_FLUTE, 20
+	additem ITEM_RED_FLUTE, 20
+	additem ITEM_BLACK_FLUTE, 20
+	additem ITEM_WHITE_FLUTE, 20
+	additem ITEM_BERRY_JUICE, 20
+	additem ITEM_WHITE_FLUTE, 20
+	additem ITEM_BERRY_JUICE, 20
+	additem ITEM_SACRED_ASH, 20
+	additem ITEM_RED_SHARD, 20
+	additem ITEM_BLUE_SHARD, 20
+	additem ITEM_YELLOW_SHARD, 20
+	additem ITEM_GREEN_SHARD, 20
+	additem ITEM_HP_UP, 20
+	additem ITEM_PROTEIN, 20
+	additem ITEM_IRON, 20
+	additem ITEM_CARBOS, 20
+	additem ITEM_CALCIUM, 20
+	additem ITEM_RARE_CANDY, 20
+	additem ITEM_PP_UP, 20
+	additem ITEM_ZINC, 20
+	additem ITEM_PP_MAX, 20
+	additem ITEM_GUARD_SPEC, 20
+	additem ITEM_DIRE_HIT, 20
+	additem ITEM_X_ATTACK, 20
+	additem ITEM_X_DEFEND, 20
+	additem ITEM_X_SPEED, 20
+	additem ITEM_X_ACCURACY, 20
+	additem ITEM_X_SPECIAL, 20
+	additem ITEM_POKE_DOLL, 20
+	additem ITEM_FLUFFY_TAIL, 20
+	additem ITEM_SUPER_REPEL, 20
+	additem ITEM_SUPER_REPEL, 20
+	additem ITEM_MAX_REPEL, 20
+	additem ITEM_ESCAPE_ROPE, 20
+	additem ITEM_REPEL, 20
+	additem ITEM_SUN_STONE, 20
+	additem ITEM_MOON_STONE, 20
+	additem ITEM_FIRE_STONE, 20
+	additem ITEM_THUNDER_STONE, 20
+	additem ITEM_WATER_STONE, 20
+	additem ITEM_LEAF_STONE, 20
+	additem ITEM_TINY_MUSHROOM, 20
+	additem ITEM_BIG_MUSHROOM, 20
+	additem ITEM_PEARL, 20
+	additem ITEM_BIG_PEARL, 20
+	additem ITEM_STARDUST, 20
+	additem ITEM_STAR_PIECE, 20
+	additem ITEM_NUGGET, 20
+	additem ITEM_HEART_SCALE, 20
+	additem ITEM_ORANGE_MAIL, 20
+	additem ITEM_HARBOR_MAIL, 20
+	additem ITEM_GLITTER_MAIL, 20
+	additem ITEM_MECH_MAIL, 20
+	additem ITEM_WOOD_MAIL, 20
+	additem ITEM_WAVE_MAIL, 20
+	additem ITEM_BEAD_MAIL, 20
+	additem ITEM_SHADOW_MAIL, 20
+	additem ITEM_TROPIC_MAIL, 20
+	additem ITEM_DREAM_MAIL, 20
+	additem ITEM_FAB_MAIL, 20
+	additem ITEM_RETRO_MAIL, 20
+	additem ITEM_POTION, 10
+	additem ITEM_ANTIDOTE, 10
+	additem ITEM_BURN_HEAL, 10
+	additem ITEM_ICE_HEAL, 10
+	additem ITEM_AWAKENING, 10
+	additem ITEM_PARALYZE_HEAL, 10
+	additem ITEM_FULL_RESTORE, 10
+	additem ITEM_MAX_POTION, 10
+	additem ITEM_HYPER_POTION, 10
+	additem ITEM_SUPER_POTION, 10
+	additem ITEM_FULL_HEAL, 10
+	additem ITEM_REVIVE, 10
+	additem ITEM_MAX_REVIVE, 10
+	additem ITEM_FRESH_WATER, 10
+	additem ITEM_SODA_POP, 10
+	additem ITEM_LEMONADE, 10
+	additem ITEM_MOOMOO_MILK, 10
+	additem ITEM_ENERGY_POWDER, 10
+	additem ITEM_ENERGY_ROOT, 10
+	additem ITEM_HEAL_POWDER, 10
+	additem ITEM_REVIVAL_HERB, 10
+	additem ITEM_ETHER, 10
+	additem ITEM_MAX_ETHER, 10
+	additem ITEM_ELIXIR, 10
+	additem ITEM_MAX_ELIXIR, 10
+	additem ITEM_LAVA_COOKIE, 10
+	additem ITEM_BLUE_FLUTE, 10
+	additem ITEM_YELLOW_FLUTE, 10
+	additem ITEM_RED_FLUTE, 10
+	additem ITEM_BLACK_FLUTE, 10
+	additem ITEM_WHITE_FLUTE, 10
+	additem ITEM_BERRY_JUICE, 10
+	additem ITEM_WHITE_FLUTE, 10
+	additem ITEM_BERRY_JUICE, 10
+	additem ITEM_SACRED_ASH, 10
+	additem ITEM_RED_SHARD, 10
+	additem ITEM_BLUE_SHARD, 10
+	additem ITEM_YELLOW_SHARD, 10
+	additem ITEM_GREEN_SHARD, 10
+	additem ITEM_HP_UP, 10
+	additem ITEM_PROTEIN, 10
+	additem ITEM_IRON, 10
+	additem ITEM_CARBOS, 10
+	additem ITEM_CALCIUM, 10
+	additem ITEM_RARE_CANDY, 10
+	additem ITEM_PP_UP, 10
+	additem ITEM_ZINC, 10
+	additem ITEM_PP_MAX, 10
+	additem ITEM_GUARD_SPEC, 10
+	additem ITEM_DIRE_HIT, 10
+	additem ITEM_X_ATTACK, 10
+	additem ITEM_X_DEFEND, 10
+	additem ITEM_X_SPEED, 10
+	additem ITEM_X_ACCURACY, 10
+	additem ITEM_X_SPECIAL, 10
+	additem ITEM_POKE_DOLL, 10
+	additem ITEM_FLUFFY_TAIL, 10
+	additem ITEM_SUPER_REPEL, 10
+	additem ITEM_SUPER_REPEL, 10
+	additem ITEM_MAX_REPEL, 10
+	additem ITEM_ESCAPE_ROPE, 10
+	additem ITEM_REPEL, 10
+	additem ITEM_SUN_STONE, 10
+	additem ITEM_MOON_STONE, 10
+	additem ITEM_FIRE_STONE, 10
+	additem ITEM_THUNDER_STONE, 10
+	additem ITEM_WATER_STONE, 10
+	additem ITEM_LEAF_STONE, 10
+	additem ITEM_TINY_MUSHROOM, 10
+	additem ITEM_BIG_MUSHROOM, 10
+	additem ITEM_PEARL, 10
+	additem ITEM_BIG_PEARL, 10
+	additem ITEM_STARDUST, 10
+	additem ITEM_STAR_PIECE, 10
+	additem ITEM_NUGGET, 10
+	additem ITEM_HEART_SCALE, 10
+	additem ITEM_ORANGE_MAIL, 10
+	additem ITEM_HARBOR_MAIL, 10
+	additem ITEM_GLITTER_MAIL, 10
+	additem ITEM_MECH_MAIL, 10
+	additem ITEM_WOOD_MAIL, 10
+	additem ITEM_WAVE_MAIL, 10
+	additem ITEM_BEAD_MAIL, 10
+	additem ITEM_SHADOW_MAIL, 10
+	additem ITEM_TROPIC_MAIL, 10
+	additem ITEM_DREAM_MAIL, 10
+	additem ITEM_FAB_MAIL, 10
+	additem ITEM_RETRO_MAIL, 10
+	additem ITEM_POTION, 5
+	additem ITEM_ANTIDOTE, 5
+	additem ITEM_BURN_HEAL, 5
+	additem ITEM_ICE_HEAL, 5
+	additem ITEM_AWAKENING, 5
+	additem ITEM_PARALYZE_HEAL, 5
+	additem ITEM_FULL_RESTORE, 5
+	additem ITEM_MAX_POTION, 5
+	additem ITEM_HYPER_POTION, 5
+	additem ITEM_SUPER_POTION, 5
+	additem ITEM_FULL_HEAL, 5
+	additem ITEM_REVIVE, 5
+	additem ITEM_MAX_REVIVE, 5
+	additem ITEM_FRESH_WATER, 5
+	additem ITEM_SODA_POP, 5
+	additem ITEM_LEMONADE, 5
+	additem ITEM_MOOMOO_MILK, 5
+	additem ITEM_ENERGY_POWDER, 5
+	additem ITEM_ENERGY_ROOT, 5
+	additem ITEM_HEAL_POWDER, 5
+	additem ITEM_REVIVAL_HERB, 5
+	additem ITEM_ETHER, 5
+	additem ITEM_MAX_ETHER, 5
+	additem ITEM_ELIXIR, 5
+	additem ITEM_MAX_ELIXIR, 5
+	additem ITEM_LAVA_COOKIE, 5
+	additem ITEM_BLUE_FLUTE, 5
+	additem ITEM_YELLOW_FLUTE, 5
+	additem ITEM_RED_FLUTE, 5
+	additem ITEM_BLACK_FLUTE, 5
+	additem ITEM_WHITE_FLUTE, 5
+	additem ITEM_BERRY_JUICE, 5
+	additem ITEM_WHITE_FLUTE, 5
+	additem ITEM_BERRY_JUICE, 5
+	additem ITEM_SACRED_ASH, 5
+	additem ITEM_RED_SHARD, 5
+	additem ITEM_BLUE_SHARD, 5
+	additem ITEM_YELLOW_SHARD, 5
+	additem ITEM_GREEN_SHARD, 5
+	additem ITEM_HP_UP, 5
+	additem ITEM_PROTEIN, 5
+	additem ITEM_IRON, 5
+	additem ITEM_CARBOS, 5
+	additem ITEM_CALCIUM, 5
+	additem ITEM_RARE_CANDY, 5
+	additem ITEM_PP_UP, 5
+	additem ITEM_ZINC, 5
+	additem ITEM_PP_MAX, 5
+	additem ITEM_GUARD_SPEC, 5
+	additem ITEM_DIRE_HIT, 5
+	additem ITEM_X_ATTACK, 5
+	additem ITEM_X_DEFEND, 5
+	additem ITEM_X_SPEED, 5
+	additem ITEM_X_ACCURACY, 5
+	additem ITEM_X_SPECIAL, 5
+	additem ITEM_POKE_DOLL, 5
+	additem ITEM_FLUFFY_TAIL, 5
+	additem ITEM_SUPER_REPEL, 5
+	additem ITEM_SUPER_REPEL, 5
+	additem ITEM_MAX_REPEL, 5
+	additem ITEM_ESCAPE_ROPE, 5
+	additem ITEM_REPEL, 5
+	additem ITEM_SUN_STONE, 5
+	additem ITEM_MOON_STONE, 5
+	additem ITEM_FIRE_STONE, 5
+	additem ITEM_THUNDER_STONE, 5
+	additem ITEM_WATER_STONE, 5
+	additem ITEM_LEAF_STONE, 5
+	additem ITEM_TINY_MUSHROOM, 5
+	additem ITEM_BIG_MUSHROOM, 5
+	additem ITEM_PEARL, 5
+	additem ITEM_BIG_PEARL, 5
+	additem ITEM_STARDUST, 5
+	additem ITEM_STAR_PIECE, 5
+	additem ITEM_NUGGET, 5
+	additem ITEM_HEART_SCALE, 5
+	additem ITEM_ORANGE_MAIL, 5
+	additem ITEM_HARBOR_MAIL, 5
+	additem ITEM_GLITTER_MAIL, 5
+	additem ITEM_MECH_MAIL, 5
+	additem ITEM_WOOD_MAIL, 5
+	additem ITEM_WAVE_MAIL, 5
+	additem ITEM_BEAD_MAIL, 5
+	additem ITEM_SHADOW_MAIL, 5
+	additem ITEM_TROPIC_MAIL, 5
+	additem ITEM_DREAM_MAIL, 5
+	additem ITEM_FAB_MAIL, 5
+	additem ITEM_RETRO_MAIL, 5
+	additem ITEM_POTION, 3
+	additem ITEM_ANTIDOTE, 3
+	additem ITEM_BURN_HEAL, 3
+	additem ITEM_ICE_HEAL, 3
+	additem ITEM_AWAKENING, 3
+	additem ITEM_PARALYZE_HEAL, 3
+	additem ITEM_FULL_RESTORE, 3
+	additem ITEM_MAX_POTION, 3
+	additem ITEM_HYPER_POTION, 3
+	additem ITEM_SUPER_POTION, 3
+	additem ITEM_FULL_HEAL, 3
+	additem ITEM_REVIVE, 3
+	additem ITEM_MAX_REVIVE, 3
+	additem ITEM_FRESH_WATER, 3
+	additem ITEM_SODA_POP, 3
+	additem ITEM_LEMONADE, 3
+	additem ITEM_MOOMOO_MILK, 3
+	additem ITEM_ENERGY_POWDER, 3
+	additem ITEM_ENERGY_ROOT, 3
+	additem ITEM_HEAL_POWDER, 3
+	additem ITEM_REVIVAL_HERB, 3
+	additem ITEM_ETHER, 3
+	additem ITEM_MAX_ETHER, 3
+	additem ITEM_ELIXIR, 3
+	additem ITEM_MAX_ELIXIR, 3
+	additem ITEM_LAVA_COOKIE, 3
+	additem ITEM_BLUE_FLUTE, 3
+	additem ITEM_YELLOW_FLUTE, 3
+	additem ITEM_RED_FLUTE, 3
+	additem ITEM_BLACK_FLUTE, 3
+	additem ITEM_WHITE_FLUTE, 3
+	additem ITEM_BERRY_JUICE, 3
+	additem ITEM_WHITE_FLUTE, 3
+	additem ITEM_BERRY_JUICE, 3
+	additem ITEM_SACRED_ASH, 3
+	additem ITEM_RED_SHARD, 3
+	additem ITEM_BLUE_SHARD, 3
+	additem ITEM_YELLOW_SHARD, 3
+	additem ITEM_GREEN_SHARD, 3
+	additem ITEM_HP_UP, 3
+	additem ITEM_PROTEIN, 3
+	additem ITEM_IRON, 3
+	additem ITEM_CARBOS, 3
+	additem ITEM_CALCIUM, 3
+	additem ITEM_RARE_CANDY, 3
+	additem ITEM_PP_UP, 3
+	additem ITEM_ZINC, 3
+	additem ITEM_PP_MAX, 3
+	additem ITEM_GUARD_SPEC, 3
+	additem ITEM_DIRE_HIT, 3
+	additem ITEM_X_ATTACK, 3
+	additem ITEM_X_DEFEND, 3
+	additem ITEM_X_SPEED, 3
+	additem ITEM_X_ACCURACY, 3
+	additem ITEM_X_SPECIAL, 3
+	additem ITEM_POKE_DOLL, 3
+	additem ITEM_FLUFFY_TAIL, 3
+	additem ITEM_SUPER_REPEL, 3
+	additem ITEM_SUPER_REPEL, 3
+	additem ITEM_MAX_REPEL, 3
+	additem ITEM_ESCAPE_ROPE, 3
+	additem ITEM_REPEL, 3
+	additem ITEM_SUN_STONE, 3
+	additem ITEM_MOON_STONE, 3
+	additem ITEM_FIRE_STONE, 3
+	additem ITEM_THUNDER_STONE, 3
+	additem ITEM_WATER_STONE, 3
+	additem ITEM_LEAF_STONE, 3
+	additem ITEM_TINY_MUSHROOM, 3
+	additem ITEM_BIG_MUSHROOM, 3
+	additem ITEM_PEARL, 3
+	additem ITEM_BIG_PEARL, 3
+	additem ITEM_STARDUST, 3
+	additem ITEM_STAR_PIECE, 3
+	additem ITEM_NUGGET, 3
+	additem ITEM_HEART_SCALE, 3
+	additem ITEM_ORANGE_MAIL, 3
+	additem ITEM_HARBOR_MAIL, 3
+	additem ITEM_GLITTER_MAIL, 3
+	additem ITEM_MECH_MAIL, 3
+	additem ITEM_WOOD_MAIL, 3
+	additem ITEM_WAVE_MAIL, 3
+	additem ITEM_BEAD_MAIL, 3
+	additem ITEM_SHADOW_MAIL, 3
+	additem ITEM_TROPIC_MAIL, 3
+	additem ITEM_DREAM_MAIL, 3
+	additem ITEM_FAB_MAIL, 3
+	additem ITEM_RETRO_MAIL, 3
+	additem ITEM_POTION, 2
+	additem ITEM_ANTIDOTE, 2
+	additem ITEM_BURN_HEAL, 2
+	additem ITEM_ICE_HEAL, 2
+	additem ITEM_AWAKENING, 2
+	additem ITEM_PARALYZE_HEAL, 2
+	additem ITEM_FULL_RESTORE, 2
+	additem ITEM_MAX_POTION, 2
+	additem ITEM_HYPER_POTION, 2
+	additem ITEM_SUPER_POTION, 2
+	additem ITEM_FULL_HEAL, 2
+	additem ITEM_REVIVE, 2
+	additem ITEM_MAX_REVIVE, 2
+	additem ITEM_FRESH_WATER, 2
+	additem ITEM_SODA_POP, 2
+	additem ITEM_LEMONADE, 2
+	additem ITEM_MOOMOO_MILK, 2
+	additem ITEM_ENERGY_POWDER, 2
+	additem ITEM_ENERGY_ROOT, 2
+	additem ITEM_HEAL_POWDER, 2
+	additem ITEM_REVIVAL_HERB, 2
+	additem ITEM_ETHER, 2
+	additem ITEM_MAX_ETHER, 2
+	additem ITEM_ELIXIR, 2
+	additem ITEM_MAX_ELIXIR, 2
+	additem ITEM_LAVA_COOKIE, 2
+	additem ITEM_BLUE_FLUTE, 2
+	additem ITEM_YELLOW_FLUTE, 2
+	additem ITEM_RED_FLUTE, 2
+	additem ITEM_BLACK_FLUTE, 2
+	additem ITEM_WHITE_FLUTE, 2
+	additem ITEM_BERRY_JUICE, 2
+	additem ITEM_WHITE_FLUTE, 2
+	additem ITEM_BERRY_JUICE, 2
+	additem ITEM_SACRED_ASH, 2
+	additem ITEM_RED_SHARD, 2
+	additem ITEM_BLUE_SHARD, 2
+	additem ITEM_YELLOW_SHARD, 2
+	additem ITEM_GREEN_SHARD, 2
+	additem ITEM_HP_UP, 2
+	additem ITEM_PROTEIN, 2
+	additem ITEM_IRON, 2
+	additem ITEM_CARBOS, 2
+	additem ITEM_CALCIUM, 2
+	additem ITEM_RARE_CANDY, 2
+	additem ITEM_PP_UP, 2
+	additem ITEM_ZINC, 2
+	additem ITEM_PP_MAX, 2
+	additem ITEM_GUARD_SPEC, 2
+	additem ITEM_DIRE_HIT, 2
+	additem ITEM_X_ATTACK, 2
+	additem ITEM_X_DEFEND, 2
+	additem ITEM_X_SPEED, 2
+	additem ITEM_X_ACCURACY, 2
+	additem ITEM_X_SPECIAL, 2
+	additem ITEM_POKE_DOLL, 2
+	additem ITEM_FLUFFY_TAIL, 2
+	additem ITEM_SUPER_REPEL, 2
+	additem ITEM_SUPER_REPEL, 2
+	additem ITEM_MAX_REPEL, 2
+	additem ITEM_ESCAPE_ROPE, 2
+	additem ITEM_REPEL, 2
+	additem ITEM_SUN_STONE, 2
+	additem ITEM_MOON_STONE, 2
+	additem ITEM_FIRE_STONE, 2
+	additem ITEM_THUNDER_STONE, 2
+	additem ITEM_WATER_STONE, 2
+	additem ITEM_LEAF_STONE, 2
+	additem ITEM_TINY_MUSHROOM, 2
+	additem ITEM_BIG_MUSHROOM, 2
+	additem ITEM_PEARL, 2
+	additem ITEM_BIG_PEARL, 2
+	additem ITEM_STARDUST, 2
+	additem ITEM_STAR_PIECE, 2
+	additem ITEM_NUGGET, 2
+	additem ITEM_HEART_SCALE, 2
+	additem ITEM_ORANGE_MAIL, 2
+	additem ITEM_HARBOR_MAIL, 2
+	additem ITEM_GLITTER_MAIL, 2
+	additem ITEM_MECH_MAIL, 2
+	additem ITEM_WOOD_MAIL, 2
+	additem ITEM_WAVE_MAIL, 2
+	additem ITEM_BEAD_MAIL, 2
+	additem ITEM_SHADOW_MAIL, 2
+	additem ITEM_TROPIC_MAIL, 2
+	additem ITEM_DREAM_MAIL, 2
+	additem ITEM_FAB_MAIL, 2
+	additem ITEM_RETRO_MAIL, 2
+	additem ITEM_POTION, 1
+	additem ITEM_ANTIDOTE, 1
+	additem ITEM_BURN_HEAL, 1
+	additem ITEM_ICE_HEAL, 1
+	additem ITEM_AWAKENING, 1
+	additem ITEM_PARALYZE_HEAL, 1
+	additem ITEM_FULL_RESTORE, 1
+	additem ITEM_MAX_POTION, 1
+	additem ITEM_HYPER_POTION, 1
+	additem ITEM_SUPER_POTION, 1
+	additem ITEM_FULL_HEAL, 1
+	additem ITEM_REVIVE, 1
+	additem ITEM_MAX_REVIVE, 1
+	additem ITEM_FRESH_WATER, 1
+	additem ITEM_SODA_POP, 1
+	additem ITEM_LEMONADE, 1
+	additem ITEM_MOOMOO_MILK, 1
+	additem ITEM_ENERGY_POWDER, 1
+	additem ITEM_ENERGY_ROOT, 1
+	additem ITEM_HEAL_POWDER, 1
+	additem ITEM_REVIVAL_HERB, 1
+	additem ITEM_ETHER, 1
+	additem ITEM_MAX_ETHER, 1
+	additem ITEM_ELIXIR, 1
+	additem ITEM_MAX_ELIXIR, 1
+	additem ITEM_LAVA_COOKIE, 1
+	additem ITEM_BLUE_FLUTE, 1
+	additem ITEM_YELLOW_FLUTE, 1
+	additem ITEM_RED_FLUTE, 1
+	additem ITEM_BLACK_FLUTE, 1
+	additem ITEM_WHITE_FLUTE, 1
+	additem ITEM_BERRY_JUICE, 1
+	additem ITEM_WHITE_FLUTE, 1
+	additem ITEM_BERRY_JUICE, 1
+	additem ITEM_SACRED_ASH, 1
+	additem ITEM_RED_SHARD, 1
+	additem ITEM_BLUE_SHARD, 1
+	additem ITEM_YELLOW_SHARD, 1
+	additem ITEM_GREEN_SHARD, 1
+	additem ITEM_HP_UP, 1
+	additem ITEM_PROTEIN, 1
+	additem ITEM_IRON, 1
+	additem ITEM_CARBOS, 1
+	additem ITEM_CALCIUM, 1
+	additem ITEM_RARE_CANDY, 1
+	additem ITEM_PP_UP, 1
+	additem ITEM_ZINC, 1
+	additem ITEM_PP_MAX, 1
+	additem ITEM_GUARD_SPEC, 1
+	additem ITEM_DIRE_HIT, 1
+	additem ITEM_X_ATTACK, 1
+	additem ITEM_X_DEFEND, 1
+	additem ITEM_X_SPEED, 1
+	additem ITEM_X_ACCURACY, 1
+	additem ITEM_X_SPECIAL, 1
+	additem ITEM_POKE_DOLL, 1
+	additem ITEM_FLUFFY_TAIL, 1
+	additem ITEM_SUPER_REPEL, 1
+	additem ITEM_SUPER_REPEL, 1
+	additem ITEM_MAX_REPEL, 1
+	additem ITEM_ESCAPE_ROPE, 1
+	additem ITEM_REPEL, 1
+	additem ITEM_SUN_STONE, 1
+	additem ITEM_MOON_STONE, 1
+	additem ITEM_FIRE_STONE, 1
+	additem ITEM_THUNDER_STONE, 1
+	additem ITEM_WATER_STONE, 1
+	additem ITEM_LEAF_STONE, 1
+	additem ITEM_TINY_MUSHROOM, 1
+	additem ITEM_BIG_MUSHROOM, 1
+	additem ITEM_PEARL, 1
+	additem ITEM_BIG_PEARL, 1
+	additem ITEM_STARDUST, 1
+	additem ITEM_STAR_PIECE, 1
+	additem ITEM_NUGGET, 1
+	additem ITEM_HEART_SCALE, 1
+	additem ITEM_ORANGE_MAIL, 1
+	additem ITEM_HARBOR_MAIL, 1
+	additem ITEM_GLITTER_MAIL, 1
+	additem ITEM_MECH_MAIL, 1
+	additem ITEM_WOOD_MAIL, 1
+	additem ITEM_WAVE_MAIL, 1
+	additem ITEM_BEAD_MAIL, 1
+	additem ITEM_SHADOW_MAIL, 1
+	additem ITEM_TROPIC_MAIL, 1
+	additem ITEM_DREAM_MAIL, 1
+	additem ITEM_FAB_MAIL, 1
+	additem ITEM_RETRO_MAIL, 1
+	additem ITEM_TM01, 99
+	additem ITEM_TM02, 99
+	additem ITEM_TM03, 99
+	additem ITEM_TM04, 99
+	additem ITEM_TM05, 99
+	additem ITEM_TM06, 99
+	additem ITEM_TM07, 99
+	additem ITEM_TM08, 99
+	additem ITEM_TM09, 99
+	additem ITEM_TM10, 99
+	additem ITEM_TM11, 99
+	additem ITEM_TM12, 99
+	additem ITEM_TM13, 99
+	additem ITEM_TM14, 99
+	additem ITEM_TM15, 99
+	additem ITEM_TM16, 99
+	additem ITEM_TM17, 99
+	additem ITEM_TM18, 99
+	additem ITEM_TM19, 99
+	additem ITEM_TM20, 99
+	additem ITEM_TM21, 99
+	additem ITEM_TM22, 99
+	additem ITEM_TM23, 99
+	additem ITEM_TM24, 99
+	additem ITEM_TM25, 99
+	additem ITEM_TM26, 99
+	additem ITEM_TM27, 99
+	additem ITEM_TM28, 99
+	additem ITEM_TM29, 99
+	additem ITEM_TM30, 99
+	additem ITEM_TM31, 99
+	additem ITEM_TM32, 99
+	additem ITEM_TM33, 99
+	additem ITEM_TM34, 99
+	additem ITEM_TM35, 99
+	additem ITEM_TM36, 99
+	additem ITEM_TM37, 99
+	additem ITEM_TM38, 99
+	additem ITEM_TM39, 99
+	additem ITEM_TM40, 99
+	additem ITEM_TM41, 99
+	additem ITEM_TM42, 99
+	additem ITEM_TM43, 99
+	additem ITEM_TM44, 99
+	additem ITEM_TM45, 99
+	additem ITEM_TM46, 99
+	additem ITEM_TM47, 99
+	additem ITEM_TM48, 99
+	additem ITEM_TM49, 99
+	additem ITEM_TM50, 99
+	additem ITEM_CHERI_BERRY, 200
+	additem ITEM_CHERI_BERRY, 200
+	additem ITEM_CHERI_BERRY, 200
+	additem ITEM_CHERI_BERRY, 200
+	additem ITEM_CHERI_BERRY, 199
+	additem ITEM_CHESTO_BERRY, 200
+	additem ITEM_CHESTO_BERRY, 200
+	additem ITEM_CHESTO_BERRY, 200
+	additem ITEM_CHESTO_BERRY, 200
+	additem ITEM_CHESTO_BERRY, 199
+	additem ITEM_PECHA_BERRY, 200
+	additem ITEM_PECHA_BERRY, 200
+	additem ITEM_PECHA_BERRY, 200
+	additem ITEM_PECHA_BERRY, 200
+	additem ITEM_PECHA_BERRY, 199
+	additem ITEM_RAWST_BERRY, 200
+	additem ITEM_RAWST_BERRY, 200
+	additem ITEM_RAWST_BERRY, 200
+	additem ITEM_RAWST_BERRY, 200
+	additem ITEM_RAWST_BERRY, 199
+	additem ITEM_ASPEAR_BERRY, 200
+	additem ITEM_ASPEAR_BERRY, 200
+	additem ITEM_ASPEAR_BERRY, 200
+	additem ITEM_ASPEAR_BERRY, 200
+	additem ITEM_ASPEAR_BERRY, 199
+	additem ITEM_LEPPA_BERRY, 200
+	additem ITEM_LEPPA_BERRY, 200
+	additem ITEM_LEPPA_BERRY, 200
+	additem ITEM_LEPPA_BERRY, 200
+	additem ITEM_LEPPA_BERRY, 199
+	additem ITEM_ORAN_BERRY, 200
+	additem ITEM_ORAN_BERRY, 200
+	additem ITEM_ORAN_BERRY, 200
+	additem ITEM_ORAN_BERRY, 200
+	additem ITEM_ORAN_BERRY, 199
+	additem ITEM_PERSIM_BERRY, 200
+	additem ITEM_PERSIM_BERRY, 200
+	additem ITEM_PERSIM_BERRY, 200
+	additem ITEM_PERSIM_BERRY, 200
+	additem ITEM_PERSIM_BERRY, 199
+	additem ITEM_LUM_BERRY, 200
+	additem ITEM_LUM_BERRY, 200
+	additem ITEM_LUM_BERRY, 200
+	additem ITEM_LUM_BERRY, 200
+	additem ITEM_LUM_BERRY, 199
+	additem ITEM_SITRUS_BERRY, 200
+	additem ITEM_SITRUS_BERRY, 200
+	additem ITEM_SITRUS_BERRY, 200
+	additem ITEM_SITRUS_BERRY, 200
+	additem ITEM_SITRUS_BERRY, 199
+	additem ITEM_FIGY_BERRY, 200
+	additem ITEM_FIGY_BERRY, 200
+	additem ITEM_FIGY_BERRY, 200
+	additem ITEM_FIGY_BERRY, 200
+	additem ITEM_FIGY_BERRY, 199
+	additem ITEM_WIKI_BERRY, 200
+	additem ITEM_WIKI_BERRY, 200
+	additem ITEM_WIKI_BERRY, 200
+	additem ITEM_WIKI_BERRY, 200
+	additem ITEM_WIKI_BERRY, 199
+	additem ITEM_MAGO_BERRY, 200
+	additem ITEM_MAGO_BERRY, 200
+	additem ITEM_MAGO_BERRY, 200
+	additem ITEM_MAGO_BERRY, 200
+	additem ITEM_MAGO_BERRY, 199
+	additem ITEM_AGUAV_BERRY, 200
+	additem ITEM_AGUAV_BERRY, 200
+	additem ITEM_AGUAV_BERRY, 200
+	additem ITEM_AGUAV_BERRY, 200
+	additem ITEM_AGUAV_BERRY, 199
+	additem ITEM_IAPAPA_BERRY, 200
+	additem ITEM_IAPAPA_BERRY, 200
+	additem ITEM_IAPAPA_BERRY, 200
+	additem ITEM_IAPAPA_BERRY, 200
+	additem ITEM_IAPAPA_BERRY, 199
+	additem ITEM_RAZZ_BERRY, 200
+	additem ITEM_RAZZ_BERRY, 200
+	additem ITEM_RAZZ_BERRY, 200
+	additem ITEM_RAZZ_BERRY, 200
+	additem ITEM_RAZZ_BERRY, 199
+	additem ITEM_BLUK_BERRY, 200
+	additem ITEM_BLUK_BERRY, 200
+	additem ITEM_BLUK_BERRY, 200
+	additem ITEM_BLUK_BERRY, 200
+	additem ITEM_BLUK_BERRY, 199
+	additem ITEM_NANAB_BERRY, 200
+	additem ITEM_NANAB_BERRY, 200
+	additem ITEM_NANAB_BERRY, 200
+	additem ITEM_NANAB_BERRY, 200
+	additem ITEM_NANAB_BERRY, 199
+	additem ITEM_WEPEAR_BERRY, 200
+	additem ITEM_WEPEAR_BERRY, 200
+	additem ITEM_WEPEAR_BERRY, 200
+	additem ITEM_WEPEAR_BERRY, 200
+	additem ITEM_WEPEAR_BERRY, 199
+	additem ITEM_PINAP_BERRY, 200
+	additem ITEM_PINAP_BERRY, 200
+	additem ITEM_PINAP_BERRY, 200
+	additem ITEM_PINAP_BERRY, 200
+	additem ITEM_PINAP_BERRY, 199
+	additem ITEM_POMEG_BERRY, 200
+	additem ITEM_POMEG_BERRY, 200
+	additem ITEM_POMEG_BERRY, 200
+	additem ITEM_POMEG_BERRY, 200
+	additem ITEM_POMEG_BERRY, 199
+	additem ITEM_KELPSY_BERRY, 200
+	additem ITEM_KELPSY_BERRY, 200
+	additem ITEM_KELPSY_BERRY, 200
+	additem ITEM_KELPSY_BERRY, 200
+	additem ITEM_KELPSY_BERRY, 199
+	additem ITEM_QUALOT_BERRY, 200
+	additem ITEM_QUALOT_BERRY, 200
+	additem ITEM_QUALOT_BERRY, 200
+	additem ITEM_QUALOT_BERRY, 200
+	additem ITEM_QUALOT_BERRY, 199
+	additem ITEM_HONDEW_BERRY, 200
+	additem ITEM_HONDEW_BERRY, 200
+	additem ITEM_HONDEW_BERRY, 200
+	additem ITEM_HONDEW_BERRY, 200
+	additem ITEM_HONDEW_BERRY, 199
+	additem ITEM_GREPA_BERRY, 200
+	additem ITEM_GREPA_BERRY, 200
+	additem ITEM_GREPA_BERRY, 200
+	additem ITEM_GREPA_BERRY, 200
+	additem ITEM_GREPA_BERRY, 199
+	additem ITEM_TAMATO_BERRY, 200
+	additem ITEM_TAMATO_BERRY, 200
+	additem ITEM_TAMATO_BERRY, 200
+	additem ITEM_TAMATO_BERRY, 200
+	additem ITEM_TAMATO_BERRY, 199
+	additem ITEM_CORNN_BERRY, 200
+	additem ITEM_CORNN_BERRY, 200
+	additem ITEM_CORNN_BERRY, 200
+	additem ITEM_CORNN_BERRY, 200
+	additem ITEM_CORNN_BERRY, 199
+	additem ITEM_MAGOST_BERRY, 200
+	additem ITEM_MAGOST_BERRY, 200
+	additem ITEM_MAGOST_BERRY, 200
+	additem ITEM_MAGOST_BERRY, 200
+	additem ITEM_MAGOST_BERRY, 199
+	additem ITEM_RABUTA_BERRY, 200
+	additem ITEM_RABUTA_BERRY, 200
+	additem ITEM_RABUTA_BERRY, 200
+	additem ITEM_RABUTA_BERRY, 200
+	additem ITEM_RABUTA_BERRY, 199
+	additem ITEM_NOMEL_BERRY, 200
+	additem ITEM_NOMEL_BERRY, 200
+	additem ITEM_NOMEL_BERRY, 200
+	additem ITEM_NOMEL_BERRY, 200
+	additem ITEM_NOMEL_BERRY, 199
+	additem ITEM_SPELON_BERRY, 200
+	additem ITEM_SPELON_BERRY, 200
+	additem ITEM_SPELON_BERRY, 200
+	additem ITEM_SPELON_BERRY, 200
+	additem ITEM_SPELON_BERRY, 199
+	additem ITEM_PAMTRE_BERRY, 200
+	additem ITEM_PAMTRE_BERRY, 200
+	additem ITEM_PAMTRE_BERRY, 200
+	additem ITEM_PAMTRE_BERRY, 200
+	additem ITEM_PAMTRE_BERRY, 199
+	additem ITEM_WATMEL_BERRY, 200
+	additem ITEM_WATMEL_BERRY, 200
+	additem ITEM_WATMEL_BERRY, 200
+	additem ITEM_WATMEL_BERRY, 200
+	additem ITEM_WATMEL_BERRY, 199
+	additem ITEM_DURIN_BERRY, 200
+	additem ITEM_DURIN_BERRY, 200
+	additem ITEM_DURIN_BERRY, 200
+	additem ITEM_DURIN_BERRY, 200
+	additem ITEM_DURIN_BERRY, 199
+	additem ITEM_BELUE_BERRY, 200
+	additem ITEM_BELUE_BERRY, 200
+	additem ITEM_BELUE_BERRY, 200
+	additem ITEM_BELUE_BERRY, 200
+	additem ITEM_BELUE_BERRY, 199
+	additem ITEM_LIECHI_BERRY, 200
+	additem ITEM_LIECHI_BERRY, 200
+	additem ITEM_LIECHI_BERRY, 200
+	additem ITEM_LIECHI_BERRY, 200
+	additem ITEM_LIECHI_BERRY, 199
+	additem ITEM_GANLON_BERRY, 200
+	additem ITEM_GANLON_BERRY, 200
+	additem ITEM_GANLON_BERRY, 200
+	additem ITEM_GANLON_BERRY, 200
+	additem ITEM_GANLON_BERRY, 199
+	additem ITEM_SALAC_BERRY, 200
+	additem ITEM_SALAC_BERRY, 200
+	additem ITEM_SALAC_BERRY, 200
+	additem ITEM_SALAC_BERRY, 200
+	additem ITEM_SALAC_BERRY, 199
+	additem ITEM_PETAYA_BERRY, 200
+	additem ITEM_PETAYA_BERRY, 200
+	additem ITEM_PETAYA_BERRY, 200
+	additem ITEM_PETAYA_BERRY, 200
+	additem ITEM_PETAYA_BERRY, 199
+	additem ITEM_APICOT_BERRY, 200
+	additem ITEM_APICOT_BERRY, 200
+	additem ITEM_APICOT_BERRY, 200
+	additem ITEM_APICOT_BERRY, 200
+	additem ITEM_APICOT_BERRY, 199
+	additem ITEM_LANSAT_BERRY, 200
+	additem ITEM_LANSAT_BERRY, 200
+	additem ITEM_LANSAT_BERRY, 200
+	additem ITEM_LANSAT_BERRY, 200
+	additem ITEM_LANSAT_BERRY, 199
+	additem ITEM_STARF_BERRY, 200
+	additem ITEM_STARF_BERRY, 200
+	additem ITEM_STARF_BERRY, 200
+	additem ITEM_STARF_BERRY, 200
+	additem ITEM_STARF_BERRY, 199
+	additem ITEM_ENIGMA_BERRY, 200
+	additem ITEM_ENIGMA_BERRY, 200
+	additem ITEM_ENIGMA_BERRY, 200
+	additem ITEM_ENIGMA_BERRY, 200
+	additem ITEM_ENIGMA_BERRY, 199
+	end
+
+Debug_EventScript_FillDecorations::
+	adddecoration DECOR_SMALL_DESK
+	adddecoration DECOR_POKEMON_DESK
+	adddecoration DECOR_HEAVY_DESK
+	adddecoration DECOR_RAGGED_DESK
+	adddecoration DECOR_COMFORT_DESK
+	adddecoration DECOR_PRETTY_DESK
+	adddecoration DECOR_BRICK_DESK
+	adddecoration DECOR_CAMP_DESK
+	adddecoration DECOR_HARD_DESK
+	adddecoration DECOR_SMALL_DESK
+	adddecoration DECOR_SMALL_CHAIR
+	adddecoration DECOR_POKEMON_CHAIR
+	adddecoration DECOR_HEAVY_CHAIR
+	adddecoration DECOR_PRETTY_CHAIR
+	adddecoration DECOR_COMFORT_CHAIR
+	adddecoration DECOR_RAGGED_CHAIR
+	adddecoration DECOR_BRICK_CHAIR
+	adddecoration DECOR_CAMP_CHAIR
+	adddecoration DECOR_HARD_CHAIR
+	adddecoration DECOR_SMALL_CHAIR
+	adddecoration DECOR_RED_PLANT
+	adddecoration DECOR_TROPICAL_PLANT
+	adddecoration DECOR_PRETTY_FLOWERS
+	adddecoration DECOR_COLORFUL_PLANT
+	adddecoration DECOR_BIG_PLANT
+	adddecoration DECOR_GORGEOUS_PLANT
+	adddecoration DECOR_RED_PLANT
+	adddecoration DECOR_TROPICAL_PLANT
+	adddecoration DECOR_PRETTY_FLOWERS
+	adddecoration DECOR_COLORFUL_PLANT
+	adddecoration DECOR_RED_BRICK
+	adddecoration DECOR_YELLOW_BRICK
+	adddecoration DECOR_BLUE_BRICK
+	adddecoration DECOR_RED_BALLOON
+	adddecoration DECOR_BLUE_BALLOON
+	adddecoration DECOR_YELLOW_BALLOON
+	adddecoration DECOR_RED_TENT
+	adddecoration DECOR_BLUE_TENT
+	adddecoration DECOR_SOLID_BOARD
+	adddecoration DECOR_SLIDE
+	adddecoration DECOR_FENCE_LENGTH
+	adddecoration DECOR_FENCE_WIDTH
+	adddecoration DECOR_TIRE
+	adddecoration DECOR_STAND
+	adddecoration DECOR_MUD_BALL
+	adddecoration DECOR_BREAKABLE_DOOR
+	adddecoration DECOR_SAND_ORNAMENT
+	adddecoration DECOR_SILVER_SHIELD
+	adddecoration DECOR_GOLD_SHIELD
+	adddecoration DECOR_GLASS_ORNAMENT
+	adddecoration DECOR_TV
+	adddecoration DECOR_ROUND_TV
+	adddecoration DECOR_CUTE_TV
+	adddecoration DECOR_RED_BRICK
+	adddecoration DECOR_YELLOW_BRICK
+	adddecoration DECOR_BLUE_BRICK
+	adddecoration DECOR_RED_BALLOON
+	adddecoration DECOR_BLUE_BALLOON
+	adddecoration DECOR_YELLOW_BALLOON
+	adddecoration DECOR_RED_TENT
+	adddecoration DECOR_GLITTER_MAT
+	adddecoration DECOR_JUMP_MAT
+	adddecoration DECOR_SPIN_MAT
+	adddecoration DECOR_C_LOW_NOTE_MAT
+	adddecoration DECOR_D_NOTE_MAT
+	adddecoration DECOR_E_NOTE_MAT
+	adddecoration DECOR_F_NOTE_MAT
+	adddecoration DECOR_G_NOTE_MAT
+	adddecoration DECOR_A_NOTE_MAT
+	adddecoration DECOR_B_NOTE_MAT
+	adddecoration DECOR_C_HIGH_NOTE_MAT
+	adddecoration DECOR_SURF_MAT
+	adddecoration DECOR_THUNDER_MAT
+	adddecoration DECOR_FIRE_BLAST_MAT
+	adddecoration DECOR_POWDER_SNOW_MAT
+	adddecoration DECOR_ATTRACT_MAT
+	adddecoration DECOR_FISSURE_MAT
+	adddecoration DECOR_SPIKES_MAT
+	adddecoration DECOR_GLITTER_MAT
+	adddecoration DECOR_JUMP_MAT
+	adddecoration DECOR_SPIN_MAT
+	adddecoration DECOR_C_LOW_NOTE_MAT
+	adddecoration DECOR_D_NOTE_MAT
+	adddecoration DECOR_E_NOTE_MAT
+	adddecoration DECOR_F_NOTE_MAT
+	adddecoration DECOR_G_NOTE_MAT
+	adddecoration DECOR_A_NOTE_MAT
+	adddecoration DECOR_B_NOTE_MAT
+	adddecoration DECOR_C_HIGH_NOTE_MAT
+	adddecoration DECOR_SURF_MAT
+	adddecoration DECOR_BALL_POSTER
+	adddecoration DECOR_GREEN_POSTER
+	adddecoration DECOR_RED_POSTER
+	adddecoration DECOR_BLUE_POSTER
+	adddecoration DECOR_CUTE_POSTER
+	adddecoration DECOR_PIKA_POSTER
+	adddecoration DECOR_LONG_POSTER
+	adddecoration DECOR_SEA_POSTER
+	adddecoration DECOR_SKY_POSTER
+	adddecoration DECOR_KISS_POSTER
+	adddecoration DECOR_PICHU_DOLL
+	adddecoration DECOR_PIKACHU_DOLL
+	adddecoration DECOR_MARILL_DOLL
+	adddecoration DECOR_TOGEPI_DOLL
+	adddecoration DECOR_CYNDAQUIL_DOLL
+	adddecoration DECOR_CHIKORITA_DOLL
+	adddecoration DECOR_TOTODILE_DOLL
+	adddecoration DECOR_JIGGLYPUFF_DOLL
+	adddecoration DECOR_MEOWTH_DOLL
+	adddecoration DECOR_CLEFAIRY_DOLL
+	adddecoration DECOR_DITTO_DOLL
+	adddecoration DECOR_SMOOCHUM_DOLL
+	adddecoration DECOR_TREECKO_DOLL
+	adddecoration DECOR_TORCHIC_DOLL
+	adddecoration DECOR_MUDKIP_DOLL
+	adddecoration DECOR_DUSKULL_DOLL
+	adddecoration DECOR_WYNAUT_DOLL
+	adddecoration DECOR_BALTOY_DOLL
+	adddecoration DECOR_KECLEON_DOLL
+	adddecoration DECOR_AZURILL_DOLL
+	adddecoration DECOR_SKITTY_DOLL
+	adddecoration DECOR_SWABLU_DOLL
+	adddecoration DECOR_GULPIN_DOLL
+	adddecoration DECOR_LOTAD_DOLL
+	adddecoration DECOR_SEEDOT_DOLL
+	adddecoration DECOR_SNORLAX_DOLL
+	adddecoration DECOR_RHYDON_DOLL
+	adddecoration DECOR_LAPRAS_DOLL
+	adddecoration DECOR_VENUSAUR_DOLL
+	adddecoration DECOR_CHARIZARD_DOLL
+	adddecoration DECOR_BLASTOISE_DOLL
+	adddecoration DECOR_WAILMER_DOLL
+	adddecoration DECOR_REGIROCK_DOLL
+	adddecoration DECOR_REGICE_DOLL
+	adddecoration DECOR_REGISTEEL_DOLL
+	adddecoration DECOR_PICHU_DOLL
+	adddecoration DECOR_PIKACHU_DOLL
+	adddecoration DECOR_MARILL_DOLL
+	adddecoration DECOR_TOGEPI_DOLL
+	adddecoration DECOR_CYNDAQUIL_DOLL
+	adddecoration DECOR_PIKA_CUSHION
+	adddecoration DECOR_ROUND_CUSHION
+	adddecoration DECOR_KISS_CUSHION
+	adddecoration DECOR_ZIGZAG_CUSHION
+	adddecoration DECOR_SPIN_CUSHION
+	adddecoration DECOR_DIAMOND_CUSHION
+	adddecoration DECOR_BALL_CUSHION
+	adddecoration DECOR_GRASS_CUSHION
+	adddecoration DECOR_FIRE_CUSHION
+	adddecoration DECOR_WATER_CUSHION
+	end
+
+Debug_EventScript_MaxCoins::
+	addcoins 9999
+	end
+
+Debug_EventScript_OpenSootopolisGym::
+	setmetatile 31, 32, METATILE_General_Door_Gym, FALSE
+	setflag FLAG_SOOTOPOLIS_ARCHIE_MAXIE_LEAVE
+	setflag FLAG_WALLACE_GOES_TO_SKY_PILLAR
+	setflag FLAG_WALLACE_GOES_TO_SKY_PILLAR
+	setflag FLAG_HIDE_SOOTOPOLIS_CITY_STEVEN
+	warp MAP_SOOTOPOLIS_CITY, 31, 33
+	waitstate
+	end
+
+Debug_EventScript_EmptyWallet::
+	removemoney 999999
+	end
+
+Debug_EventScript_FillPartyBarboach::
+	getpartysize
+	goto_if_eq VAR_RESULT, 1, Debug_EventScript_FillPartyBarboach5
+	goto_if_eq VAR_RESULT, 2, Debug_EventScript_FillPartyBarboach4
+	goto_if_eq VAR_RESULT, 3, Debug_EventScript_FillPartyBarboach3
+	goto_if_eq VAR_RESULT, 4, Debug_EventScript_FillPartyBarboach2
+	goto_if_eq VAR_RESULT, 5, Debug_EventScript_FillPartyBarboach1
+	end
+Debug_EventScript_FillPartyBarboach5:
+	givemon SPECIES_BARBOACH, 99
+Debug_EventScript_FillPartyBarboach4:
+	givemon SPECIES_BARBOACH, 99
+Debug_EventScript_FillPartyBarboach3:
+	givemon SPECIES_BARBOACH, 99
+Debug_EventScript_FillPartyBarboach2:
+	givemon SPECIES_BARBOACH, 99
+Debug_EventScript_FillPartyBarboach1:
+	givemon SPECIES_BARBOACH, 99
+	end
+
+Debug_EventScript_FillPartyShroomish::
+	getpartysize
+	goto_if_eq VAR_RESULT, 1, Debug_EventScript_FillPartyShroomish5
+	goto_if_eq VAR_RESULT, 2, Debug_EventScript_FillPartyShroomish4
+	goto_if_eq VAR_RESULT, 3, Debug_EventScript_FillPartyShroomish3
+	goto_if_eq VAR_RESULT, 4, Debug_EventScript_FillPartyShroomish2
+	goto_if_eq VAR_RESULT, 5, Debug_EventScript_FillPartyShroomish1
+	end
+Debug_EventScript_FillPartyShroomish5:
+	givemon SPECIES_SHROOMISH, 99
+Debug_EventScript_FillPartyShroomish4:
+	givemon SPECIES_SHROOMISH, 99
+Debug_EventScript_FillPartyShroomish3:
+	givemon SPECIES_SHROOMISH, 99
+Debug_EventScript_FillPartyShroomish2:
+	givemon SPECIES_SHROOMISH, 99
+Debug_EventScript_FillPartyShroomish1:
+	givemon SPECIES_SHROOMISH, 99
+	end
+
+Debug_EventScript_BarboachEgg::
+	getpartysize
+	goto_if_eq VAR_RESULT, PARTY_SIZE, Debug_EventScript_BarboachEggEnd
+	giveegg SPECIES_BARBOACH
+	end
+
+Debug_EventScript_BarboachEggEnd:
+	end
+
+Debug_EventScript_ShroomishEgg::
+	getpartysize
+	goto_if_eq VAR_RESULT, PARTY_SIZE, Debug_EventScript_ShroomishEggEnd
+	giveegg SPECIES_SHROOMISH
+	end
+
+Debug_EventScript_ShroomishEggEnd:
+	end
+
+Debug_EventScript_EncounterKyogre::
+	warp MAP_SEAFLOOR_CAVERN_ROOM9, 16, 42
+	waitstate
+	end
+
+Debug_EventScript_EncounterRayquaza::
+	@ Seafloor Cavern
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_KYOGRE
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_STEVEN
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_ARCHIE
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_MAXIE
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_RESIDENTS
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_GROUDON
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_KYOGRE
+	setflag FLAG_HIDE_SOOTOPOLIS_CITY_MAN_1
+	setflag FLAG_LEGENDARIES_IN_SOOTOPOLIS
+	setflag FLAG_KYOGRE_ESCAPED_SEAFLOOR_CAVERN
+	setflag FLAG_HIDE_MOSSDEEP_CITY_STEVENS_HOUSE_STEVEN
+	setvar VAR_STEVENS_HOUSE_STATE, 2
+	setvar VAR_SEAFLOOR_CAVERN_STATE, 1
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_ARCHIE
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_MAXIE
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_MAGMA_GRUNTS
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_KYOGRE
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_AQUA_GRUNTS
+	@ Route 128
+	setvar VAR_ROUTE128_STATE, 2
+	@ Sootopolis City
+	setflag FLAG_VISITED_SOOTOPOLIS_CITY
+	setflag FLAG_STEVEN_GUIDES_TO_CAVE_OF_ORIGIN
+	@ Cave of Origin
+	setflag FLAG_WALLACE_GOES_TO_SKY_PILLAR
+	setflag FLAG_HIDE_CAVE_OF_ORIGIN_B1F_WALLACE
+	@ Sky Pillar
+	setvar VAR_SOOTOPOLIS_CITY_STATE, 4
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_WALLACE
+	warp MAP_SKY_PILLAR_TOP, 14, 10
+	waitstate
+	end
+
+Debug_EventScript_SpaceCenterBattle::
+	setflag FLAG_HIDE_MOSSDEEP_CITY_TEAM_MAGMA
+	clearflag FLAG_HIDE_MOSSDEEP_CITY_TEAM_MAGMA
+	clearflag FLAG_HIDE_MOSSDEEP_CITY_SPACE_CENTER_1F_TEAM_MAGMA
+	clearflag FLAG_HIDE_MOSSDEEP_CITY_SPACE_CENTER_2F_TEAM_MAGMA
+	clearflag FLAG_HIDE_MOSSDEEP_CITY_SPACE_CENTER_2F_STEVEN
+	setvar VAR_MOSSDEEP_CITY_STATE, 2
+	setflag FLAG_HIDE_MOSSDEEP_CITY_SPACE_CENTER_1F_STEVEN
+	setvar VAR_MOSSDEEP_SPACE_CENTER_STATE, 2
+	setflag FLAG_INTERACTED_WITH_STEVEN_SPACE_CENTER
+	warp MAP_MOSSDEEP_CITY_SPACE_CENTER_2F, 1, 7
+	waitstate
+	end
+
+Debug_EventScript_AllBadges::
+	setflag FLAG_BADGE01_GET
+	setflag FLAG_BADGE02_GET
+	setflag FLAG_BADGE03_GET
+	setflag FLAG_BADGE04_GET
+	setflag FLAG_BADGE05_GET
+	setflag FLAG_BADGE06_GET
+	setflag FLAG_BADGE07_GET
+	setflag FLAG_BADGE08_GET
+	end
+
+Debug_EventScript_AfterKyogre::
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_KYOGRE
+	setvar VAR_SOOTOPOLIS_CITY_STATE, 1
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_STEVEN
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_ARCHIE
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_MAXIE
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_RESIDENTS
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_GROUDON
+	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_KYOGRE
+	setflag FLAG_HIDE_SOOTOPOLIS_CITY_MAN_1
+	setflag FLAG_LEGENDARIES_IN_SOOTOPOLIS
+	setflag FLAG_SYS_WEATHER_CTRL
+	setflag FLAG_KYOGRE_ESCAPED_SEAFLOOR_CAVERN
+	setflag FLAG_HIDE_MOSSDEEP_CITY_STEVENS_HOUSE_STEVEN
+	setvar VAR_STEVENS_HOUSE_STATE, 2
+	setvar VAR_SEAFLOOR_CAVERN_STATE, 1
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_ARCHIE
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_MAXIE
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_MAGMA_GRUNTS
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_KYOGRE
+	setflag FLAG_HIDE_SEAFLOOR_CAVERN_AQUA_GRUNTS
+	setvar VAR_ROUTE128_STATE, 2
+	warp MAP_ROUTE128, 38, 22
+	waitstate
+	end

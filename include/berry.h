@@ -3,6 +3,10 @@
 
 void ClearEnigmaBerries(void);
 void SetEnigmaBerry(u8 *src);
+#ifdef DEBUG
+void SetDebugEnigmaBerry(const u8 *name, u8 holdEffect, u8 holdEffectParam);
+void SetDebugEnigmaBerryFlavor(u8 spicy, u8 dry, u8 sweet, u8 bitter, u8 sour, u8 smoothness);
+#endif
 bool32 IsEnigmaBerryValid(void);
 const struct Berry *GetBerryInfo(u8 berry);
 struct BerryTree *GetBerryTreeInfo(u8 id);

@@ -475,6 +475,12 @@ static void Task_EReader(u8 taskId)
         break;
     case ER_STATE_VALIDATE_CARD:
         data->status = ValidateTrainerHillData((struct EReaderTrainerHillSet *)gDecompressionBuffer);
+#ifdef DEBUG
+        if (JOY_HELD(START_BUTTON))
+            data->status = TRUE;
+        else if (JOY_HELD(SELECT_BUTTON))
+            data->status = FALSE;
+#endif
         SetCloseLinkCallbackAndType(data->status);
         data->state = ER_STATE_WAIT_DISCONNECT;
         break;

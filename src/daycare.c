@@ -331,7 +331,7 @@ void GetDaycareCostAndPrepareString(void)
     gSpecialVar_0x8005 = PrepareDaycareCostStringForMon(&gSaveBlock1Ptr->daycare, gSpecialVar_0x8004);
 }
 
-static void UNUSED Debug_AddDaycareSteps(u16 numSteps)
+void Debug_AddDaycareSteps(u16 numSteps)
 {
     gSaveBlock1Ptr->daycare.mons[0].steps += numSteps;
     gSaveBlock1Ptr->daycare.mons[1].steps += numSteps;
@@ -498,10 +498,12 @@ void TriggerPendingDaycareEgg(void)
     _TriggerPendingDaycareEgg(&gSaveBlock1Ptr->daycare);
 }
 
-static void UNUSED TriggerPendingDaycareMaleEgg(void)
+void TriggerPendingDaycareMaleEgg(void)
 {
     _TriggerPendingDaycareMaleEgg(&gSaveBlock1Ptr->daycare);
 }
+
+
 
 // Removes the selected index from the given IV list and shifts the remaining
 // elements to the left.
@@ -1074,7 +1076,7 @@ static u8 GetDaycareCompatibilityScore(struct DayCare *daycare)
     }
 }
 
-static u8 GetDaycareCompatibilityScoreFromSave(void)
+u8 GetDaycareCompatibilityScoreFromSave(void)
 {
     return GetDaycareCompatibilityScore(&gSaveBlock1Ptr->daycare);
 }

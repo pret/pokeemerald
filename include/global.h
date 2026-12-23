@@ -808,6 +808,9 @@ struct LilycoveLadyQuiz
     /*0x02B*/ u8 questionId;
     /*0x02C*/ u8 prevQuestionId;
     /*0x02D*/ u8 language;
+#ifdef DEBUG
+    /*0x02E*/ u8 debugQuestionChanged; // How the last record mix changed questionId
+#endif
 };
 
 struct LilycoveLadyFavor
@@ -835,6 +838,10 @@ struct LilycoveLadyContest
     /*0x00C*/ u8 maxSheen;
     /*0x00D*/ u8 category;
     /*0x00E*/ u8 language;
+#ifdef DEBUG
+    /*0x00F*/ u8 debugTvPokeblockState; // Used to make a test TV show
+    /*0x010*/ u8 debugTvCategory;
+#endif
 };
 
 typedef union // 3b58

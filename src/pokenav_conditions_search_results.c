@@ -9,6 +9,9 @@
 #include "strings.h"
 #include "string_util.h"
 #include "international_string_util.h"
+#ifdef DEBUG
+#include "debug_diagnostics.h"
+#endif
 #include "constants/songs.h"
 
 enum
@@ -33,6 +36,9 @@ struct Pokenav_SearchResults
     bool32 returnFromGraph;
     bool32 saveResultsList;
     struct PokenavMonList *monList;
+#ifdef DEBUG
+    u32 memState;
+#endif
 };
 
 struct Pokenav_SearchResultsGfx
@@ -135,6 +141,10 @@ bool32 PokenavCallback_Init_ConditionSearch(void)
     if (menu == NULL)
         return FALSE;
 
+#ifdef DEBUG
+    menu->memState = DebugGetMemoryState();
+#endif
+
     menu->monList = AllocSubstruct(POKENAV_SUBSTRUCT_MON_LIST, sizeof(struct PokenavMonList));
     if (menu->monList == NULL)
         return FALSE;
@@ -170,7 +180,12 @@ void FreeSearchResultSubstruct1(void)
 {
     struct Pokenav_SearchResults *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS);
     if (!menu->saveResultsList)
+    {
         FreePokenavSubstruct(POKENAV_SUBSTRUCT_MON_LIST);
+#ifdef DEBUG
+        DebugCheckMemoryState(menu->memState);
+#endif
+    }
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS);
 }
 

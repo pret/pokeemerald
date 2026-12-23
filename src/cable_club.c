@@ -80,15 +80,35 @@ static void Task_ReestablishLinkAwaitConfirmation(u8 taskId);
 #define tTimer      data[4]
 #define tWindowId   data[5]
 
+#ifdef DEBUG
+static void Task_DebugWatchLinkup(u8 taskId)
+{
+    if (!gTasks[gTasks[taskId].data[0]].isActive)
+    {
+        if (gTasks[taskId].data[1] == 5)
+            DestroyTask(taskId);
+        gTasks[taskId].data[1]++;
+    }
+}
+
+static void CreateDebugWatchLinkupTask(u8 linkupTaskId)
+{
+    u8 watchTaskId = CreateTask(Task_DebugWatchLinkup, 80);
+    gTasks[watchTaskId].data[0] = linkupTaskId;
+}
+#endif
+
 static void CreateLinkupTask(u8 minPlayers, u8 maxPlayers)
 {
     if (FindTaskIdByFunc(Task_LinkupStart) == TASK_NONE)
     {
-        u8 taskId1;
+        u8 taskId1 = CreateTask(Task_LinkupStart, 80);
 
-        taskId1 = CreateTask(Task_LinkupStart, 80);
         gTasks[taskId1].tMinPlayers = minPlayers;
         gTasks[taskId1].tMaxPlayers = maxPlayers;
+#ifdef DEBUG
+        CreateDebugWatchLinkupTask(taskId1);
+#endif
     }
 }
 
@@ -1326,5 +1346,24 @@ void TrySetBattleTowerLinkType(void)
     if (gWirelessCommType == 0)
         gLinkType = LINKTYPE_BATTLE_TOWER;
 }
+
+#ifdef DEBUG
+EWRAM_DATA u8 gDebugSioCheckFlag = 0;
+
+void SioCheckFlagClear(void)
+{
+    gDebugSioCheckFlag = 0;
+}
+
+void SioCheckFlagOn(u8 id)
+{
+    gDebugSioCheckFlag |= (1 << id);
+}
+
+u8 GetSioCheckFlag(void)
+{
+    return gDebugSioCheckFlag;
+}
+#endif
 
 #undef tState

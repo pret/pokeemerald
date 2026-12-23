@@ -9,4 +9,8 @@ void ShowLinkBattleRecords(void);
 void RemoveRecordsWindow(void);
 void ShowTrainerHillRecords(void);
 
+#ifdef DEBUG
+void DebugSetTestLinkBattleRecords(void);
+#endif
+
 #endif // GUARD_BATTLE_RECORDS_H

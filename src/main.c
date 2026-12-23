@@ -23,7 +23,22 @@
 #include "intro.h"
 #include "main.h"
 #include "trainer_hill.h"
+#ifdef DEBUG
+#include "debug_menu.h"
+#endif
 #include "constants/rgb.h"
+
+#ifdef DEBUG
+//#define DEBUG_KEY_CONTROL
+
+#ifdef DEBUG_KEY_CONTROL
+static void InitDebugKeyData(void);
+static void SetDebugKeyData(void);
+#else
+#define InitDebugKeyData()
+#define SetDebugKeyData()
+#endif
+#endif
 
 static void VBlankIntr(void);
 static void HBlankIntr(void);
@@ -121,16 +136,26 @@ void AgbMain(void)
     gLinkTransferringData = FALSE;
     sUnusedVar = 0xFC0;
 
-#ifndef NDEBUG
+#ifdef DEBUG
+    InitDebugKeyData();
+    gDebugDefaultJapaneseFont = FALSE;
+#endif
+
+#if !defined(NDEBUG) && !defined(DEBUG)
 #if (LOG_HANDLER == LOG_HANDLER_MGBA_PRINT)
     (void) MgbaOpen();
 #elif (LOG_HANDLER == LOG_HANDLER_AGB_PRINT)
     AGBPrintInit();
 #endif
 #endif
+
     for (;;)
     {
         ReadKeys();
+
+#ifdef DEBUG
+        SetDebugKeyData();
+#endif
 
         if (gSoftResetDisabled == FALSE
          && JOY_HELD_RAW(A_BUTTON)
@@ -441,3 +466,127 @@ void ClearPokemonCrySongs(void)
 {
     CpuFill16(0, gPokemonCrySongs, MAX_POKEMON_CRIES * sizeof(struct PokemonCrySong));
 }
+
+#ifdef DEBUG
+#ifdef DEBUG_KEY_CONTROL
+static u8 sDebugKeyMode = 0;
+static u32 sDebugRandNext = 0;
+
+enum
+{
+    DEBUG_KEY_NO_MODE,
+    DEBUG_KEY_A_TRIGGER,
+    DEBUG_KEY_B_TRIGGER,
+    DEBUG_KEY_RANDOM_UD,
+    DEBUG_KEY_RANDOM_LR,
+    DEBUG_KEY_START_TRIGGER,
+    DEBUG_KEY_SELECT_TRIGGER,
+};
+
+static u16 DebugKeyRand(void)
+{
+    sDebugRandNext = sDebugRandNext * 1103515245u + 12345u;
+    return (u16)(sDebugRandNext / 65536u) % 32768u;
+}
+
+static void DebugKeySrand(u16 seed)
+{
+    sDebugRandNext = seed;
+}
+
+static void InitDebugKeyData(void)
+{
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_KEY_DEBUG)
+        sDebugKeyMode = DEBUG_KEY_NO_MODE;
+}
+
+static void SetDebugKeyData(void)
+{
+    u16 val;
+
+    if ((gMain.heldKeys & L_BUTTON) && (gMain.heldKeys & R_BUTTON))
+    {
+        if (gMain.heldKeys & B_BUTTON)
+        {
+            DebugKeySrand(Random());
+            sDebugKeyMode = DEBUG_KEY_NO_MODE;
+        }
+        else if (gMain.heldKeys & A_BUTTON)
+        {
+            DebugKeySrand(Random());
+            sDebugKeyMode = DEBUG_KEY_A_TRIGGER;
+        }
+        else if (gMain.heldKeys & DPAD_UP)
+        {
+            sDebugKeyMode = DEBUG_KEY_RANDOM_UD;
+        }
+        else if (gMain.heldKeys & DPAD_LEFT)
+        {
+            sDebugKeyMode = DEBUG_KEY_RANDOM_LR;
+        }
+        else if (gMain.heldKeys & START_BUTTON)
+        {
+            sDebugKeyMode = DEBUG_KEY_START_TRIGGER;
+        }
+        else if (gMain.heldKeys & SELECT_BUTTON)
+        {
+            sDebugKeyMode = DEBUG_KEY_B_TRIGGER;
+            //sDebugKeyMode = DEBUG_KEY_SELECT_TRIGGER;
+        }
+    }
+
+    switch (sDebugKeyMode)
+    {
+    case DEBUG_KEY_NO_MODE:
+        break;
+    case DEBUG_KEY_A_TRIGGER:
+        gMain.newKeys = A_BUTTON;
+        gMain.heldKeys = 0;
+        break;
+    case DEBUG_KEY_B_TRIGGER:
+        if (DebugKeyRand() & 0x1100)
+            gMain.newKeys = B_BUTTON;
+        else
+            gMain.newKeys = 0;
+        gMain.heldKeys = 0;
+        break;
+    case DEBUG_KEY_RANDOM_UD:
+        gMain.newKeys = 0;
+        if (DebugKeyRand() & 0x100)
+            gMain.heldKeys = DPAD_UP;
+        else
+            gMain.heldKeys = DPAD_DOWN;
+        gMain.newKeys = B_BUTTON;
+        break;
+    case DEBUG_KEY_RANDOM_LR:
+        gMain.newKeys = 0;
+        val = DebugKeyRand();
+        if (val < 10000)
+        {
+            gMain.heldKeys = DPAD_LEFT;
+        }
+        else if (val > 10000 && val < 20000)
+        {
+            gMain.heldKeys = DPAD_RIGHT;
+        }
+        else if (val > 20000 && val < 30000)
+        {
+            gMain.newKeys = A_BUTTON;
+            gMain.heldKeys = A_BUTTON;
+        }
+        break;
+    case DEBUG_KEY_START_TRIGGER:
+        gMain.newKeys = START_BUTTON;
+        gMain.heldKeys = 0;
+        break;
+    case DEBUG_KEY_SELECT_TRIGGER:
+        if (DebugKeyRand() & 0x200)
+            gMain.newKeys = SELECT_BUTTON;
+        else
+            gMain.newKeys = START_BUTTON;
+        gMain.heldKeys = 0;
+        break;
+    }
+}
+#endif
+#endif

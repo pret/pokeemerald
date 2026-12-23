@@ -42,6 +42,9 @@ struct MultiPartnerMenuPokemon
 #define BOUNCE_HEALTHBOX    0x1
 
 void CB2_InitBattle(void);
+void CB2_HandleStartBattle(void);
+void CB2_HandleStartMultiPartnerBattle(void);
+void CB2_HandleStartMultiBattle(void);
 void BattleMainCB2(void);
 void CB2_QuitRecordedBattle(void);
 void VBlankCB_Battle(void);

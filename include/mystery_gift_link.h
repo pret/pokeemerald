@@ -45,5 +45,9 @@ void MysteryGiftLink_InitSend(struct MysteryGiftLink *link, u32 ident, const voi
 u32 MysteryGiftLink_Recv(struct MysteryGiftLink *link);
 u32 MysteryGiftLink_Send(struct MysteryGiftLink *link);
 void MysteryGiftLink_InitRecv(struct MysteryGiftLink *link, u32 ident, void *dest);
+#ifdef DEBUG
+void MysteryGiftLink_SetDebugServer(struct MysteryGiftLink *link);
+void MysteryGiftLink_SetDebugClient(struct MysteryGiftLink *link);
+#endif
 
 #endif //GUARD_MYSTERY_GIFT_LINK_H

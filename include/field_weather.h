@@ -231,4 +231,8 @@ void DoCurrentWeather(void);
 void UpdateWeatherPerDay(u16 increment);
 void ResumePausedWeather(void);
 
+#ifdef DEBUG
+void DebugWeatherTestInit(void);
+#endif
+
 #endif // GUARD_WEATHER_H

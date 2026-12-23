@@ -11,6 +11,7 @@
 #include "bg.h"
 #include "contest.h"
 #include "data.h"
+#include "debug_menu.h"
 #include "decompress.h"
 #include "easy_chat.h"
 #include "event_data.h"
@@ -486,7 +487,7 @@ static bool8 SetUpFieldMove_Dive(void);
 #include "data/party_menu.h"
 
 // code
-static void InitPartyMenu(u8 menuType, u8 layout, u8 partyAction, bool8 keepCursorPos, u8 messageId, TaskFunc task, MainCallback callback)
+void InitPartyMenu(u8 menuType, u8 layout, u8 partyAction, bool8 keepCursorPos, u8 messageId, TaskFunc task, MainCallback callback)
 {
     u16 i;
 
@@ -2039,10 +2040,13 @@ static u8 CanMonLearnTMTutor(struct Pokemon *mon, u16 item, u8 tutor)
 
     if (item >= ITEM_TM01)
     {
-        if (!CanMonLearnTMHM(mon, item - ITEM_TM01))
+        if (
+#ifdef DEBUG
+            !gDebugMainFlag &&
+#endif
+            !CanMonLearnTMHM(mon, item - ITEM_TM01))
             return CANNOT_LEARN_MOVE;
-        else
-            move = ItemIdToBattleMoveId(item);
+        move = ItemIdToBattleMoveId(item);
     }
     else
     {
@@ -3893,6 +3897,22 @@ static void FieldCallback_Waterfall(void)
     FieldEffectStart(FLDEFF_USE_WATERFALL);
 }
 
+#ifdef DEBUG
+void DebugTestWaterfall(void)
+{
+    s16 px, py;
+
+    GetXYCoordsOneStepInFrontOfPlayer(&px, &py);
+
+    if (MetatileBehavior_IsWaterfall(MapGridGetMetatileBehaviorAt(px, py)) == TRUE && IsPlayerSurfingNorth() == TRUE)
+    {
+        FieldCallback_Waterfall();
+        return;
+    }
+    UnlockPlayerFieldControls();
+}
+#endif
+
 static bool8 SetUpFieldMove_Waterfall(void)
 {
     s16 x, y;
@@ -3924,6 +3944,8 @@ static bool8 SetUpFieldMove_Dive(void)
     }
     return FALSE;
 }
+
+
 
 static void CreatePartyMonIconSprite(struct Pokemon *mon, struct PartyMenuBox *menuBox, u32 slot)
 {

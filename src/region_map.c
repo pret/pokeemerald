@@ -17,6 +17,7 @@
 #include "constants/songs.h"
 #include "m4a.h"
 #include "field_effect.h"
+#include "field_screen_effect.h"
 #include "field_specials.h"
 #include "fldeff.h"
 #include "region_map.h"
@@ -2025,3 +2026,167 @@ static void CB_ExitFlyMap(void)
         break;
     }
 }
+
+#ifdef DEBUG
+static void DrawDebugMapName(void)
+{
+    u16 i;
+    bool8 hasSubline = FALSE;
+
+    for (i = 0; i < ARRAY_COUNT(sMultiNameFlyDestinations); i++)
+    {
+        if (sFlyMap->regionMap.mapSecId == sMultiNameFlyDestinations[i].mapSecId)
+        {
+            if (FlagGet(sMultiNameFlyDestinations[i].flag))
+            {
+                s16 ofs;
+
+                ofs = MAP_NAME_LENGTH - StringLength(sMultiNameFlyDestinations[i].name[sFlyMap->regionMap.posWithinMapSec]);
+                if (ofs < 0)
+                {
+                    ofs = 0;
+                }
+                hasSubline = TRUE;
+
+                ClearStdWindowAndFrameToTransparent(WIN_MAPSEC_NAME, FALSE);
+                DrawStdFrameWithCustomTileAndPalette(WIN_MAPSEC_NAME_TALL, FALSE, 101, 13);
+                AddTextPrinterParameterized(WIN_MAPSEC_NAME_TALL, FONT_NORMAL, sFlyMap->regionMap.mapSecName, 0, 1, 0, NULL);
+                AddTextPrinterParameterized(WIN_MAPSEC_NAME_TALL, FONT_NORMAL,
+                                            sMultiNameFlyDestinations[i].name[sFlyMap->regionMap.posWithinMapSec], 16, 1 + 16, 0,
+                                            NULL);
+                ScheduleBgCopyTilemapToVram(0);
+
+                sDrawFlyDestTextWindow = TRUE;
+            }
+            break;
+        }
+    }
+
+    if (!hasSubline)
+    {
+        if (sDrawFlyDestTextWindow == TRUE)
+        {
+            ClearStdWindowAndFrameToTransparent(WIN_MAPSEC_NAME_TALL, FALSE);
+            DrawStdFrameWithCustomTileAndPalette(WIN_MAPSEC_NAME, FALSE, 101, 13);
+        }
+        else
+        {
+            FillWindowPixelBuffer(WIN_MAPSEC_NAME, PIXEL_FILL(1));
+        }
+        AddTextPrinterParameterized(WIN_MAPSEC_NAME, FONT_NORMAL, sFlyMap->regionMap.mapSecName, 0, 1, 0, NULL);
+        ScheduleBgCopyTilemapToVram(0);
+
+        sDrawFlyDestTextWindow = FALSE;
+    }
+}
+
+static void CB_HandleDebugFlyMapInput(void)
+{
+    switch (sFlyMap->state)
+    {
+    case 0:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        sFlyMap->state++;
+        break;
+
+    case 1:
+        if (!UpdatePaletteFade())
+        {
+            sFlyMap->state++;
+        }
+        break;
+
+    case 2:
+        switch (DoRegionMapInputCallback())
+        {
+        case MAP_INPUT_MOVE_CONT:
+            break;
+
+        case MAP_INPUT_MOVE_END:
+            DrawDebugMapName();
+            break;
+
+        case MAP_INPUT_A_BUTTON:
+            if (sFlyMap->regionMap.mapSecType != MAPSECTYPE_NONE)
+            {
+                m4aSongNumStart(SE_SELECT);
+                sFlyMap->choseFlyLocation = TRUE;
+                SetFlyMapCallback(CB_ExitFlyMap);
+            }
+            break;
+
+        case MAP_INPUT_B_BUTTON:
+            m4aSongNumStart(SE_SELECT);
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+            sFlyMap->state++;
+            break;
+        }
+        break;
+
+    case 3:
+        if (!UpdatePaletteFade())
+        {
+            TRY_FREE_AND_SET_NULL(sFlyMap);
+            FreeAllWindowBuffers();
+            SetMainCallback2(CB2_ReturnToFieldWithOpenMenu);
+        }
+        break;
+
+    case 4:
+        if (DoRegionMapInputCallback())
+        {
+            DrawDebugMapName();
+            break;
+        }
+        if (JOY_NEW(A_BUTTON))
+        {
+            FreeRegionMapCursorSprite();
+            SetRegionMapDataForZoom();
+            sFlyMap->state++;
+        }
+        break;
+
+    case 5:
+        if (!UpdateRegionMapZoom())
+        {
+            CreateRegionMapCursor(0, 0);
+            sFlyMap->state++;
+        }
+        break;
+
+    case 6:
+        if (DoRegionMapInputCallback())
+        {
+            DrawDebugMapName();
+        }
+        if (JOY_NEW(A_BUTTON))
+        {
+            FreeRegionMapCursorSprite();
+            SetRegionMapDataForZoom();
+            sFlyMap->state++;
+        }
+        break;
+
+    case 7:
+        if (!UpdateRegionMapZoom())
+        {
+            CreateRegionMapCursor(0, 0);
+            sFlyMap->state = 3;
+        }
+        break;
+    }
+}
+
+void CB2_OpenDebugFlyMap(void)
+{
+    CB2_OpenFlyMap();
+
+    if (gMain.callback2 == CB2_FlyMap)
+    {
+        TrySetPlayerIconBlink();
+        SetFlyMapCallback(CB_HandleDebugFlyMapInput);
+        DrawDebugMapName();
+    }
+}
+
+#endif // DEBUG

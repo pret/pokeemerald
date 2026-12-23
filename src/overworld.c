@@ -1,11 +1,13 @@
 #include "global.h"
 #include "overworld.h"
+#include "apprentice.h"
 #include "battle_pyramid.h"
 #include "battle_setup.h"
 #include "berry.h"
 #include "bg.h"
 #include "cable_club.h"
 #include "clock.h"
+#include "debug_menu.h"
 #include "event_data.h"
 #include "event_object_movement.h"
 #include "event_scripts.h"
@@ -1398,6 +1400,10 @@ u8 GetCurrentMapBattleScene(void)
     return Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum)->battleType;
 }
 
+#ifdef DEBUG
+#include "overworld_debug_boot_menu.inc"
+#endif
+
 static void InitOverworldBgs(void)
 {
     InitBgsFromTemplates(0, sOverworldBgTemplates, ARRAY_COUNT(sOverworldBgTemplates));
@@ -1546,6 +1552,28 @@ void CB2_NewGame(void)
     SetMainCallback1(CB1_Overworld);
     SetMainCallback2(CB2_Overworld);
 }
+
+#ifdef DEBUG
+void CB2_DebugNewGame(void)
+{
+    FieldClearVBlankHBlankCallbacks();
+    StopMapMusic();
+    ResetSafariZoneFlag_();
+    ResetInitialPlayerAvatarState();
+    PlayTimeCounter_Start();
+    ScriptContext_Init();
+    UnlockPlayerFieldControls();
+    if (JOY_HELD(R_BUTTON))
+        gFieldCallback = ExecuteTruckSequence;
+    else
+        gFieldCallback = FieldCB_WarpExitFadeFromBlack;
+    gFieldCallback2 = NULL;
+    DoMapLoadLoop(&gMain.state);
+    SetFieldVBlankCallback();
+    SetMainCallback1(CB1_Overworld);
+    SetMainCallback2(CB2_Overworld);
+}
+#endif
 
 void CB2_WhiteOut(void)
 {
@@ -1708,6 +1736,10 @@ void CB2_ContinueSavedGame(void)
 
     FieldClearVBlankHBlankCallbacks();
     StopMapMusic();
+#ifdef DEBUG
+    if (JOY_HELD(R_BUTTON))
+        gDebugMainFlag = TRUE;
+#endif
     ResetSafariZoneFlag_();
     if (gSaveFileStatus == SAVE_STATUS_ERROR)
         ResetWinStreaks();
@@ -1736,6 +1768,9 @@ void CB2_ContinueSavedGame(void)
     ScriptContext_Init();
     UnlockPlayerFieldControls();
     InitMatchCallCounters();
+#ifdef DEBUG
+    DebugResetApprenticeFlags();
+#endif
     if (UseContinueGameWarp() == TRUE)
     {
         ClearContinueGameWarpStatus();

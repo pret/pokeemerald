@@ -15,6 +15,7 @@
 #include "berry.h"
 #include "bg.h"
 #include "data.h"
+#include "debug_menu.h"
 #include "decompress.h"
 #include "dma3.h"
 #include "event_data.h"
@@ -29,6 +30,7 @@
 #include "main.h"
 #include "malloc.h"
 #include "m4a.h"
+#include "overworld.h"
 #include "palette.h"
 #include "party_menu.h"
 #include "pokeball.h"
@@ -67,9 +69,6 @@ extern const struct WindowTemplate *const gBattleWindowTemplates[];
 static void CB2_InitBattleInternal(void);
 static void CB2_PreInitMultiBattle(void);
 static void CB2_PreInitIngamePlayerPartnerBattle(void);
-static void CB2_HandleStartMultiPartnerBattle(void);
-static void CB2_HandleStartMultiBattle(void);
-static void CB2_HandleStartBattle(void);
 static void TryCorrectShedinjaLanguage(struct Pokemon *mon);
 static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 firstTrainer);
 static void BattleMainCB1(void);
@@ -669,7 +668,12 @@ static void CB2_InitBattleInternal(void)
     gBattle_BG3_X = 0;
     gBattle_BG3_Y = 0;
 
+#ifdef DEBUG
+    if (!(gDebugBattleFlags & DEBUG_BATTLE_FLAG_DEBUG))
+        gBattleEnvironment = BattleSetup_GetEnvironmentId();
+#else
     gBattleEnvironment = BattleSetup_GetEnvironmentId();
+#endif
     if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
         gBattleEnvironment = BATTLE_ENVIRONMENT_BUILDING;
 
@@ -692,7 +696,11 @@ static void CB2_InitBattleInternal(void)
     else
         SetMainCallback2(CB2_HandleStartBattle);
 
+#ifdef DEBUG
+    if (!(gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED)) && !(gDebugBattleFlags & DEBUG_BATTLE_FLAG_DEBUG))
+#else
     if (!(gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED)))
+#endif
     {
         CreateNPCTrainerParty(&gEnemyParty[0], gTrainerBattleOpponent_A, TRUE);
         if (gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
@@ -950,10 +958,11 @@ static void FindLinkBattleMaster(u8 numPlayers, u8 multiPlayerId)
     }
 }
 
-static void CB2_HandleStartBattle(void)
+void CB2_HandleStartBattle(void)
 {
     u8 playerMultiplayerId;
     u8 enemyMultiplayerId;
+    s32 i;
 
     RunTasks();
     AnimateSprites();
@@ -996,12 +1005,26 @@ static void CB2_HandleStartBattle(void)
                         gLinkPlayers[0].id = 0;
                         gLinkPlayers[1].id = 1;
                     }
+#ifdef DEBUG
+                    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_DEBUG)
+                    {
+                        for (i = 0; i < 2; i++)
+                        {
+                            gLinkPlayers[i].id = i;
+                            gLinkPlayers[i].linkType = LINKTYPE_BATTLE;
+                        }
+                    }
+#endif
 
                     SendBlock(BitmaskAllOtherLinkPlayers(), &gBattleStruct->multiBuffer.linkBattlerHeader, sizeof(gBattleStruct->multiBuffer.linkBattlerHeader));
                     gBattleCommunication[MULTIUSE_STATE] = 2;
                 }
                 if (gWirelessCommType)
+#ifdef DEBUG
+                    CreateWirelessStatusIndicatorSprite(230, 8);
+#else
                     CreateWirelessStatusIndicatorSprite(0, 0);
+#endif
             }
         }
         else
@@ -1101,7 +1124,6 @@ static void CB2_HandleStartBattle(void)
             // Check if both players are using Emerald
             // to determine if the recorded battle rng
             // seed needs to be sent
-            s32 i;
             for (i = 0; i < 2 && (gLinkPlayers[i].version & 0xFF) == VERSION_EMERALD; i++);
 
             if (i == 2)
@@ -1158,7 +1180,7 @@ static void CB2_HandleStartBattle(void)
     }
 }
 
-static void CB2_HandleStartMultiPartnerBattle(void)
+void CB2_HandleStartMultiPartnerBattle(void)
 {
     u8 playerMultiplayerId;
     u8 partnerMultiplayerId;
@@ -1216,7 +1238,11 @@ static void CB2_HandleStartMultiPartnerBattle(void)
                 }
 
                 if (gWirelessCommType)
+#ifdef DEBUG
+                    CreateWirelessStatusIndicatorSprite(230, 8);
+#else
                     CreateWirelessStatusIndicatorSprite(0, 0);
+#endif
             }
         }
         else
@@ -1456,7 +1482,19 @@ static void CB2_PreInitMultiBattle(void)
     switch (gBattleCommunication[MULTIUSE_STATE])
     {
     case 0:
-        if (gReceivedRemoteLinkPlayers && IsLinkTaskFinished())
+        if (!gReceivedRemoteLinkPlayers)
+            break;
+#ifdef DEBUG
+        if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_DEBUG)
+        {
+            for (i = 0; i < numPlayers; i++)
+            {
+                gLinkPlayers[i].id = i;
+                gLinkPlayers[i].linkType = LINKTYPE_BATTLE;
+            }
+        }
+#endif
+        if (IsLinkTaskFinished())
         {
             sMultiPartnerPartyBuffer = Alloc(sizeof(gMultiPartnerParty));
             SetMultiPartnerMenuParty(0);
@@ -1561,7 +1599,7 @@ static void CB2_PreInitIngamePlayerPartnerBattle(void)
     }
 }
 
-static void CB2_HandleStartMultiBattle(void)
+void CB2_HandleStartMultiBattle(void)
 {
     u8 playerMultiplayerId;
     s32 id;
@@ -1590,24 +1628,37 @@ static void CB2_HandleStartMultiBattle(void)
             LoadWirelessStatusIndicatorSpriteGfx();
         break;
     case 1:
+        if ((gBattleTypeFlags & BATTLE_TYPE_LINK) && !gReceivedRemoteLinkPlayers)
+            break;
+#ifdef DEBUG
+        if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_DEBUG)
+        {
+            for (id = 0; id < MAX_LINK_PLAYERS; id++)
+            {
+                gLinkPlayers[id].id = id;
+                gLinkPlayers[id].linkType = LINKTYPE_BATTLE;
+            }
+        }
+#endif
         if (gBattleTypeFlags & BATTLE_TYPE_LINK)
         {
-            if (gReceivedRemoteLinkPlayers)
+            if (IsLinkTaskFinished())
             {
-                if (IsLinkTaskFinished())
-                {
-                    // 0x300
-                    *(&gBattleStruct->multiBuffer.linkBattlerHeader.versionSignatureLo) = 0;
-                    *(&gBattleStruct->multiBuffer.linkBattlerHeader.versionSignatureHi) = 3;
-                    BufferPartyVsScreenHealth_AtStart();
-                    SetPlayerBerryDataInBattleStruct();
+                // 0x300
+                *(&gBattleStruct->multiBuffer.linkBattlerHeader.versionSignatureLo) = 0;
+                *(&gBattleStruct->multiBuffer.linkBattlerHeader.versionSignatureHi) = 3;
+                BufferPartyVsScreenHealth_AtStart();
+                SetPlayerBerryDataInBattleStruct();
 
-                    SendBlock(BitmaskAllOtherLinkPlayers(), &gBattleStruct->multiBuffer.linkBattlerHeader, sizeof(gBattleStruct->multiBuffer.linkBattlerHeader));
-                    gBattleCommunication[MULTIUSE_STATE]++;
-                }
-                if (gWirelessCommType)
-                    CreateWirelessStatusIndicatorSprite(0, 0);
+                SendBlock(BitmaskAllOtherLinkPlayers(), &gBattleStruct->multiBuffer.linkBattlerHeader, sizeof(gBattleStruct->multiBuffer.linkBattlerHeader));
+                gBattleCommunication[MULTIUSE_STATE]++;
             }
+            if (gWirelessCommType)
+#ifdef DEBUG
+                CreateWirelessStatusIndicatorSprite(230, 8);
+#else
+                CreateWirelessStatusIndicatorSprite(0, 0);
+#endif
         }
         else
         {
@@ -1860,10 +1911,47 @@ static void CB2_HandleStartMultiBattle(void)
     }
 }
 
+#ifdef DEBUG
+#define DEBUG_BATTLE_WIN_KEYS  (R_BUTTON | SELECT_BUTTON)
+#define DEBUG_BATTLE_LOSE_KEYS (L_BUTTON | SELECT_BUTTON)
+#define DEBUG_BATTLE_DRAW_KEYS (R_BUTTON | START_BUTTON)
+#endif
+
 void BattleMainCB2(void)
 {
     AnimateSprites();
     BuildOamBuffer();
+
+#ifdef DEBUG
+    if (JOY_HELD(DEBUG_BATTLE_WIN_KEYS) == DEBUG_BATTLE_WIN_KEYS
+     || JOY_HELD(DEBUG_BATTLE_DRAW_KEYS) == DEBUG_BATTLE_DRAW_KEYS
+     || JOY_HELD(DEBUG_BATTLE_LOSE_KEYS) == DEBUG_BATTLE_LOSE_KEYS)
+    {
+        if (JOY_HELD(DEBUG_BATTLE_DRAW_KEYS) == DEBUG_BATTLE_DRAW_KEYS)
+            gSpecialVar_Result = gBattleOutcome = B_OUTCOME_DREW;
+        else if (JOY_HELD(DEBUG_BATTLE_WIN_KEYS) == DEBUG_BATTLE_WIN_KEYS)
+            gSpecialVar_Result = gBattleOutcome = B_OUTCOME_WON;
+        else
+            gSpecialVar_Result = gBattleOutcome = B_OUTCOME_LOST;
+
+        m4aMPlayStop(&gMPlayInfo_SE1);
+        m4aMPlayStop(&gMPlayInfo_SE2);
+        gMain.inBattle = FALSE;
+        gScanlineEffect.state = 3;
+        gMain.callback1 = gPreBattleCallback1;
+        m4aSongNumStop(SE_LOW_HEALTH);
+        if (gBattleTypeFlags & BATTLE_TYPE_LINK)
+            SetMainCallback2(CB2_ReturnToFieldFromMultiplayer);
+        else
+            SetMainCallback2(gMain.savedCallback);
+        FreeBattleResources();
+        FreeBattleSpritesData();
+        FreeMonSpritesGfx();
+        FreeAllWindowBuffers();
+        return;
+    }
+#endif
+
     RunTextPrinters();
     UpdatePaletteFade();
     RunTasks();
@@ -2661,6 +2749,10 @@ u32 GetBattleWindowTemplatePixelWidth(u32 windowsType, u32 tableId)
     return gBattleWindowTemplates[windowsType][tableId].width * 8;
 }
 
+#ifdef DEBUG
+#include "battle_main_debug.inc"
+#endif
+
 #define sBattler            data[0]
 #define sSpeciesId          data[2]
 
@@ -3023,12 +3115,83 @@ void BeginBattleIntro(void)
     gBattleMainFunc = BattleIntroGetMonsData;
 }
 
+#ifdef DEBUG
+enum
+{
+    AUTO_INPUT_WAIT_FOR_ACTION,
+    AUTO_INPUT_CHOOSE_ACTION,
+    AUTO_INPUT_CHOOSE_MOVE,
+    AUTO_INPUT_CHOOSE_TARGET,
+    AUTO_INPUT_END,
+};
+
+#define AUTO_INPUT_DELAY 0x80
+
+void HandleInputChooseAction(void);
+
+void DebugBattleAutoInput(void)
+{
+    if (GetBattlerSide(gActiveBattler) != B_SIDE_PLAYER)
+        return;
+    switch (gBattleStruct->debugAutoInputState)
+    {
+    case AUTO_INPUT_WAIT_FOR_ACTION:
+        if (gBattlerControllerFuncs[gActiveBattler] == HandleInputChooseAction)
+            gBattleStruct->debugAutoInputState++;
+        break;
+    case AUTO_INPUT_CHOOSE_ACTION:
+        gMain.heldKeys = A_BUTTON;
+        gMain.newKeys = A_BUTTON;
+        gBattleStruct->debugAutoInputState++;
+        gBattleStruct->debugAutoInputTimer = AUTO_INPUT_DELAY;
+        break;
+    case AUTO_INPUT_CHOOSE_MOVE:
+        if (--gBattleStruct->debugAutoInputTimer == 0)
+        {
+            gMain.heldKeys = A_BUTTON;
+            gMain.newKeys = A_BUTTON;
+            gBattleStruct->debugAutoInputState++;
+            gBattleStruct->debugAutoInputTimer = AUTO_INPUT_DELAY;
+        }
+        break;
+    case AUTO_INPUT_CHOOSE_TARGET:
+        if (--gBattleStruct->debugAutoInputTimer == 0)
+        {
+            gMain.heldKeys = A_BUTTON;
+            gMain.newKeys = A_BUTTON;
+            gBattleStruct->debugAutoInputState++;
+        }
+        break;
+    case AUTO_INPUT_END:
+        gBattleStruct->debugAutoInputState = 0;
+        break;
+    }
+}
+#endif
+
 static void BattleMainCB1(void)
 {
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_AUTO)
+    {
+        for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)
+            DebugBattleAutoInput();
+        gBattleMainFunc();
+        for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)
+            gBattlerControllerFuncs[gActiveBattler]();
+    }
+    else
+    {
+        gBattleMainFunc();
+        for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)
+            gBattlerControllerFuncs[gActiveBattler]();
+    }
+#else
     gBattleMainFunc();
 
     for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)
         gBattlerControllerFuncs[gActiveBattler]();
+#endif
 }
 
 static void BattleStartClearSetData(void)
@@ -3147,6 +3310,12 @@ static void BattleStartClearSetData(void)
 
     gBattleStruct->arenaLostPlayerMons = 0;
     gBattleStruct->arenaLostOpponentMons = 0;
+#ifdef DEBUG
+    gBattleStruct->debugAiMoveSlot[0] = 0;
+    gBattleStruct->debugAiMoveSlot[1] = 0;
+    gBattleStruct->debugAiMoveSlot[2] = 0;
+    gBattleStruct->debugAiMoveSlot[3] = 0;
+#endif
 }
 
 void SwitchInClearSetData(void)
@@ -4307,6 +4476,9 @@ static void HandleTurnActionSelectionState(void)
                     else if (gBattleTypeFlags & BATTLE_TYPE_PALACE
                              && gChosenActionByBattler[GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gActiveBattler)))] == B_ACTION_USE_MOVE)
                     {
+#ifdef DEBUG
+                        gRandomCallCount = gDebugPalaceRandomCallCount;
+#endif
                         gRngValue = gBattlePalaceMoveSelectionRngValue;
                         RecordedBattle_ClearBattlerAction(GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gActiveBattler))), 1);
                     }

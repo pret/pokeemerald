@@ -9,6 +9,9 @@
 #include "battle_tower.h"
 #include "bg.h"
 #include "data.h"
+#ifdef DEBUG
+#include "debug_menu.h"
+#endif
 #include "item_use.h"
 #include "link.h"
 #include "main.h"
@@ -16,6 +19,9 @@
 #include "palette.h"
 #include "pokeball.h"
 #include "pokemon.h"
+#ifdef DEBUG
+#include "random.h"
+#endif
 #include "reshow_battle_screen.h"
 #include "sound.h"
 #include "string_util.h"
@@ -1514,6 +1520,49 @@ static void PlayerPartnerHandleChooseMove(void)
 {
     u8 chosenMoveId;
     struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
+
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_DEBUG)
+    {
+        u16 move = MOVE_NONE;
+        u16 target;
+
+        while (move == MOVE_NONE)
+        {
+            move = moveInfo->moves[*(gBattleStruct->debugAiMoveSlot + gActiveBattler)];
+            chosenMoveId = *(gBattleStruct->debugAiMoveSlot + gActiveBattler);
+            if (move != MOVE_NONE)
+                ++*(gBattleStruct->debugAiMoveSlot + gActiveBattler);
+            else
+                *(gBattleStruct->debugAiMoveSlot + gActiveBattler) = 0;
+            if (*(gBattleStruct->debugAiMoveSlot + gActiveBattler) >= MAX_MON_MOVES)
+                *(gBattleStruct->debugAiMoveSlot + gActiveBattler) = 0;
+        }
+        if (gBattleMoves[move].target & (MOVE_TARGET_USER_OR_SELECTED | MOVE_TARGET_USER))
+        {
+            target = gActiveBattler;
+        }
+        else if ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE) && (gDebugBattleFlags & DEBUG_BATTLE_FLAG_PARTY_ATTACK))
+        {
+            if (gBattleMoves[move].target)
+                target = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
+            else
+                target = GetBattlerAtPosition(GetBattlerPosition(gActiveBattler) ^ BIT_FLANK);
+        }
+        else if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
+        {
+            target = (Random() & BIT_FLANK) + B_SIDE_OPPONENT;
+        }
+        else
+        {
+            target = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);
+        }
+
+        BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_EXEC_SCRIPT, chosenMoveId | (target << 8));
+        PlayerPartnerBufferExecCompleted();
+        return;
+    }
+#endif
 
     BattleAI_SetupAIData(ALL_MOVES_MASK);
     chosenMoveId = BattleAI_ChooseMoveOrAction();

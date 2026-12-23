@@ -4,6 +4,7 @@
 #include "battle_arena.h"
 #include "battle_pyramid.h"
 #include "battle_util.h"
+#include "debug_menu.h"
 #include "pokemon.h"
 #include "international_string_util.h"
 #include "item.h"
@@ -2766,6 +2767,57 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                 }
                 break;
             case ABILITY_EFFECT_SPORE:
+#ifdef DEBUG
+                if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_DEBUG)
+                {
+                    if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+                     && gBattleMons[gBattlerAttacker].hp != 0
+                     && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
+                     && TARGET_TURN_DAMAGED
+                     && (gBattleMoves[move].flags & FLAG_MAKES_CONTACT))
+                    {
+                        do
+                        {
+                            // Pick either MOVE_EFFECT_SLEEP, MOVE_EFFECT_POISON or MOVE_EFFECT_BURN
+                            gBattleCommunication[MOVE_EFFECT_BYTE] = Random() & 3;
+                        } while (gBattleCommunication[MOVE_EFFECT_BYTE] == 0);
+                        // Replace MOVE_EFFECT_BURN with MOVE_EFFECT_PARALYSIS
+                        if (gBattleCommunication[MOVE_EFFECT_BYTE] == MOVE_EFFECT_BURN)
+                            gBattleCommunication[MOVE_EFFECT_BYTE] += (MOVE_EFFECT_PARALYSIS - MOVE_EFFECT_BURN);
+
+                        gBattleCommunication[MOVE_EFFECT_BYTE] += MOVE_EFFECT_AFFECTS_USER;
+                        BattleScriptPushCursor();
+                        gBattlescriptCurrInstr = BattleScript_ApplySecondaryEffect;
+                        gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
+                        effect++;
+                    }
+                }
+                else
+                {
+                    if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+                     && gBattleMons[gBattlerAttacker].hp != 0
+                     && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
+                     && TARGET_TURN_DAMAGED
+                     && (gBattleMoves[move].flags & FLAG_MAKES_CONTACT)
+                     && (Random() % 10) == 0)
+                    {
+                        do
+                        {
+                            // Pick either MOVE_EFFECT_SLEEP, MOVE_EFFECT_POISON or MOVE_EFFECT_BURN
+                            gBattleCommunication[MOVE_EFFECT_BYTE] = Random() & 3;
+                        } while (gBattleCommunication[MOVE_EFFECT_BYTE] == 0);
+                        // Replace MOVE_EFFECT_BURN with MOVE_EFFECT_PARALYSIS
+                        if (gBattleCommunication[MOVE_EFFECT_BYTE] == MOVE_EFFECT_BURN)
+                            gBattleCommunication[MOVE_EFFECT_BYTE] += (MOVE_EFFECT_PARALYSIS - MOVE_EFFECT_BURN);
+
+                        gBattleCommunication[MOVE_EFFECT_BYTE] += MOVE_EFFECT_AFFECTS_USER;
+                        BattleScriptPushCursor();
+                        gBattlescriptCurrInstr = BattleScript_ApplySecondaryEffect;
+                        gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
+                        effect++;
+                    }
+                }
+#else
                 if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
                  && gBattleMons[gBattlerAttacker].hp != 0
                  && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
@@ -2788,8 +2840,42 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                     gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
                     effect++;
                 }
+#endif
                 break;
             case ABILITY_POISON_POINT:
+#ifdef DEBUG
+                if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_DEBUG)
+                {
+                    if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+                     && gBattleMons[gBattlerAttacker].hp != 0
+                     && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
+                     && TARGET_TURN_DAMAGED
+                     && (gBattleMoves[move].flags & FLAG_MAKES_CONTACT))
+                    {
+                        gBattleCommunication[MOVE_EFFECT_BYTE] = MOVE_EFFECT_AFFECTS_USER | MOVE_EFFECT_POISON;
+                        BattleScriptPushCursor();
+                        gBattlescriptCurrInstr = BattleScript_ApplySecondaryEffect;
+                        gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
+                        effect++;
+                    }
+                }
+                else
+                {
+                    if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+                     && gBattleMons[gBattlerAttacker].hp != 0
+                     && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
+                     && TARGET_TURN_DAMAGED
+                     && (gBattleMoves[move].flags & FLAG_MAKES_CONTACT)
+                     && (Random() % 3) == 0)
+                    {
+                        gBattleCommunication[MOVE_EFFECT_BYTE] = MOVE_EFFECT_AFFECTS_USER | MOVE_EFFECT_POISON;
+                        BattleScriptPushCursor();
+                        gBattlescriptCurrInstr = BattleScript_ApplySecondaryEffect;
+                        gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
+                        effect++;
+                    }
+                }
+#else
                 if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
                  && gBattleMons[gBattlerAttacker].hp != 0
                  && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
@@ -2803,8 +2889,42 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                     gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
                     effect++;
                 }
+#endif
                 break;
             case ABILITY_STATIC:
+#ifdef DEBUG
+                if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_DEBUG)
+                {
+                    if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+                     && gBattleMons[gBattlerAttacker].hp != 0
+                     && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
+                     && TARGET_TURN_DAMAGED
+                     && (gBattleMoves[move].flags & FLAG_MAKES_CONTACT))
+                    {
+                        gBattleCommunication[MOVE_EFFECT_BYTE] = MOVE_EFFECT_AFFECTS_USER | MOVE_EFFECT_PARALYSIS;
+                        BattleScriptPushCursor();
+                        gBattlescriptCurrInstr = BattleScript_ApplySecondaryEffect;
+                        gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
+                        effect++;
+                    }
+                }
+                else
+                {
+                    if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+                     && gBattleMons[gBattlerAttacker].hp != 0
+                     && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
+                     && TARGET_TURN_DAMAGED
+                     && (gBattleMoves[move].flags & FLAG_MAKES_CONTACT)
+                     && (Random() % 3) == 0)
+                    {
+                        gBattleCommunication[MOVE_EFFECT_BYTE] = MOVE_EFFECT_AFFECTS_USER | MOVE_EFFECT_PARALYSIS;
+                        BattleScriptPushCursor();
+                        gBattlescriptCurrInstr = BattleScript_ApplySecondaryEffect;
+                        gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
+                        effect++;
+                    }
+                }
+#else
                 if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
                  && gBattleMons[gBattlerAttacker].hp != 0
                  && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
@@ -2818,8 +2938,42 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                     gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
                     effect++;
                 }
+#endif
                 break;
             case ABILITY_FLAME_BODY:
+#ifdef DEBUG
+                if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_DEBUG)
+                {
+                    if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+                     && gBattleMons[gBattlerAttacker].hp != 0
+                     && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
+                     && (gBattleMoves[move].flags & FLAG_MAKES_CONTACT)
+                     && TARGET_TURN_DAMAGED)
+                    {
+                        gBattleCommunication[MOVE_EFFECT_BYTE] = MOVE_EFFECT_AFFECTS_USER | MOVE_EFFECT_BURN;
+                        BattleScriptPushCursor();
+                        gBattlescriptCurrInstr = BattleScript_ApplySecondaryEffect;
+                        gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
+                        effect++;
+                    }
+                }
+                else
+                {
+                    if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+                     && gBattleMons[gBattlerAttacker].hp != 0
+                     && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
+                     && (gBattleMoves[move].flags & FLAG_MAKES_CONTACT)
+                     && TARGET_TURN_DAMAGED
+                     && (Random() % 3) == 0)
+                    {
+                        gBattleCommunication[MOVE_EFFECT_BYTE] = MOVE_EFFECT_AFFECTS_USER | MOVE_EFFECT_BURN;
+                        BattleScriptPushCursor();
+                        gBattlescriptCurrInstr = BattleScript_ApplySecondaryEffect;
+                        gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
+                        effect++;
+                    }
+                }
+#else
                 if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
                  && gBattleMons[gBattlerAttacker].hp != 0
                  && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
@@ -2833,8 +2987,52 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                     gHitMarker |= HITMARKER_STATUS_ABILITY_EFFECT;
                     effect++;
                 }
+#endif
                 break;
             case ABILITY_CUTE_CHARM:
+#ifdef DEBUG
+                if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_DEBUG)
+                {
+                    if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+                     && gBattleMons[gBattlerAttacker].hp != 0
+                     && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
+                     && (gBattleMoves[move].flags & FLAG_MAKES_CONTACT)
+                     && TARGET_TURN_DAMAGED
+                     && gBattleMons[gBattlerTarget].hp != 0
+                     && gBattleMons[gBattlerAttacker].ability != ABILITY_OBLIVIOUS
+                     && GetGenderFromSpeciesAndPersonality(speciesAtk, pidAtk) != GetGenderFromSpeciesAndPersonality(speciesDef, pidDef)
+                     && !(gBattleMons[gBattlerAttacker].status2 & STATUS2_INFATUATION)
+                     && GetGenderFromSpeciesAndPersonality(speciesAtk, pidAtk) != MON_GENDERLESS
+                     && GetGenderFromSpeciesAndPersonality(speciesDef, pidDef) != MON_GENDERLESS)
+                    {
+                        gBattleMons[gBattlerAttacker].status2 |= STATUS2_INFATUATED_WITH(gBattlerTarget);
+                        BattleScriptPushCursor();
+                        gBattlescriptCurrInstr = BattleScript_CuteCharmActivates;
+                        effect++;
+                    }
+                }
+                else
+                {
+                    if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+                     && gBattleMons[gBattlerAttacker].hp != 0
+                     && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
+                     && (gBattleMoves[move].flags & FLAG_MAKES_CONTACT)
+                     && TARGET_TURN_DAMAGED
+                     && gBattleMons[gBattlerTarget].hp != 0
+                     && (Random() % 3) == 0
+                     && gBattleMons[gBattlerAttacker].ability != ABILITY_OBLIVIOUS
+                     && GetGenderFromSpeciesAndPersonality(speciesAtk, pidAtk) != GetGenderFromSpeciesAndPersonality(speciesDef, pidDef)
+                     && !(gBattleMons[gBattlerAttacker].status2 & STATUS2_INFATUATION)
+                     && GetGenderFromSpeciesAndPersonality(speciesAtk, pidAtk) != MON_GENDERLESS
+                     && GetGenderFromSpeciesAndPersonality(speciesDef, pidDef) != MON_GENDERLESS)
+                    {
+                        gBattleMons[gBattlerAttacker].status2 |= STATUS2_INFATUATED_WITH(gBattlerTarget);
+                        BattleScriptPushCursor();
+                        gBattlescriptCurrInstr = BattleScript_CuteCharmActivates;
+                        effect++;
+                    }
+                }
+#else
                 if (!(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
                  && gBattleMons[gBattlerAttacker].hp != 0
                  && !gProtectStructs[gBattlerAttacker].confusionSelfDmg
@@ -2853,6 +3051,7 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                     gBattlescriptCurrInstr = BattleScript_CuteCharmActivates;
                     effect++;
                 }
+#endif
                 break;
             }
             break;
@@ -3927,6 +4126,26 @@ u8 IsMonDisobedient(void)
             return DISOBEDIENCE_OBEDIENT;
         if (!IsOtherTrainer(gBattleMons[gBattlerAttacker].otId, gBattleMons[gBattlerAttacker].otName))
             return DISOBEDIENCE_OBEDIENT;
+#ifdef DEBUG
+        if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_NO_BADGE)
+        {
+            obedienceLevel = 10;
+        }
+        else
+        {
+            if (FlagGet(FLAG_BADGE08_GET))
+                return DISOBEDIENCE_OBEDIENT;
+
+            obedienceLevel = 10;
+
+            if (FlagGet(FLAG_BADGE02_GET))
+                obedienceLevel = 30;
+            if (FlagGet(FLAG_BADGE04_GET))
+                obedienceLevel = 50;
+            if (FlagGet(FLAG_BADGE06_GET))
+                obedienceLevel = 70;
+        }
+#else
         if (FlagGet(FLAG_BADGE08_GET))
             return DISOBEDIENCE_OBEDIENT;
 
@@ -3938,6 +4157,7 @@ u8 IsMonDisobedient(void)
             obedienceLevel = 50;
         if (FlagGet(FLAG_BADGE06_GET))
             obedienceLevel = 70;
+#endif
     }
 
     if (gBattleMons[gBattlerAttacker].level <= obedienceLevel)

@@ -3713,7 +3713,11 @@ static void PrintNewMoveDetailsOrCancelText(void)
 static void AddAndFillMoveNamesWindow(void)
 {
     u8 windowId = AddWindowFromTemplateList(sPageMovesTemplate, PSS_DATA_WINDOW_MOVE_NAMES);
+#ifdef EU_CHANGES
+    FillWindowPixelRect(windowId, PIXEL_FILL(0), 0, 16 * 4 + 1, 72, 15);
+#else
     FillWindowPixelRect(windowId, PIXEL_FILL(0), 0, 66, 72, 16);
+#endif
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
 

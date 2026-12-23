@@ -12,6 +12,14 @@
 #include "task.h"
 #include "util.h"
 #include "constants/abilities.h"
+#ifdef DEBUG
+#include "debug_menu.h"
+#include "constants/moves.h"
+
+vu32 gDebugWork;
+vu32 gDebugWork2;
+EWRAM_DATA u32 gDebugPalaceRandomCallCount = 0;
+#endif
 
 static EWRAM_DATA u8 sLinkSendTaskId = 0;
 static EWRAM_DATA u8 sLinkReceiveTaskId = 0;
@@ -75,12 +83,30 @@ void SetUpBattleVarsAndBirchZigzagoon(void)
     // Below are never read
     gUnusedFirstBattleVar1 = 0;
     gUnusedFirstBattleVar2 = 0;
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_AUTO)
+    {
+        gBattleStruct->debugAutoInputState = 0;
+        gBattleStruct->debugAutoInputTimer = 0;
+        gBattleStruct->debugAutoInputUnused = 0;
+        gDebugWork++;
+    }
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS)
+        CreateTask(Task_ShowBattleMovePoints, 0);
+    if (!(gDebugBattleFlags & DEBUG_BATTLE_FLAG_RND_VIEW) && (gBattleTypeFlags & (BATTLE_TYPE_FRONTIER | BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED_LINK)))
+        CreateTask(Task_ShowBattleRngState, 0);
+#endif
 }
 
 void InitBattleControllers(void)
 {
     s32 i;
 
+#ifdef DEBUG
+    if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_REC_FIGHT)
+        RecordedBattle_Init(B_RECORD_MODE_REC_PLAY);
+    else
+#endif
     if (!(gBattleTypeFlags & BATTLE_TYPE_RECORDED))
         RecordedBattle_Init(B_RECORD_MODE_RECORDING);
     else

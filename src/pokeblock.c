@@ -297,13 +297,29 @@ static const struct SpriteTemplate sSpriteTemplate_PokeblockCase =
 
 static const u8 sTextColor[3] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
 
+#ifdef DEBUG
+static const struct Pokeblock sFavoritePokeblocksTable[] =
+#else
 static const struct Pokeblock sFavoritePokeblocksTable[FLAVOR_COUNT] =
+#endif
 {
     [FLAVOR_SPICY]  = { PBLOCK_CLR_RED,    20,  0,  0,  0,  0, 20},
     [FLAVOR_DRY]    = { PBLOCK_CLR_BLUE,    0, 20,  0,  0,  0, 20},
     [FLAVOR_SWEET]  = { PBLOCK_CLR_PINK,    0,  0, 20,  0,  0, 20},
     [FLAVOR_BITTER] = { PBLOCK_CLR_GREEN,   0,  0,  0, 20,  0, 20},
-    [FLAVOR_SOUR]   = { PBLOCK_CLR_YELLOW,  0,  0,  0,  0, 20, 20}
+    [FLAVOR_SOUR]   = { PBLOCK_CLR_YELLOW,  0,  0,  0,  0, 20, 20},
+#ifdef DEBUG
+    { PBLOCK_CLR_PURPLE,    20,  0, 20,  0,  0, 20},
+    { PBLOCK_CLR_INDIGO,     0, 20,  0, 20,  0, 20},
+    { PBLOCK_CLR_BROWN,      0,  0, 20,  0, 20, 20},
+    { PBLOCK_CLR_LITE_BLUE, 20,  0,  0, 20,  0, 20},
+    { PBLOCK_CLR_OLIVE,      0, 20,  0,  0, 20, 20},
+    { PBLOCK_CLR_GRAY,       0,  2,  0,  2,  2,  0},
+    { PBLOCK_CLR_BLACK,      3,  3,  3,  4,  3,  0},
+    { PBLOCK_CLR_WHITE,      1,  1,  1,  1,  1,  1},
+    { PBLOCK_CLR_GOLD,      20,  0,  0,  0,  0, 20},
+    {0},
+#endif
 };
 
 static const struct WindowTemplate sWindowTemplates[] =
@@ -1454,3 +1470,16 @@ u8 GetPokeblocksFlavor(const struct Pokeblock *pokeblock)
 
     return bestFlavor;
 }
+
+#ifdef DEBUG
+void SetDummyPokeblocks(void)
+{
+    u8 i;
+
+    for (i = 0; i < POKEBLOCKS_COUNT; i++)
+    {
+        if (sFavoritePokeblocksTable[i].color == 0) break;
+        gSaveBlock1Ptr->pokeblocks[i] = sFavoritePokeblocksTable[i];
+    }
+}
+#endif

@@ -174,4 +174,8 @@ u8 GetMenuCursorDimensionByFont(u8 fontId, u8 whichDimension);
 u16 FontFunc_Braille(struct TextPrinter *textPrinter);
 u32 GetGlyphWidth_Braille(u16 glyphId, bool32 isJapanese);
 
+#ifdef DEBUG
+extern bool8 gDebugDefaultJapaneseFont;
+#endif
+
 #endif // GUARD_TEXT_H

@@ -2,6 +2,8 @@
 #include "battle.h"
 #include "battle_anim.h"
 #include "battle_controllers.h"
+#include "debug_menu.h"
+#include "decompress.h"
 #include "recorded_battle.h"
 #include "main.h"
 #include "pokemon.h"
@@ -17,6 +19,8 @@
 #include "text.h"
 #include "battle_setup.h"
 #include "frontier_util.h"
+#include "constants/songs.h"
+#include "sound.h"
 #include "constants/trainers.h"
 #include "constants/rgb.h"
 
@@ -139,6 +143,15 @@ void RecordedBattle_SetTrainerInfo(void)
     {
         gRngValue = gRecordedBattleRngSeed;
     }
+#ifdef DEBUG
+    else if (sRecordMode == B_RECORD_MODE_REC_PLAY)
+    {
+        gRngValue = gRecordedBattleRngSeed;
+        sRecordMode = B_RECORD_MODE_RECORDING;
+        sBattleFlags = gBattleTypeFlags;
+        gDebugBattleFlags &= ~DEBUG_BATTLE_FLAG_REC_FIGHT;
+    }
+#endif
 
     if (gBattleTypeFlags & BATTLE_TYPE_LINK)
     {
@@ -185,6 +198,9 @@ void RecordedBattle_SetTrainerInfo(void)
         for (i = 0; i < PLAYER_NAME_LENGTH + 1; i++)
             sPlayers[0].name[i] = gSaveBlock2Ptr->playerName[i];
     }
+#ifdef DEBUG
+    gRandomCallCount = 0;
+#endif
 }
 
 void RecordedBattle_SetBattlerAction(u8 battler, u8 action)
@@ -554,7 +570,13 @@ static void SetVariablesForRecordedBattle(struct RecordedBattleSave *src)
     }
 
     gRecordedBattleRngSeed = src->rngSeed;
+#ifdef DEBUG
+    gBattleTypeFlags = src->battleFlags;
+    if ((gDebugBattleFlags & DEBUG_BATTLE_FLAG_REC_FIGHT) == 0)
+        gBattleTypeFlags |= BATTLE_TYPE_RECORDED;
+#else
     gBattleTypeFlags = src->battleFlags | BATTLE_TYPE_RECORDED;
+#endif
     gTrainerBattleOpponent_A = src->opponentA;
     gTrainerBattleOpponent_B = src->opponentB;
     gPartnerTrainerId = src->partnerId;
@@ -865,3 +887,28 @@ u16 *GetRecordedBattleEasyChatSpeech(void)
 {
     return sEasyChatSpeech;
 }
+
+#ifdef DEBUG
+void DebugLoadRecordedBattleToRam(void)
+{
+    if (CopyRecordedBattleFromSave((struct RecordedBattleSave *)gDecompressionBuffer) == TRUE)
+        PlaySE(SE_SELECT);
+}
+
+void DebugSaveRecordedBattleFromRam(void)
+{
+    struct RecordedBattleSave *dest;
+    bool32 result;
+
+    dest = AllocZeroed(SECTOR_SIZE);
+    result = RecordedBattleToSave((struct RecordedBattleSave *)gDecompressionBuffer, dest);
+    Free(dest);
+    if (result == TRUE)
+        PlaySE(SE_SELECT);
+}
+
+u8 DebugGetBattlerRecordSize(u8 battler)
+{
+    return sBattlerRecordSizes[battler];
+}
+#endif

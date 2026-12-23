@@ -47,8 +47,8 @@ enum {
 
 #define HEADER_NONE 0xFFFF
 
-static u16 FeebasRandom(void);
-static void FeebasSeedRng(u16 seed);
+u16 FeebasRandom(void);
+void FeebasSeedRng(u16 seed);
 static bool8 IsWildLevelAllowedByRepel(u8 level);
 static void ApplyFluteEncounterRateMod(u32 *encRate);
 static void ApplyCleanseTagEncounterRateMod(u32 *encRate);
@@ -59,7 +59,7 @@ static bool8 TryGetAbilityInfluencedWildMonIndex(const struct WildPokemon *wildM
 #endif
 static bool8 IsAbilityAllowingEncounter(u8 level);
 
-EWRAM_DATA static u8 sWildEncountersDisabled = 0;
+EWRAM_DATA bool8 gWildEncountersDisabled = FALSE;
 EWRAM_DATA static u32 sFeebasRngValue = 0;
 
 #include "data/wild_encounters.h"
@@ -76,7 +76,7 @@ static const u16 sRoute119WaterTileData[] =
 
 void DisableWildEncounters(bool8 disabled)
 {
-    sWildEncountersDisabled = disabled;
+    gWildEncountersDisabled = disabled;
 }
 
 // Each fishing spot on Route 119 is given a number between 1 and NUM_FISHING_SPOTS inclusive.
@@ -167,16 +167,30 @@ static bool8 CheckFeebas(void)
     return FALSE;
 }
 
-static u16 FeebasRandom(void)
+u16 FeebasRandom(void)
 {
     sFeebasRngValue = ISO_RANDOMIZE2(sFeebasRngValue);
     return sFeebasRngValue >> 16;
 }
 
-static void FeebasSeedRng(u16 seed)
+void FeebasSeedRng(u16 seed)
 {
     sFeebasRngValue = seed;
 }
+
+#ifdef DEBUG
+u16 DebugGetFeebasSectionStart(u8 section)
+{
+    if (section == 0)
+        return NUM_FISHING_SPOTS_1;
+    if (section == 1)
+        return NUM_FISHING_SPOTS_2;
+    if (section == 2)
+        return NUM_FISHING_SPOTS_3;
+
+    return 0;
+}
+#endif
 
 // NUM_LAND_MONS_ENCOUNTER_SLOTS
 static u8 ChooseWildMonIndex_Land(void)
@@ -498,6 +512,21 @@ static bool8 EncounterOddsCheck(u16 encounterRate)
         return FALSE;
 }
 
+#ifdef DEBUG
+u16 DebugTestEncounterRate(u16 count)
+{
+    u16 encounters = 0;
+    u16 i;
+
+    for (i = 0; i < count; i++)
+    {
+        if (EncounterOddsCheck(20 * 16) == TRUE)
+            encounters++;
+    }
+    return encounters;
+}
+#endif
+
 // Returns true if it will try to create a wild encounter.
 static bool8 WildEncounterCheck(u32 encounterRate, bool8 ignoreAbility)
 {
@@ -554,7 +583,7 @@ bool8 StandardWildEncounter(u16 curMetatileBehavior, u16 prevMetatileBehavior)
     u16 headerId;
     struct Roamer *roamer;
 
-    if (sWildEncountersDisabled == TRUE)
+    if (gWildEncountersDisabled == TRUE)
         return FALSE;
 
     headerId = GetCurrentMapWildMonHeaderId();

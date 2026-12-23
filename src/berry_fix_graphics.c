@@ -35,7 +35,7 @@ static const struct {
 };
 
 // See berry_fix_program.c
-static void UNUSED LoadBerryFixGraphics(u32 idx)
+void LoadBerryFixGraphics(int idx)
 {
     REG_DISPCNT = 0;
     REG_BG0HOFS = 0;

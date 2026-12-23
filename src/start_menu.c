@@ -264,7 +264,7 @@ static bool32 InitSaveWindowAfterLinkBattle(u8 *par1);
 static void CB2_SaveAfterLinkBattle(void);
 static void ShowSaveInfoWindow(void);
 static void RemoveSaveInfoWindow(void);
-static void HideStartMenuWindow(void);
+void HideStartMenuWindow(void);
 
 void SetDexPokemonPokenavFlags(void) // unused
 {
@@ -1418,22 +1418,6 @@ void SaveForBattleTowerLink(void)
 
 #undef tInBattleTower
 
-static void HideStartMenuWindow(void)
-{
-    ClearStdWindowAndFrame(GetStartMenuWindowId(), TRUE);
-    RemoveStartMenuWindow();
-    ScriptUnfreezeObjectEvents();
-    UnlockPlayerFieldControls();
-}
-
-void HideStartMenu(void)
-{
-    PlaySE(SE_SELECT);
-    HideStartMenuWindow();
-}
-
-void AppendToList(u8 *list, u8 *pos, u8 newEntry)
-{
-    list[*pos] = newEntry;
-    (*pos)++;
-}
+#ifndef DEBUG
+#include "start_menu_helpers.inc"
+#endif

@@ -135,6 +135,153 @@ static const struct SpriteTemplate sSpriteTemplate_CutGrass =
 };
 
 // code
+#ifdef DEBUG
+#define CUT_NORMAL_TO_HYPER_OFFSET ((CUT_HYPER_SIDE - CUT_NORMAL_SIDE) / 2)
+
+void DebugTestCut(void)
+{
+    u8 attr;
+    u8 i, j;
+    s16 px, py;
+    u8 ability;
+    u8 result;
+    u8 check;
+    u8 checkCell;
+    u8 normalCutRange[9];
+    u8 tileIndex;
+
+    if (CheckObjectGraphicsInFrontOfPlayer(OBJ_EVENT_GFX_CUTTABLE_TREE) == TRUE)
+    {
+        FieldCallback_CutTree();
+        return;
+    }
+
+    PlayerGetDestCoords(&gPlayerFacingPosition.x, &gPlayerFacingPosition.y);
+
+    ability = GetMonAbility(&gPlayerParty[0]);
+    if (ability == ABILITY_HYPER_CUTTER)
+    {
+        sCutSquareSide = CUT_HYPER_SIDE;
+        sTileCountFromPlayer_X = 2;
+        sTileCountFromPlayer_Y = 2;
+    }
+    else
+    {
+        sCutSquareSide = CUT_NORMAL_SIDE;
+        sTileCountFromPlayer_X = 1;
+        sTileCountFromPlayer_Y = 1;
+    }
+
+    for (i = 0; i < 9; i++)
+    {
+        normalCutRange[i] = 0;
+    }
+
+    for (i = 0; i < CUT_HYPER_SIDE * CUT_HYPER_SIDE; i++)
+    {
+        sHyperCutTiles[i] = 0;
+    }
+    result = FALSE;
+
+    for (i = 0; i < CUT_NORMAL_SIDE; i++)
+    {
+        py = gPlayerFacingPosition.y - 1 + i;
+        for (j = 0; j < CUT_NORMAL_SIDE; j++)
+        {
+            px = gPlayerFacingPosition.x - 1 + j;
+
+            if (MapGridGetElevationAt(px, py) == gPlayerFacingPosition.elevation)
+            {
+                attr = MapGridGetMetatileBehaviorAt(px, py);
+                if (MetatileBehavior_IsPokeGrass(attr) == TRUE || MetatileBehavior_IsAshGrass(attr) == TRUE)
+                {
+                    sHyperCutTiles[CUT_HYPER_SIDE + i * CUT_HYPER_SIDE + (CUT_NORMAL_TO_HYPER_OFFSET + j)] = 1;
+                    result = TRUE;
+                }
+
+                if (MapGridGetCollisionAt(px, py) == 1)
+                {
+                    normalCutRange[i * CUT_NORMAL_SIDE + j] = FALSE;
+                }
+                else
+                {
+                    normalCutRange[i * CUT_NORMAL_SIDE + j] = TRUE;
+                    if (MetatileBehavior_IsCuttableGrass(attr) == TRUE)
+                    {
+                        sHyperCutTiles[CUT_HYPER_SIDE + i * CUT_HYPER_SIDE + (CUT_NORMAL_TO_HYPER_OFFSET + j)] = 1;
+                    }
+                }
+            }
+            else
+            {
+                normalCutRange[i * CUT_NORMAL_SIDE + j] = FALSE;
+            }
+        }
+    }
+
+    if (ability != ABILITY_HYPER_CUTTER)
+    {
+        if (result == TRUE)
+        {
+            FieldCallback_CutGrass();
+        }
+        else
+        {
+            UnlockPlayerFieldControls();
+        }
+        return;
+    }
+
+    for (i = 0; i < ARRAY_COUNT(sHyperCutStruct); i++)
+    {
+        px = gPlayerFacingPosition.x + sHyperCutStruct[i].x;
+        py = gPlayerFacingPosition.y + sHyperCutStruct[i].y;
+        check = TRUE;
+        for (j = 0; j < 2; j++)
+        {
+            if (sHyperCutStruct[i].unk2[j] == 0)
+                break;
+            checkCell = sHyperCutStruct[i].unk2[j] - 1;
+            if (normalCutRange[checkCell] == FALSE)
+            {
+                check = FALSE;
+                break;
+            }
+        }
+        if (check == TRUE)
+        {
+            if (MapGridGetElevationAt(px, py) == gPlayerFacingPosition.elevation)
+            {
+                tileIndex = 12 + (CUT_HYPER_SIDE * sHyperCutStruct[i].y) + sHyperCutStruct[i].x;
+
+                attr = MapGridGetMetatileBehaviorAt(px, py);
+                if (MetatileBehavior_IsPokeGrass(attr) == TRUE || MetatileBehavior_IsAshGrass(attr) == TRUE)
+                {
+                    gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
+                    gPostMenuFieldCallback = FieldCallback_CutGrass;
+
+                    sHyperCutTiles[tileIndex] = 1;
+                    result = TRUE;
+                }
+                else if (MetatileBehavior_IsCuttableGrass(attr) == TRUE)
+                {
+                    sHyperCutTiles[tileIndex] = 1;
+                }
+            }
+        }
+    }
+
+    if (result == TRUE)
+    {
+        FieldCallback_CutGrass();
+    }
+    else
+    {
+        UnlockPlayerFieldControls();
+    }
+}
+#endif
+
 bool8 SetUpFieldMove_Cut(void)
 {
     s16 x, y;

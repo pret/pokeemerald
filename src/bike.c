@@ -1,5 +1,6 @@
 #include "global.h"
 #include "bike.h"
+#include "debug_menu.h"
 #include "event_object_movement.h"
 #include "field_player_avatar.h"
 #include "fieldmap.h"
@@ -134,6 +135,13 @@ void MovePlayerOnBike(u8 direction, u16 newKeys, u16 heldKeys)
 
 static void MovePlayerOnMachBike(u8 direction, u16 newKeys, u16 heldKeys)
 {
+#ifdef DEBUG
+    if (gDebugMainFlag && TryPlayerDebugMove(direction))
+    {
+        Bike_SetBikeStill();
+        return;
+    }
+#endif
     sMachBikeTransitions[GetMachBikeTransition(&direction)](direction);
 }
 
@@ -275,6 +283,13 @@ static void MachBikeTransition_TrySlowDown(u8 direction)
 // the acro bike requires the input handler to be executed before the transition can.
 static void MovePlayerOnAcroBike(u8 newDirection, u16 newKeys, u16 heldKeys)
 {
+#ifdef DEBUG
+    if (gDebugMainFlag && TryPlayerDebugMove(newDirection))
+    {
+        Bike_SetBikeStill();
+        return;
+    }
+#endif
     sAcroBikeTransitions[CheckMovementInputAcroBike(&newDirection, newKeys, heldKeys)](newDirection);
 }
 

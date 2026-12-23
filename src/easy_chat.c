@@ -1,4 +1,9 @@
 #include "global.h"
+#ifdef DEBUG
+#include "debug_diagnostics.h"
+#include "debug_menu.h"
+#define TASKIDX_MEMORY_STATE 8
+#endif
 #include "malloc.h"
 #include "bard_music.h"
 #include "bg.h"
@@ -825,15 +830,26 @@ static const struct BgTemplate sEasyChatBgTemplates[] = {
     },
 };
 
+// The EU source widened the title window to the full screen, which moves
+// the tiles of the windows allocated after it.
+#ifdef EU_CHANGES
+#define TITLE_WINDOW_WIDTH 30
+#else
+#define TITLE_WINDOW_WIDTH 18
+#endif
+#define TITLE_WINDOW_BASE_BLOCK  0x10
+#define BUTTON_WINDOW_BASE_BLOCK (TITLE_WINDOW_BASE_BLOCK + TITLE_WINDOW_WIDTH * 2)
+#define PHRASE_WINDOW_BASE_BLOCK (BUTTON_WINDOW_BASE_BLOCK + 28 * 2)
+
 static const struct WindowTemplate sEasyChatWindowTemplates[] = {
     [WIN_TITLE] = {
         .bg = 1,
-        .tilemapLeft = 6,
+        .tilemapLeft = (30 - TITLE_WINDOW_WIDTH) / 2,
         .tilemapTop = 0,
-        .width = 18,
+        .width = TITLE_WINDOW_WIDTH,
         .height = 2,
         .paletteNum = 10,
-        .baseBlock = 0x10,
+        .baseBlock = TITLE_WINDOW_BASE_BLOCK,
     },
     [WIN_MSG] = {
         .bg = 0,
@@ -1301,6 +1317,9 @@ void DoEasyChatScreen(u8 type, u16 *words, MainCallback exitCallback, u8 display
     gTasks[taskId].tPersonType = displayedPersonType;
     SetWordTaskArg(taskId, TASKIDX_WORDS, (u32)words);
     SetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK, (u32)exitCallback);
+#ifdef DEBUG
+    SetWordTaskArg(taskId, TASKIDX_MEMORY_STATE, DebugGetMemoryState());
+#endif
     SetMainCallback2(CB2_EasyChatScreen);
 }
 
@@ -1386,7 +1405,12 @@ static void Task_EasyChatScreen(u8 taskId)
         break;
     case MAINSTATE_EXIT:
         if (!gPaletteFade.active)
+        {
             ExitEasyChatScreen((MainCallback)GetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK));
+#ifdef DEBUG
+            DebugCheckMemoryState(GetWordTaskArg(taskId, TASKIDX_MEMORY_STATE));
+#endif
+        }
         break;
     case MAINSTATE_WAIT_FADE_IN:
         if (!gPaletteFade.active)
@@ -3945,7 +3969,7 @@ static void PrintTitle(void)
     if (!titleText)
         return;
 
-    xOffset = GetStringCenterAlignXOffset(FONT_NORMAL, titleText, 144);
+    xOffset = GetStringCenterAlignXOffset(FONT_NORMAL, titleText, TITLE_WINDOW_WIDTH * 8);
     FillWindowPixelBuffer(WIN_TITLE, PIXEL_FILL(0));
     PrintEasyChatTextWithColors(WIN_TITLE, FONT_NORMAL, titleText, xOffset, 1, TEXT_SKIP_DRAW, TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY);
     PutWindowTilemap(WIN_TITLE);
@@ -4043,7 +4067,7 @@ static void AddPhraseWindow(void)
     template.width = sPhraseFrameDimensions[frameId].width;
     template.height = sPhraseFrameDimensions[frameId].height;
     template.paletteNum = 11;
-    template.baseBlock = 0x6C;
+    template.baseBlock = PHRASE_WINDOW_BASE_BLOCK;
     sScreenControl->windowId = AddWindow(&template);
     PutWindowTilemap(sScreenControl->windowId);
 }
@@ -5088,7 +5112,7 @@ static void AddMainScreenButtonWindow(void)
     template.width = 28;
     template.height = 2;
     template.paletteNum = 11;
-    template.baseBlock = 0x34;
+    template.baseBlock = BUTTON_WINDOW_BASE_BLOCK;
     windowId = AddWindow(&template);
     FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
     for (i = 0; i < (int)ARRAY_COUNT(sFooterTextOptions[0]); i++)
@@ -5123,6 +5147,18 @@ static bool8 IsEasyChatGroupUnlocked(u8 groupId)
 
 u16 EasyChat_GetNumWordsInGroup(u8 groupId)
 {
+#ifdef DEBUG
+    extern u8 gDebugBardSongTest;
+    if (gDebugBardSongTest)
+    {
+        if (groupId == EC_GROUP_TRAINER) // Probably meant EC_GROUP_POKEMON
+            return 27;
+        else
+            return gEasyChatGroups[groupId].numEnabledWords;
+    }
+    else
+    {
+#endif
     if (groupId == EC_GROUP_POKEMON)
         return GetNationalPokedexCount(FLAG_GET_SEEN);
 
@@ -5130,6 +5166,9 @@ u16 EasyChat_GetNumWordsInGroup(u8 groupId)
         return gEasyChatGroups[groupId].numEnabledWords;
 
     return 0;
+#ifdef DEBUG
+    }
+#endif
 }
 
 static bool8 IsEasyChatWordInvalid(u16 easyChatWord)
@@ -5615,6 +5654,23 @@ static void SetUnlockedEasyChatGroups(void)
     int i;
 
     sWordData->numUnlockedGroups = 0;
+#ifdef DEBUG
+    {
+    extern u8 gDebugBardSongTest;
+    if (gDebugBardSongTest)
+    {
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_POKEMON;
+        for (i = EC_GROUP_TRAINER; i <= EC_GROUP_ADJECTIVES; i++)
+            sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = i;
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_EVENTS;
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_MOVE_1;
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_MOVE_2;
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_TRENDY_SAYING;
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_POKEMON_NATIONAL;
+    }
+    else
+    {
+#endif
     if (GetNationalPokedexCount(FLAG_GET_SEEN))
         sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_POKEMON;
 
@@ -5634,6 +5690,10 @@ static void SetUnlockedEasyChatGroups(void)
 
     if (IsNationalPokedexEnabled())
         sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_POKEMON_NATIONAL;
+#ifdef DEBUG
+    }
+    }
+#endif
 }
 
 static u8 GetNumUnlockedEasyChatGroups(void)
@@ -5805,6 +5865,15 @@ static bool8 IsEasyChatGroupUnlocked2(u8 groupId)
 
 static bool8 IsEasyChatIndexAndGroupUnlocked(u16 wordIndex, u8 groupId)
 {
+#ifdef DEBUG
+    extern u8 gDebugBardSongTest;
+    if (gDebugBardSongTest)
+    {
+        return TRUE;
+    }
+    else
+    {
+#endif
     switch (groupId)
     {
     case EC_GROUP_POKEMON:
@@ -5821,6 +5890,9 @@ static bool8 IsEasyChatIndexAndGroupUnlocked(u16 wordIndex, u8 groupId)
     default:
         return gEasyChatGroups[groupId].wordData.words[wordIndex].enabled;
     }
+#ifdef DEBUG
+    }
+#endif
 }
 
 // Pokémon words in EC_GROUP_POKEMON_NATIONAL are always allowed (assuming the group is unlocked)

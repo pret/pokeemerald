@@ -7,6 +7,7 @@
 #include "constants/battle_anim.h"
 #include "constants/moves.h"
 #include "battle_message.h"
+#include "debug_menu.h"
 #include "tv.h"
 #include "constants/battle_move_effects.h"
 
@@ -548,8 +549,16 @@ void BattleTv_SetDataBasedOnString(u16 stringId)
     u8 *perishCount;
     u16 *statStringId, *finishedMoveId;
 
+#ifdef DEBUG
+    if (!(gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS))
+    {
+        if (!(gBattleTypeFlags & BATTLE_TYPE_LINK) && stringId != STRINGID_ITDOESNTAFFECT && stringId != STRINGID_NOTVERYEFFECTIVE)
+            return;
+    }
+#else
     if (!(gBattleTypeFlags & BATTLE_TYPE_LINK) && stringId != STRINGID_ITDOESNTAFFECT && stringId != STRINGID_NOTVERYEFFECTIVE)
         return;
+#endif
 
     tvPtr = &gBattleStruct->tv;
 
@@ -974,8 +983,16 @@ void BattleTv_SetDataBasedOnMove(u16 move, u16 weatherFlags, struct DisableStruc
     u32 atkSide, defSide;
     u8 moveSlot;
 
+#ifdef DEBUG
+    if (!(gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS))
+    {
+        if (!(gBattleTypeFlags & BATTLE_TYPE_LINK))
+            return;
+    }
+#else
     if (!(gBattleTypeFlags & BATTLE_TYPE_LINK))
         return;
+#endif
 
     tvPtr = &gBattleStruct->tv;
 
@@ -1021,8 +1038,16 @@ void BattleTv_SetDataBasedOnAnimation(u8 animationId)
     struct BattleTv *tvPtr;
     u32 atkSide;
 
+#ifdef DEBUG
+    if (!(gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS))
+    {
+        if (!(gBattleTypeFlags & BATTLE_TYPE_LINK))
+            return;
+    }
+#else
     if (!(gBattleTypeFlags & BATTLE_TYPE_LINK))
         return;
+#endif
 
     tvPtr = &gBattleStruct->tv;
     atkSide = GetBattlerSide(gBattlerAttacker);
@@ -1547,6 +1572,32 @@ static bool8 ShouldCalculateDamage(u16 move, s32 *dmg, u16 *powerOverride)
 
 void BattleTv_ClearExplosionFaintCause(void)
 {
+#ifdef DEBUG
+    if (!(gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS))
+    {
+        if (!(gBattleTypeFlags & BATTLE_TYPE_LINK))
+            return;
+    }
+
+    {
+        struct BattleTv *tvPtr = &gBattleStruct->tv;
+
+        tvPtr->side[B_SIDE_PLAYER].faintCause = FNT_NONE;
+        tvPtr->side[B_SIDE_OPPONENT].faintCause = FNT_NONE;
+
+        tvPtr->side[B_SIDE_PLAYER].faintCauseMonId = 0;
+        tvPtr->side[B_SIDE_OPPONENT].faintCauseMonId = 0;
+
+        tvPtr->side[B_SIDE_PLAYER].explosionMonId = 0;
+        tvPtr->side[B_SIDE_OPPONENT].explosionMonId = 0;
+
+        tvPtr->side[B_SIDE_PLAYER].explosionMoveSlot = 0;
+        tvPtr->side[B_SIDE_OPPONENT].explosionMoveSlot = 0;
+
+        tvPtr->side[B_SIDE_PLAYER].explosion = FALSE;
+        tvPtr->side[B_SIDE_OPPONENT].explosion = FALSE;
+    }
+#else
     if (gBattleTypeFlags & BATTLE_TYPE_LINK)
     {
         struct BattleTv *tvPtr = &gBattleStruct->tv;
@@ -1566,6 +1617,7 @@ void BattleTv_ClearExplosionFaintCause(void)
         tvPtr->side[B_SIDE_PLAYER].explosion = FALSE;
         tvPtr->side[B_SIDE_OPPONENT].explosion = FALSE;
     }
+#endif
 }
 
 u8 GetBattlerMoveSlotId(u8 battler, u16 move)

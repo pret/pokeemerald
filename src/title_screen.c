@@ -1,5 +1,6 @@
 #include "global.h"
 #include "battle.h"
+#include "debug_menu.h"
 #include "title_screen.h"
 #include "sprite.h"
 #include "gba/m4a_internal.h"
@@ -45,6 +46,9 @@ static void MainCB2(void);
 static void Task_TitleScreenPhase1(u8);
 static void Task_TitleScreenPhase2(u8);
 static void Task_TitleScreenPhase3(u8);
+#ifdef DEBUG
+static void CB2_GoToDebugBootMenu(void);
+#endif
 static void CB2_GoToMainMenu(void);
 static void CB2_GoToClearSaveDataScreen(void);
 static void CB2_GoToResetRtcScreen(void);
@@ -804,6 +808,14 @@ static void Task_TitleScreenPhase3(u8 taskId)
     }
     else
     {
+#ifdef DEBUG
+        if (gMain.heldKeys == SELECT_BUTTON)
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+            SetMainCallback2(CB2_GoToDebugBootMenu);
+            return;
+        }
+#endif
         SetGpuReg(REG_OFFSET_BG2Y_L, 0);
         SetGpuReg(REG_OFFSET_BG2Y_H, 0);
         if (++gTasks[taskId].tCounter & 1)
@@ -820,6 +832,14 @@ static void Task_TitleScreenPhase3(u8 taskId)
         }
     }
 }
+
+#ifdef DEBUG
+static void CB2_GoToDebugBootMenu(void)
+{
+    if (!UpdatePaletteFade())
+        SetMainCallback2(CB2_InitDebugBootMenu);
+}
+#endif
 
 static void CB2_GoToMainMenu(void)
 {

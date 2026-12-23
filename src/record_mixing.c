@@ -9,6 +9,7 @@
 #include "load_save.h"
 #include "pokemon.h"
 #include "cable_club.h"
+#include "debug_menu.h"
 #include "link.h"
 #include "link_rfu.h"
 #include "tv.h"
@@ -1406,3 +1407,137 @@ static void SanitizeEmeraldBattleTowerRecord(struct EmeraldBattleTowerRecord *ds
 
     CalcEmeraldBattleTowerChecksum(dst);
 }
+
+#ifdef DEBUG
+extern int DebugGetTvShowLanguages(TVShow *show, int languages[]);
+extern int DebugGetOldManLanguages(u8 *data, int languages[]);
+extern int DebugGetLilycoveLadyLanguage(u8 *data, int languages[]);
+
+void DebugMakeRecordData(int isEmerald, u8 *data)
+{
+    u32 dest = (u32)data;
+
+    SetSrcLookupPointers();
+
+    switch (isEmerald)
+    {
+    case 0:
+        PrepareExchangePacketForRubySapphire((struct PlayerRecordRS *)dest);
+        break;
+    case 1:
+        memcpy(((struct PlayerRecordEmerald *)dest)->secretBases, sSecretBasesSave, sizeof(((struct PlayerRecordEmerald *)dest)->secretBases));
+        memcpy(((struct PlayerRecordEmerald *)dest)->tvShows, sTvShowsSave, sizeof(((struct PlayerRecordEmerald *)dest)->tvShows));
+        memcpy(((struct PlayerRecordEmerald *)dest)->pokeNews, sPokeNewsSave, sizeof(((struct PlayerRecordEmerald *)dest)->pokeNews));
+        memcpy(&((struct PlayerRecordEmerald *)dest)->oldMan, sOldManSave, sizeof(((struct PlayerRecordEmerald *)dest)->oldMan));
+        memcpy(&((struct PlayerRecordEmerald *)dest)->lilycoveLady, sLilycoveLadySave, sizeof(((struct PlayerRecordEmerald *)dest)->lilycoveLady));
+        memcpy(((struct PlayerRecordEmerald *)dest)->dewfordTrends, sDewfordTrendsSave, sizeof(((struct PlayerRecordEmerald *)dest)->dewfordTrends));
+        GetRecordMixingDaycareMail(&((struct PlayerRecordEmerald *)dest)->daycareMail);
+
+        memcpy(&((struct PlayerRecordEmerald *)dest)->battleTowerRecord, sBattleTowerSave, sizeof(((struct PlayerRecordEmerald *)dest)->battleTowerRecord));
+        if (GetMultiplayerId() == 0)
+        {
+            ((struct PlayerRecordEmerald *)dest)->giftItem = GetRecordMixingGift();
+        }
+        GetSavedApprentices(((struct PlayerRecordEmerald *)dest)->apprentices, sApprenticesSave);
+        GetPlayerHallRecords(&((struct PlayerRecordEmerald *)dest)->hallRecords);
+        break;
+    }
+}
+
+int DebugGetRecordDataSize(void)
+{
+    return sizeof(struct PlayerRecordEmerald);
+}
+
+int DebugGetRecordLanguagesRS(u8 *data, int param, int languages[])
+{
+    struct SecretBase *bases;
+    TVShow *shows;
+    struct DaycareMail *mail;
+    int ret;
+
+    if (param < 20)
+    {
+        bases = (struct SecretBase *)data;
+        languages[0] = bases[param].language;
+        return 1;
+    }
+    else if (param >= 20 && param < 45)
+    {
+        shows = ((struct PlayerRecordRS *)data)->tvShows;
+        return DebugGetTvShowLanguages(&shows[param - 20], languages);
+    }
+    else
+    {
+        switch (param)
+        {
+        case 45:
+            ret = DebugGetOldManLanguages((u8 *)&((struct PlayerRecordRS *)data)->oldMan, languages);
+            return ret;
+            break;
+        case 46:
+            mail = ((struct PlayerRecordRS *)data)->daycareMail.mail;
+            languages[0] = mail[0].gameLanguage;
+            languages[1] = mail[1].gameLanguage;
+            return 2;
+            break;
+        }
+    }
+    return 0;
+}
+
+int DebugGetRecordLanguagesEM(u8 *data, int param, int languages[])
+{
+    struct SecretBase *bases;
+    TVShow *shows;
+    struct DaycareMail *mail;
+    struct EmeraldBattleTowerRecord *towerRecord;
+    struct Apprentice *apprentices;
+    int ret;
+
+    if (param < 20)
+    {
+        bases = (struct SecretBase *)data;
+        languages[0] = bases[param].language;
+        return 1;
+    }
+    else if (param >= 20 && param < 45)
+    {
+        shows = ((struct PlayerRecordEmerald *)data)->tvShows;
+        return DebugGetTvShowLanguages(&shows[param - 20], languages);
+    }
+    else
+    {
+        switch (param)
+        {
+        case 45:
+            ret = DebugGetOldManLanguages((u8 *)&((struct PlayerRecordEmerald *)data)->oldMan, languages);
+            return ret;
+            break;
+        case 46:
+            mail = ((struct PlayerRecordEmerald *)data)->daycareMail.mail;
+            languages[0] = mail[0].gameLanguage;
+            languages[1] = mail[1].gameLanguage;
+            return 2;
+            break;
+        case 47:
+            towerRecord = &((struct PlayerRecordEmerald *)data)->battleTowerRecord;
+            languages[0] = towerRecord->language;
+            return 1;
+            break;
+        case 48:
+            ret = DebugGetLilycoveLadyLanguage((u8 *)&((struct PlayerRecordEmerald *)data)->lilycoveLady, languages);
+            return ret;
+            break;
+        case 49:
+            apprentices = ((struct PlayerRecordEmerald *)data)->apprentices;
+            languages[0] = apprentices[0].language;
+            languages[1] = apprentices[0].language;
+            return 2;
+            break;
+
+        }
+    }
+    return 0;
+}
+#endif

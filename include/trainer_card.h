@@ -50,7 +50,8 @@ struct TrainerCard
                 u32 frontier;
              } linkPoints; // This field is used differently by FRLG vs Emerald
     /*0x40*/ u32 unionRoomNum;
-    /*0x44*/ u8 filler[8];
+    /*0x44*/ u32 berryPickingScore;
+    /*0x48*/ u32 jumpScore;
     /*0x4C*/ bool8 shouldDrawStickers; // FRLG only
     /*0x4D*/ u8 unused;
     /*0x4E*/ u8 monIconTint; // FRLG only
@@ -69,6 +70,15 @@ u32 CountPlayerTrainerStars(void);
 u8 GetTrainerCardStars(u8 cardId);
 void CopyTrainerCardData(struct TrainerCard *dst, struct TrainerCard *src, u8 gameVersion);
 void ShowPlayerTrainerCard(void (*callback)(void));
+#ifdef DEBUG
+u8 DebugCallTrainerCard(void);
+void SetTrainerCardPlayerDebug(void (*callback)(void));
+void SetTrainerCardEMFriendDebug(void (*callback)(void));
+void SetTrainerCardFriendDebug(void (*callback)(void));
+u8 DebugCallTrainerCardEMFriend(void);
+u8 DebugCallTrainerCardRSFriend(void);
+u8 DebugCallTrainerCardRGFriend(void);
+#endif
 void ShowTrainerCardInLink(u8 cardId, void (*callback)(void));
 void TrainerCard_GenerateCardForLinkPlayer(struct TrainerCard *trainerCard);
 

@@ -230,6 +230,17 @@ static void HandleInputChooseAction(void)
             ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);
         }
     }
+#ifdef DEBUG
+    else if (JOY_NEW(R_BUTTON))
+    {
+        if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animFromTableActive)
+            TryHandleLaunchBattleTableAnimation(gActiveBattler, gActiveBattler, gActiveBattler, B_ANIM_POKEBLOCK_THROW, 0);
+    }
+    else if (JOY_NEW(START_BUTTON))
+    {
+        SwapHpBarsWithHpText();
+    }
+#endif
 }
 
 static void CompleteOnBattlerSpriteCallbackDummy(void)

@@ -12,6 +12,9 @@
 #include "sound.h"
 #include "string_util.h"
 #include "strings.h"
+#ifdef DEBUG
+#include "debug_diagnostics.h"
+#endif
 #include "constants/songs.h"
 
 struct Pokenav_MatchCallMenu
@@ -26,6 +29,9 @@ struct Pokenav_MatchCallMenu
     u32 loopedTaskId;
     u32 (*callback)(struct Pokenav_MatchCallMenu *);
     struct PokenavMatchCallEntry matchCallEntries[MAX_REMATCH_ENTRIES - 1];
+#ifdef DEBUG
+    u32 memState;
+#endif
 };
 
 static u32 CB2_HandleMatchCallInput(struct Pokenav_MatchCallMenu *);
@@ -61,6 +67,9 @@ bool32 PokenavCallback_Init_MatchCall(void)
     state->headerId = 0;
     state->initFinished = FALSE;
     state->loopedTaskId = CreateLoopedTask(LoopedTask_BuildMatchCallList, 1);
+#ifdef DEBUG
+    state->memState = DebugGetMemoryState();
+#endif
     return TRUE;
 }
 
@@ -72,6 +81,10 @@ u32 GetMatchCallCallback(void)
 
 void FreeMatchCallSubstruct1(void)
 {
+#ifdef DEBUG
+    struct Pokenav_MatchCallMenu *state = GetSubstructPtr(POKENAV_SUBSTRUCT_MATCH_CALL_MAIN);
+    DebugCheckMemoryState(state->memState);
+#endif
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_MATCH_CALL_MAIN);
 }
 

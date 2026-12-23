@@ -16,6 +16,7 @@ bool8 ShowFieldAutoScrollMessage(const u8 *str);
 void HideFieldMessageBox(void);
 bool8 IsFieldMessageBoxHidden(void);
 u8 GetFieldMessageBoxMode(void);
+bool8 ForceShowFieldAutoScrollMessage(const u8 *str);
 void StopFieldMessage(void);
 void InitFieldMessageBox(void);
 

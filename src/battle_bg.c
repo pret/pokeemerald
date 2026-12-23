@@ -6,6 +6,7 @@
 #include "battle_setup.h"
 #include "bg.h"
 #include "data.h"
+#include "debug_menu.h"
 #include "decompress.h"
 #include "gpu_regs.h"
 #include "graphics.h"
@@ -378,6 +379,17 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .paletteNum = 0,
         .baseBlock = 0x00b0,
     },
+#ifdef DEBUG
+    [B_WIN_DEBUG_YESNO] = {
+        .bg = 0,
+        .tilemapLeft = 26,
+        .tilemapTop = 29,
+        .width = 3,
+        .height = 4,
+        .paletteNum = 5,
+        .baseBlock = 0x100,
+    },
+#endif
     DUMMY_WIN_TEMPLATE
 };
 
@@ -864,6 +876,11 @@ void LoadBattleTextboxAndBackground(void)
     LoadCompressedPalette(gBattleTextboxPalette, BG_PLTT_ID(0), 2 * PLTT_SIZE_4BPP);
     LoadBattleMenuWindowGfx();
     DrawMainBattleBackground();
+#ifdef DEBUG
+    if ((gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS)
+     || (!(gDebugBattleFlags & DEBUG_BATTLE_FLAG_RND_VIEW) && (gBattleTypeFlags & (BATTLE_TYPE_FRONTIER | BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED_LINK))))
+        InitLinkTestBG(15, 0, 24, 0, 0x40);
+#endif
 }
 
 static void DrawLinkBattleParticipantPokeballs(u8 taskId, u8 multiplayerId, u8 bgId, u8 destX, u8 destY)
@@ -1409,6 +1426,10 @@ bool8 LoadChosenBattleElement(u8 caseId)
         LoadBattleMenuWindowGfx();
         break;
     default:
+#ifdef DEBUG
+        if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_MOVE_POINTS)
+            InitLinkTestBG(15, 0, 24, 0, 0x30);
+#endif
         ret = TRUE;
         break;
     }

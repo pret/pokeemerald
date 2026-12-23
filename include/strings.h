@@ -2,6 +2,7 @@
 #define GUARD_STRINGS_H
 
 // Placeholders
+extern const u8 gText_RightArrow[];
 extern const u8 gText_ExpandedPlaceholder_Empty[];
 extern const u8 gText_ExpandedPlaceholder_Kun[];
 extern const u8 gText_ExpandedPlaceholder_Chan[];
@@ -1068,6 +1069,8 @@ extern const u8 gText_Par[];
 extern const u8 gText_Slp[];
 extern const u8 gText_Brn[];
 extern const u8 gText_Frz[];
+extern const u8 gText_Toxic[];
+extern const u8 gText_Ok3[];
 extern const u8 gText_Dewford[];
 extern const u8 gText_SawIt[];
 extern const u8 gText_NotYet[];
@@ -3026,4 +3029,27 @@ extern const u8 gText_BoxName[];
 extern const u8 gText_PkmnsNickname[];
 extern const u8 gText_TellHimTheWords[];
 
+#ifdef DEBUG
+extern const u8 gText_NoWeather[];
+extern const u8 gText_Sunny[];
+extern const u8 gText_Sunny2[];
+extern const u8 gText_Rain[];
+extern const u8 gText_Snow[];
+extern const u8 gText_Lightning[];
+extern const u8 gText_Fog[];
+extern const u8 gText_VolcanoAsh[];
+extern const u8 gText_Sandstorm[];
+extern const u8 gText_Fog2[];
+extern const u8 gText_Seafloor[];
+extern const u8 gText_Cloudy[];
+extern const u8 gText_Sunny3[];
+extern const u8 gText_HeavyRain[];
+extern const u8 gText_Seafloor2[];
+#endif
+
+extern const u8 gText_Days[];
+extern const u8 gText_TimeColon2[];
+extern const u8 gText_GameTime[];
+extern const u8 gText_RTCTime[];
+extern const u8 gText_UpdatedTime[];
 #endif // GUARD_STRINGS_H

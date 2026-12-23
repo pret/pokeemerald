@@ -447,6 +447,9 @@ void FreeConditionGraphMenuSubstruct1(void);
 bool32 LoadConditionGraphMenuGfx(void);
 bool32 IsConditionMenuSearchMode(void);
 struct ConditionGraph *GetConditionGraphPtr(void);
+#ifdef DEBUG
+void DebugCaptureConditionMenu(void);
+#endif
 u16 GetConditionGraphCurrentListIndex(void);
 u16 GetMonListCount(void);
 u8 GetNumConditionMonSparkles(void);

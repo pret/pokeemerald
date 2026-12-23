@@ -1017,7 +1017,7 @@ static void CB2_TestBattleTransition(void)
     UpdatePaletteFade();
 }
 
-static void UNUSED TestBattleTransition(u8 transitionId)
+void TestBattleTransition(u8 transitionId)
 {
     sTestingTransitionId = transitionId;
     SetMainCallback2(CB2_TestBattleTransition);

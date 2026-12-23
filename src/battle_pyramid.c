@@ -1913,6 +1913,20 @@ static void GetPyramidFloorLayoutOffsets(u8 *layoutOffsets)
     }
 }
 
+#ifdef DEBUG
+EWRAM_DATA vu8 gDebugPyramidFloorTemplateId = 0;
+
+u8 DebugGetPyramidFloorTemplateId(void)
+{
+    return GetPyramidFloorTemplateId();
+}
+
+void DebugGetPyramidFloorLayoutOffsets(u8 *layoutOffsets)
+{
+    GetPyramidFloorLayoutOffsets(layoutOffsets);
+}
+#endif
+
 static u8 GetPyramidFloorTemplateId(void)
 {
     int i;
@@ -1922,7 +1936,12 @@ static u8 GetPyramidFloorTemplateId(void)
     for (i = sFloorTemplateOffsets[floor]; i < ARRAY_COUNT(sPyramidFloorTemplateOptions); i++)
     {
         if (rand < sPyramidFloorTemplateOptions[i][0])
+        {
+#ifdef DEBUG
+            gDebugPyramidFloorTemplateId = sPyramidFloorTemplateOptions[i][1];
+#endif
             return sPyramidFloorTemplateOptions[i][1];
+        }
     }
     return 0;
 }

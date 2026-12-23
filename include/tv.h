@@ -1,8 +1,23 @@
 #ifndef GUARD_TV_H
 #define GUARD_TV_H
 
+struct OutbreakPokemon
+{
+    u16 species;
+    u16 moves[MAX_MON_MOVES];
+    u8 level;
+    u8 location;
+};
+
+extern const struct OutbreakPokemon gPokeOutbreakSpeciesList[];
+
 extern u8 *const gTVStringVarPtrs[3];
 
+u8 GetTVGroupByShowId(u8 kind);
+void StorePlayerIdInRecordMixShow(TVShow *show);
+void StorePlayerIdInNormalShow(TVShow *show);
+void CompactTVShowArray(TVShow *shows);
+void CompactPokeNews(void);
 void ClearTVShowData(void);
 void TryPutBreakingNewsOnAir(void);
 void TryPutBattleSeminarOnAir(u16 foeSpecies, u16 species, u8 moveIndex, const u16 *movePtr, u16 betterMove);
@@ -52,6 +67,9 @@ void ConvertIntToDecimalString(u8 varIdx, int value);
 void TryPutSmartShopperOnAir(void);
 bool8 ShouldAirFrontierTVShow(void);
 void BravoTrainerPokemonProfile_BeforeInterview2(u8 contestStandingPlace);
+#ifdef DEBUG
+void DebugAirContestLiveUpdates(void);
+#endif
 void ContestLiveUpdates_Init(u8 round1Placing);
 void ContestLiveUpdates_SetRound2Placing(u8 round2Placing);
 void ContestLiveUpdates_SetWinnerAppealFlag(u8 flag);
@@ -61,5 +79,9 @@ void ResetGabbyAndTy(void);
 u8 CheckForPlayersHouseNews(void);
 bool8 IsGabbyAndTyShowOnTheAir(void);
 void TryPutTrainerFanClubOnAir(void);
+
+#ifdef DEBUG
+void DebugPutContestLadyShowOnTheAir(void);
+#endif
 
 #endif //GUARD_TV_H

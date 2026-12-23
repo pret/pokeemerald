@@ -1606,3 +1606,17 @@ static void UpdateSwapLinePos(u8 y)
 {
     UpdateSwapLineSpritesPos(&gPyramidBagMenu->spriteIds[PBAG_SPRITE_SWAP_LINE_START], NUM_SWAP_LINE_SPRITES | SWAP_LINE_HAS_MARGIN, 120, (y + 1) * 16);
 }
+
+#ifdef DEBUG
+void DebugAddPyramidBagItems(void)
+{
+    u16 i;
+    u32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+
+    memset(gSaveBlock2Ptr->frontier.pyramidBag.itemId[lvlMode], 0, sizeof(gSaveBlock2Ptr->frontier.pyramidBag.itemId[lvlMode]));
+    memset(gSaveBlock2Ptr->frontier.pyramidBag.quantity[lvlMode], 0, sizeof(gSaveBlock2Ptr->frontier.pyramidBag.quantity[lvlMode]));
+
+    for (i = 0; i < PYRAMID_BAG_ITEMS_COUNT; i++)
+        AddPyramidBagItem(ITEM_POTION + i, 10 + i);
+}
+#endif

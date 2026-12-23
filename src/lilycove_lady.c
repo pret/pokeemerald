@@ -15,6 +15,7 @@
 #include "easy_chat.h"
 #include "lilycove_lady.h"
 #include "contest.h"
+#include "debug_menu.h"
 #include "strings.h"
 #include "constants/lilycove_lady.h"
 
@@ -33,6 +34,10 @@ static u8 GetPlayerNameLength(const u8 *);
 static EWRAM_DATA struct LilycoveLadyFavor *sFavorLadyPtr = NULL;
 static EWRAM_DATA struct LilycoveLadyQuiz *sQuizLadyPtr = NULL;
 static EWRAM_DATA struct LilycoveLadyContest *sContestLadyPtr = NULL;
+#ifdef DEBUG
+// When 0, the player's own quiz is treated as another player's so it can be answered.
+u8 gDebugCheckQuizAuthor;
+#endif
 
 extern EWRAM_DATA u16 gSpecialVar_ItemId;
 
@@ -111,6 +116,77 @@ void InitLilycoveLadyRandomly(void)
         break;
     }
 }
+
+#ifdef DEBUG
+void DebugSetLilycoveLady(u8 id)
+{
+    switch (id)
+    {
+    case LILYCOVE_LADY_QUIZ:
+        InitLilycoveQuizLady();
+        break;
+    case LILYCOVE_LADY_FAVOR:
+        InitLilycoveFavorLady();
+        break;
+    case LILYCOVE_LADY_CONTEST:
+        InitLilycoveContestLady();
+        break;
+    }
+}
+
+// Clears the current lady's event state without picking new data.
+void DebugResetLilycoveLadyState(void)
+{
+    u8 id;
+    id = GetLilycoveLadyId();
+    switch (id)
+    {
+    case LILYCOVE_LADY_QUIZ:
+        {
+            struct LilycoveLadyQuiz *quiz = &gSaveBlock1Ptr->lilycoveLady.quiz;
+            quiz->state = LILYCOVE_LADY_STATE_READY;
+            quiz->waitingForChallenger = FALSE;
+            break;
+        }
+    case LILYCOVE_LADY_FAVOR:
+        {
+            struct LilycoveLadyFavor *favor = &gSaveBlock1Ptr->lilycoveLady.favor;
+            favor->state = LILYCOVE_LADY_STATE_READY;
+            break;
+        }
+    case LILYCOVE_LADY_CONTEST:
+        {
+            struct LilycoveLadyContest *contest = &gSaveBlock1Ptr->lilycoveLady.contest;
+            contest->givenPokeblock = FALSE;
+            break;
+        }
+    }
+}
+
+int DebugGetLilycoveLadyLanguage(u8 *data, int languages[])
+{
+    struct LilycoveLadyQuiz *quiz;
+    struct LilycoveLadyFavor *favor;
+    struct LilycoveLadyContest *contest;
+
+    switch (*data)
+    {
+    case LILYCOVE_LADY_QUIZ:
+        quiz = (struct LilycoveLadyQuiz *)data;
+        languages[0] = quiz->language;
+        break;
+    case LILYCOVE_LADY_FAVOR:
+        favor = (struct LilycoveLadyFavor *)data;
+        languages[0] = favor->language;
+        break;
+    case LILYCOVE_LADY_CONTEST:
+        contest = (struct LilycoveLadyContest *)data;
+        languages[0] = contest->language;
+        break;
+    }
+    return 1;
+}
+#endif
 
 void Script_GetLilycoveLadyId(void)
 {
@@ -297,6 +373,46 @@ void FieldCallback_FavorLadyEnableScriptContexts(void)
     ScriptContext_Enable();
 }
 
+#ifdef DEBUG
+u8 DebugGetFavorLadyNumAcceptedItems(void)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    return GetNumAcceptedItems(sFavorLadyAcceptedItemLists[sFavorLadyPtr->favorId]);
+}
+
+void DebugBufferFavorLadyRequest(u8 *dest)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    StringCopy(dest, GetFavorLadyRequest(sFavorLadyPtr->favorId));
+}
+
+void DebugBufferFavorLadyBestItem(u8 *dest)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    BufferItemName(dest, sFavorLadyPtr->bestItem);
+}
+
+void DebugSetFavorLadyFavor(u8 favorId)
+{
+    u8 itemIdx;
+    u8 numItems;
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    sFavorLadyPtr->favorId = favorId;
+    numItems = GetNumAcceptedItems(sFavorLadyAcceptedItemLists[sFavorLadyPtr->favorId]);
+    itemIdx = Random() % numItems;
+    sFavorLadyPtr->bestItem = sFavorLadyAcceptedItemLists[sFavorLadyPtr->favorId][itemIdx];
+}
+
+void DebugSetFavorLadyNumItemsGiven(u8 numItems)
+{
+    if (numItems < LILYCOVE_LADY_GIFT_THRESHOLD)
+    {
+        sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+        sFavorLadyPtr->numItemsGiven = numItems;
+    }
+}
+#endif
+
 static void QuizLadyPickQuestion(void)
 {
     u8 questionId;
@@ -333,6 +449,9 @@ static void InitLilycoveQuizLady(void)
     sQuizLadyPtr->prevQuestionId = ARRAY_COUNT(sQuizLadyQuizQuestions);
     sQuizLadyPtr->language = gGameLanguage;
     QuizLadyPickQuestion();
+#ifdef DEBUG
+    gDebugCheckQuizAuthor = 1;
+#endif
 }
 
 static void ResetQuizLadyForRecordMix(void)
@@ -437,6 +556,10 @@ static bool8 IsQuizTrainerIdNotPlayer(void)
             break;
         }
     }
+#ifdef DEBUG
+    if (!notPlayer && gDebugCheckQuizAuthor == 0)
+        return TRUE;
+#endif
     return notPlayer;
 }
 
@@ -579,21 +702,71 @@ void QuizLadyClearQuestionForRecordMix(const LilycoveLady *lilycoveLady)
     u8 i;
 
     sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+#ifdef DEBUG
+    sQuizLadyPtr->debugQuestionChanged = 0;
+#endif
     if (lilycoveLady->quiz.prevQuestionId < ARRAY_COUNT(sQuizLadyQuizQuestions)
         && sQuizLadyPtr->id == LILYCOVE_LADY_QUIZ)
     {
-        for (i = 0; i < 4; i++)
+        i = 0;
+        while (lilycoveLady->quiz.prevQuestionId == sQuizLadyPtr->questionId)
         {
-            if (lilycoveLady->quiz.prevQuestionId != sQuizLadyPtr->questionId)
-                break;
             sQuizLadyPtr->questionId = Random() % ARRAY_COUNT(sQuizLadyQuizQuestions);
+            if (++i > 3)
+                break;
+#ifdef DEBUG
+            sQuizLadyPtr->debugQuestionChanged = 1;
+#endif
         }
         if (lilycoveLady->quiz.prevQuestionId == sQuizLadyPtr->questionId)
+        {
             sQuizLadyPtr->questionId = (sQuizLadyPtr->questionId + 1) % (int)ARRAY_COUNT(sQuizLadyQuizQuestions);
+#ifdef DEBUG
+            sQuizLadyPtr->debugQuestionChanged = 2;
+#endif
+        }
 
         sQuizLadyPtr->prevQuestionId = lilycoveLady->quiz.prevQuestionId;
     }
 }
+
+#ifdef DEBUG
+void DebugDisableQuizAuthorCheck(void)
+{
+    gDebugCheckQuizAuthor = 0;
+}
+
+u8 DebugGetQuizLadyQuestion(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    return sQuizLadyPtr->questionId;
+}
+
+void DebugSetQuizLadyQuestion(u8 questionId)
+{
+    u8 i;
+
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    for (i = 0; i < QUIZ_QUESTION_LEN; i++)
+        sQuizLadyPtr->question[i] = sQuizLadyQuizQuestions[questionId][i];
+    sQuizLadyPtr->correctAnswer = sQuizLadyQuizAnswers[questionId];
+    sQuizLadyPtr->prize = sQuizLadyPrizes[questionId];
+    sQuizLadyPtr->questionId = questionId;
+    sQuizLadyPtr->playerName[0] = EOS;
+}
+
+u8 DebugGetQuizLadyPrevQuestion(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    return sQuizLadyPtr->prevQuestionId;
+}
+
+void DebugSetQuizLadyPrevQuestion(u8 questionId)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    sQuizLadyPtr->prevQuestionId = questionId;
+}
+#endif
 
 static void ResetContestLadyContestData(void)
 {
@@ -783,3 +956,47 @@ u8 GetContestLadyCategory(void)
     sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
     return sContestLadyPtr->category;
 }
+
+#ifdef DEBUG
+void DebugBufferContestLadyCategory(u8 *dest)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    StringCopy(dest, sContestLadyCategoryNames[sContestLadyPtr->category]);
+}
+
+void DebugSetContestLadyCategory(u8 category)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    sContestLadyPtr->category = category;
+}
+
+void DebugBufferContestLadyTvMon(u8 *category, u8 *nickname)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    StringCopy(nickname, sContestLadyMonNames[sContestLadyPtr->debugTvCategory]);
+    *category = sContestLadyPtr->debugTvCategory;
+}
+
+void DebugBufferPlayerName(u8 *dest)
+{
+    StringCopy(dest, gSaveBlock2Ptr->playerName);
+}
+
+u8 DebugGetContestLadyTvPokeblockState(void)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    return sContestLadyPtr->debugTvPokeblockState;
+}
+
+void DebugSetContestLadyTvCategory(u8 category)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    sContestLadyPtr->debugTvCategory = category;
+}
+
+void DebugSetContestLadyTvPokeblockState(u8 pokeblockState)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    sContestLadyPtr->debugTvPokeblockState = pokeblockState;
+}
+#endif

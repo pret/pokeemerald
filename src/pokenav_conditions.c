@@ -36,6 +36,12 @@ struct Pokenav_ConditionMenu
     u8 state;
 };
 
+#ifdef DEBUG
+static struct Pokenav_ConditionMenu *sDebugConditionMenuInit;
+static struct Pokenav_ConditionMenu *sDebugConditionMenuCancel;
+static struct Pokenav_ConditionMenu *sDebugConditionMenuGfx;
+#endif
+
 static void InitPartyConditionListParameters(void);
 static void InitSearchResultsConditionList(void);
 static u32 HandleConditionMenuInput(struct Pokenav_ConditionMenu *);
@@ -54,6 +60,10 @@ bool32 PokenavCallback_Init_ConditionGraph_Party(void)
     if (menu == NULL)
         return FALSE;
 
+#ifdef DEBUG
+    sDebugConditionMenuInit = menu;
+#endif
+
     ConditionGraph_Init(&menu->graph);
     InitPartyConditionListParameters();
     gKeyRepeatStartDelay = 20;
@@ -67,6 +77,10 @@ bool32 PokenavCallback_Init_ConditionGraph_Search(void)
 
     if (menu == NULL)
         return FALSE;
+
+#ifdef DEBUG
+    sDebugConditionMenuInit = menu;
+#endif
 
     ConditionGraph_Init(&menu->graph);
     InitSearchResultsConditionList();
@@ -94,6 +108,9 @@ static u32 HandleConditionMenuInput(struct Pokenav_ConditionMenu *menu)
             PlaySE(SE_SELECT);
             menu->callback = GetConditionReturnCallback;
             ret = CONDITION_FUNC_RETURN;
+#ifdef DEBUG
+            sDebugConditionMenuCancel = menu;
+#endif
         }
         else if (JOY_NEW(A_BUTTON))
         {
@@ -628,3 +645,12 @@ u8 GetNumConditionMonSparkles(void)
     struct Pokenav_ConditionMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU);
     return menu->numSparkles[menu->loadId];
 }
+
+#ifdef DEBUG
+void DebugCaptureConditionMenu(void)
+{
+    struct Pokenav_ConditionMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU);
+
+    sDebugConditionMenuGfx = menu;
+}
+#endif

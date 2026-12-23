@@ -69,6 +69,26 @@ static const u16 sCaveTransitionPalette_Enter[] = INCGFX_U16("graphics/cave_tran
 static const u32 sCaveTransitionTilemap[] = INCGFX_U32("graphics/cave_transition/tilemap.bin", ".lz");
 static const u32 sCaveTransitionTiles[] = INCGFX_U32("graphics/cave_transition/tiles.png", ".4bpp.lz");
 
+#ifdef DEBUG
+void DebugTestFlash(void)
+{
+    if (ShouldDoBrailleRegisteelEffect())
+    {
+        gSpecialVar_Result = 0;
+        SetUpPuzzleEffectRegisteel();
+        return;
+    }
+
+    if (gMapHeader.cave == 1 && FlagGet(FLAG_SYS_USE_FLASH) == FALSE)
+    {
+        FieldCallback_Flash();
+        return;
+    }
+
+    UnlockPlayerFieldControls();
+}
+#endif
+
 bool8 SetUpFieldMove_Flash(void)
 {
     // In Ruby and Sapphire, Registeel's tomb is opened by using Fly. In Emerald,

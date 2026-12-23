@@ -116,6 +116,26 @@ static void Task_DoFieldMove_RunFunc(u8 taskId)
     DestroyTask(taskId);
 }
 
+#ifdef DEBUG
+void DebugTestRockSmash(void)
+{
+    if (ShouldDoBrailleRegirockEffect())
+    {
+        gSpecialVar_Result = 0;
+        SetUpPuzzleEffectRegirock();
+        return;
+    }
+
+    if (CheckObjectGraphicsInFrontOfPlayer(OBJ_EVENT_GFX_BREAKABLE_ROCK) == TRUE)
+    {
+        FieldCallback_RockSmash();
+        return;
+    }
+
+    UnlockPlayerFieldControls();
+}
+#endif
+
 // Called when Rock Smash is used from the party menu
 // For interacting with a smashable rock in the field, see EventScript_RockSmash
 bool8 SetUpFieldMove_RockSmash(void)

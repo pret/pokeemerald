@@ -10,6 +10,7 @@
 #include "battle_tv.h"
 #include "bg.h"
 #include "data.h"
+#include "debug_menu.h"
 #include "item.h"
 #include "item_menu.h"
 #include "link.h"
@@ -103,6 +104,10 @@ static void MoveSelectionDisplayPPString(void);
 static void MoveSelectionDisplayMoveType(void);
 static void MoveSelectionDisplayMoveNames(void);
 static void HandleMoveSwitching(void);
+#ifdef DEBUG
+extern u32 gOamMatrixAllocBitmap;
+static void DebugHandleMoveAnimViewer(void);
+#endif
 static void SwitchIn_HandleSoundAndEnd(void);
 static void WaitForMonSelection(void);
 static void CompleteWhenChoseItem(void);
@@ -230,7 +235,7 @@ static void CompleteOnBankSpritePosX_0(void)
         PlayerBufferExecCompleted();
 }
 
-static void HandleInputChooseAction(void)
+void HandleInputChooseAction(void)
 {
     u16 itemId = gBattleBufferA[gActiveBattler][2] | (gBattleBufferA[gActiveBattler][3] << 8);
 
@@ -471,7 +476,12 @@ static void HandleInputChooseTarget(void)
 static void HandleInputChooseMove(void)
 {
     bool32 canSelectTarget = FALSE;
+#ifdef DEBUG
+    int i;
+    u8 count = 0;
+#endif
     struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
+
 
     if (JOY_HELD(DPAD_ANY) && gSaveBlock2Ptr->optionsButtonMode == OPTIONS_BUTTON_MODE_L_EQUALS_A)
         gPlayerDpadHoldFrames++;
@@ -481,6 +491,15 @@ static void HandleInputChooseMove(void)
     if (JOY_NEW(A_BUTTON))
     {
         u8 moveTarget;
+
+#ifdef DEBUG
+        if ((gDebugBattleFlags & DEBUG_BATTLE_FLAG_DEBUG) && (gBattleTypeFlags & BATTLE_TYPE_PALACE))
+        {
+            BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_EXEC_SCRIPT, ChooseMoveAndTargetInBattlePalace());
+            PlayerBufferExecCompleted();
+            return;
+        }
+#endif
 
         PlaySE(SE_SELECT);
         if (moveInfo->moves[gMoveSelectionCursor[gActiveBattler]] == MOVE_CURSE)
@@ -612,6 +631,33 @@ static void HandleInputChooseMove(void)
             gBattlerControllerFuncs[gActiveBattler] = HandleMoveSwitching;
         }
     }
+#ifdef DEBUG
+    else if (gDebugMainFlag == TRUE)
+    {
+        if (JOY_NEW(START_BUTTON))
+        {
+            BattlePutTextOnWindow(gMoveNames[GetMonData(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_MOVE1)], B_WIN_MOVE_NAME_1);
+            ConvertIntToDecimalStringN(gDisplayedStringBattle, GetMonData(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_MOVE1), STR_CONV_MODE_LEADING_ZEROS, 3);
+            BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MOVE_NAME_2);
+            ConvertIntToDecimalStringN(gDisplayedStringBattle, gAnimMoveTurn, STR_CONV_MODE_LEADING_ZEROS, 3);
+            for (i = 0; i < MAX_SPRITES; i++)
+            {
+                if (gSprites[i].inUse)
+                    count++;
+            }
+            ConvertIntToDecimalStringN(gDisplayedStringBattle, count, STR_CONV_MODE_LEADING_ZEROS, 2);
+            count = GetTaskCount();
+            ConvertIntToDecimalStringN(gDisplayedStringBattle, count, STR_CONV_MODE_LEADING_ZEROS, 2);
+            for (i = 0, count = 0; i < OAM_MATRIX_COUNT; i++)
+            {
+                if (gOamMatrixAllocBitmap & (1u << i))
+                    count++;
+            }
+            ConvertIntToDecimalStringN(gDisplayedStringBattle, count, STR_CONV_MODE_LEADING_ZEROS, 2);
+            gBattlerControllerFuncs[gActiveBattler] = DebugHandleMoveAnimViewer;
+        }
+    }
+#endif
 }
 
 static u32 UNUSED HandleMoveInputUnused(void)
@@ -904,6 +950,148 @@ void SetBattleEndCallbacks(void)
         }
     }
 }
+
+#ifdef DEBUG
+static void DebugWaitMoveAnimViewer(void);
+
+static void DebugHandleMoveAnimViewer(void)
+{
+    s16 move;
+    u8 i;
+
+    move = GetMonData(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_MOVE1);
+    switch (gMain.newAndRepeatedKeys)
+    {
+    case START_BUTTON:
+        EndBounceEffect(gActiveBattler, BOUNCE_HEALTHBOX);
+        EndBounceEffect(gActiveBattler, BOUNCE_MON);
+        gBattlerAttacker = gActiveBattler;
+        if (JOY_HELD_RAW(B_BUTTON) && (gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
+            gBattlerTarget = BATTLE_PARTNER(gActiveBattler);
+        else if (JOY_HELD_RAW(A_BUTTON) && (gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
+            gBattlerTarget = GetBattlerAtPosition(B_POSITION_OPPONENT_RIGHT);
+        else
+            gBattlerTarget = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);
+        SetBattlerSpriteAffineMode(ST_OAM_AFFINE_OFF);
+        DoMoveAnim(move);
+        gBattlerControllerFuncs[gActiveBattler] = DebugWaitMoveAnimViewer;
+        break;
+    case SELECT_BUTTON:
+        EndBounceEffect(gActiveBattler, BOUNCE_HEALTHBOX);
+        EndBounceEffect(gActiveBattler, BOUNCE_MON);
+        gBattlerTarget = gActiveBattler;
+        if (JOY_HELD_RAW(B_BUTTON) && (gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
+            gBattlerAttacker = BATTLE_PARTNER(gActiveBattler);
+        else if (JOY_HELD_RAW(A_BUTTON) && (gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
+            gBattlerAttacker = GetBattlerAtPosition(B_POSITION_OPPONENT_RIGHT);
+        else
+            gBattlerAttacker = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);
+        SetBattlerSpriteAffineMode(ST_OAM_AFFINE_OFF);
+        DoMoveAnim(move);
+        gBattlerControllerFuncs[gActiveBattler] = DebugWaitMoveAnimViewer;
+        break;
+    case R_BUTTON:
+        if (JOY_HELD_RAW(B_BUTTON) && (gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
+        {
+            EndBounceEffect(gActiveBattler, BOUNCE_HEALTHBOX);
+            EndBounceEffect(gActiveBattler, BOUNCE_MON);
+            gBattlerAttacker = GetBattlerAtPosition(B_POSITION_OPPONENT_RIGHT);
+            gBattlerTarget = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);
+            SetBattlerSpriteAffineMode(ST_OAM_AFFINE_OFF);
+            DoMoveAnim(move);
+            gBattlerControllerFuncs[gActiveBattler] = DebugWaitMoveAnimViewer;
+            break;
+        }
+        else
+        {
+            move += 9;
+        }
+        // fall through
+    case DPAD_RIGHT:
+        if (++move >= MOVES_COUNT)
+            move = 1;
+        SetMonData(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_MOVE1, &move);
+        gBattleMons[gActiveBattler].moves[0] = move;
+        BattlePutTextOnWindow(gMoveNames[move], B_WIN_MOVE_NAME_1);
+        ConvertIntToDecimalStringN(gDisplayedStringBattle, move, STR_CONV_MODE_LEADING_ZEROS, 3);
+        BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MOVE_NAME_2);
+        break;
+    case L_BUTTON:
+        if (JOY_HELD_RAW(B_BUTTON) && (gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
+        {
+            EndBounceEffect(gActiveBattler, BOUNCE_HEALTHBOX);
+            EndBounceEffect(gActiveBattler, BOUNCE_MON);
+            gBattlerAttacker = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);
+            gBattlerTarget = GetBattlerAtPosition(B_POSITION_OPPONENT_RIGHT);
+            SetBattlerSpriteAffineMode(ST_OAM_AFFINE_OFF);
+            DoMoveAnim(move);
+            gBattlerControllerFuncs[gActiveBattler] = DebugWaitMoveAnimViewer;
+            break;
+        }
+        else
+        {
+            move -= 9;
+        }
+        // fall through
+    case DPAD_LEFT:
+        if (--move <= 0)
+            move = MOVES_COUNT - 1;
+        SetMonData(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_MOVE1, &move);
+        gBattleMons[gActiveBattler].moves[0] = move;
+        BattlePutTextOnWindow(gMoveNames[move], B_WIN_MOVE_NAME_1);
+        ConvertIntToDecimalStringN(gDisplayedStringBattle, move, STR_CONV_MODE_LEADING_ZEROS, 3);
+        BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MOVE_NAME_2);
+        break;
+    case DPAD_UP:
+    case DPAD_DOWN:
+        if (gMain.newAndRepeatedKeys == DPAD_UP)
+            gAnimMoveTurn--;
+        else
+            gAnimMoveTurn++;
+        ConvertIntToDecimalStringN(gDisplayedStringBattle, gAnimMoveTurn, STR_CONV_MODE_LEADING_ZEROS, 3);
+        break;
+    }
+
+    if (JOY_HELD_RAW(L_BUTTON) && JOY_HELD_RAW(R_BUTTON))
+    {
+        for (i = 0; i < MAX_MON_MOVES; i++)
+        {
+            StringCopy(gDisplayedStringBattle, gMoveNames[GetMonData(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_MOVE1 + i)]);
+            BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MOVE_NAME_1 + i);
+        }
+        gBattlerControllerFuncs[gActiveBattler] = HandleInputChooseMove;
+    }
+}
+
+static void DebugWaitMoveAnimViewer(void)
+{
+    int i;
+    u8 count = 0;
+
+    gAnimScriptCallback();
+    if (!gAnimScriptActive)
+    {
+        SetBattlerSpriteAffineMode(ST_OAM_AFFINE_NORMAL);
+        DoBounceEffect(gActiveBattler, BOUNCE_HEALTHBOX, 7, 1);
+        DoBounceEffect(gActiveBattler, BOUNCE_MON, 7, 1);
+        for (i = 0; i < MAX_SPRITES; i++)
+        {
+            if (gSprites[i].inUse)
+                count++;
+        }
+        ConvertIntToDecimalStringN(gDisplayedStringBattle, count, STR_CONV_MODE_LEADING_ZEROS, 2);
+        count = GetTaskCount();
+        ConvertIntToDecimalStringN(gDisplayedStringBattle, count, STR_CONV_MODE_LEADING_ZEROS, 2);
+        for (i = 0, count = 0; i < OAM_MATRIX_COUNT; i++)
+        {
+            if (gOamMatrixAllocBitmap & (1u << i))
+                count++;
+        }
+        ConvertIntToDecimalStringN(gDisplayedStringBattle, count, STR_CONV_MODE_LEADING_ZEROS, 2);
+        gBattlerControllerFuncs[gActiveBattler] = DebugHandleMoveAnimViewer;
+    }
+}
+#endif
 
 static void CompleteOnBattlerSpriteCallbackDummy(void)
 {
@@ -2620,6 +2808,9 @@ static void PlayerChooseMoveInBattlePalace(void)
 {
     if (--*(gBattleStruct->arenaMindPoints + gActiveBattler) == 0)
     {
+#ifdef DEBUG
+        gDebugPalaceRandomCallCount = gRandomCallCount;
+#endif
         gBattlePalaceMoveSelectionRngValue = gRngValue;
         BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_EXEC_SCRIPT, ChooseMoveAndTargetInBattlePalace());
         PlayerBufferExecCompleted();
@@ -2628,16 +2819,18 @@ static void PlayerChooseMoveInBattlePalace(void)
 
 static void PlayerHandleChooseMove(void)
 {
+#if DEBUG
+    if (!(gDebugBattleFlags & DEBUG_BATTLE_FLAG_DEBUG) && (gBattleTypeFlags & BATTLE_TYPE_PALACE))
+#else
     if (gBattleTypeFlags & BATTLE_TYPE_PALACE)
+#endif
     {
         *(gBattleStruct->arenaMindPoints + gActiveBattler) = 8;
         gBattlerControllerFuncs[gActiveBattler] = PlayerChooseMoveInBattlePalace;
+        return;
     }
-    else
-    {
-        InitMoveSelectionsVarsAndStrings();
-        gBattlerControllerFuncs[gActiveBattler] = HandleChooseMoveAfterDma3;
-    }
+    InitMoveSelectionsVarsAndStrings();
+    gBattlerControllerFuncs[gActiveBattler] = HandleChooseMoveAfterDma3;
 }
 
 void InitMoveSelectionsVarsAndStrings(void)

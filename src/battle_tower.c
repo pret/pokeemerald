@@ -1,6 +1,7 @@
 #include "global.h"
 #include "battle_tower.h"
 #include "apprentice.h"
+#include "debug_menu.h"
 #include "event_data.h"
 #include "battle_setup.h"
 #include "overworld.h"
@@ -76,7 +77,6 @@ static void FillFactoryFrontierTrainerParty(u16 trainerId, u8 firstMonId);
 static void FillFactoryTentTrainerParty(u16 trainerId, u8 firstMonId);
 static u8 GetFrontierTrainerFixedIvs(u16 trainerId);
 static void FillPartnerParty(u16 trainerId);
-static void SetEReaderTrainerChecksum(struct BattleTowerEReaderTrainer *ereaderTrainer);
 static u8 SetTentPtrsGetLevel(void);
 
 const u16 gBattleFrontierHeldItems[] =
@@ -1641,6 +1641,7 @@ static void FillTrainerParty(u16 trainerId, u8 firstMonId, u8 monCount)
     const u16 *monSet = NULL;
     u32 otID = 0;
 
+
     if (trainerId < FRONTIER_TRAINERS_COUNT)
     {
         // Normal battle frontier trainer.
@@ -1891,6 +1892,7 @@ static void FillFactoryTentTrainerParty(u16 trainerId, u8 firstMonId)
     u8 level = TENT_MIN_LEVEL;
     u8 fixedIV = 0;
     u32 otID = T1_READ_32(gSaveBlock2Ptr->playerTrainerId);
+
 
     for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
     {
@@ -2678,6 +2680,9 @@ static void SetTowerInterviewData(void)
 
     GetFrontierTrainerName(text, gTrainerBattleOpponent_A);
     StripExtCtrlCodes(text);
+#ifdef EU_CHANGES
+    text[PLAYER_NAME_LENGTH] = EOS;
+#endif
     StringCopy(gSaveBlock2Ptr->frontier.towerInterview.opponentName, text);
     GetBattleTowerTrainerLanguage(&gSaveBlock2Ptr->frontier.towerInterview.opponentLanguage, gTrainerBattleOpponent_A);
     gSaveBlock2Ptr->frontier.towerInterview.opponentSpecies = GetMonData(&gEnemyParty[gBattlerPartyIndexes[1]], MON_DATA_SPECIES, NULL);
@@ -2738,6 +2743,30 @@ static void ClearBattleTowerRecord(struct EmeraldBattleTowerRecord *record)
     for (i = 0; i < sizeof(struct EmeraldBattleTowerRecord) / 4; i++)
         ((u32 *)record)[i] = 0;
 }
+
+#ifdef DEBUG
+bool8 DebugTowerRecordExists(u8 id)
+{
+    s32 i;
+    u32 *record = (u32 *)&gSaveBlock2Ptr->frontier.towerRecords[id];
+    u32 checksum = 0;
+    u32 hasData = 0;
+
+    for (i = 0; i < (sizeof(struct EmeraldBattleTowerRecord) - 4) / 4; i++)
+    {
+        checksum += record[i];
+        hasData |= record[i];
+    }
+    if (checksum == 0 && hasData == 0)
+        return FALSE;
+    if (gSaveBlock2Ptr->frontier.towerRecords[id].checksum != checksum)
+    {
+        ClearBattleTowerRecord(&gSaveBlock2Ptr->frontier.towerRecords[id]);
+        return FALSE;
+    }
+    return TRUE;
+}
+#endif
 
 u16 GetCurrentBattleTowerWinStreak(u8 lvlMode, u8 battleMode)
 {
@@ -2911,7 +2940,7 @@ void ValidateEReaderTrainer(void)
     }
 }
 
-static void SetEReaderTrainerChecksum(struct BattleTowerEReaderTrainer *ereaderTrainer)
+void SetEReaderTrainerChecksum(struct BattleTowerEReaderTrainer *ereaderTrainer)
 {
     s32 i;
 
@@ -2919,6 +2948,7 @@ static void SetEReaderTrainerChecksum(struct BattleTowerEReaderTrainer *ereaderT
     for (i = 0; i < (sizeof(struct BattleTowerEReaderTrainer) - 4) / 4; i++) // - 4, because of the last field being the checksum itself.
         ereaderTrainer->checksum += ((u32 *)ereaderTrainer)[i];
 }
+
 
 void ClearEReaderTrainer(struct BattleTowerEReaderTrainer *ereaderTrainer)
 {
@@ -3240,6 +3270,10 @@ u8 SetFacilityPtrsGetLevel(void)
     {
         gFacilityTrainers = gBattleFrontierTrainers;
         gFacilityTrainerMons = gBattleFrontierMons;
+#ifdef DEBUG
+        if (gDebugBattleFlags & DEBUG_BATTLE_FLAG_FRONTIER_LV1)
+            return 1;
+#endif
         return GetFrontierEnemyMonLevel(gSaveBlock2Ptr->frontier.lvlMode);
     }
 }
@@ -3393,6 +3427,7 @@ static void FillTentTrainerParty_(u16 trainerId, u8 firstMonId, u8 monCount)
 
     monSet = gFacilityTrainers[gTrainerBattleOpponent_A].monSet;
 
+
     bfMonCount = 0;
     monId = monSet[bfMonCount];
     while (monId != 0xFFFF)
@@ -3534,6 +3569,7 @@ void TrySetLinkBattleTowerEnemyPartyLevel(void)
     {
         s32 i;
         u8 enemyLevel = SetFacilityPtrsGetLevel();
+
 
         for (i = 0; i < PARTY_SIZE; i++)
         {

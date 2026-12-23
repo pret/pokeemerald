@@ -15,6 +15,20 @@ static void FieldCallback_Strength(void);
 static void StartStrengthFieldEffect(void);
 
 // text
+#ifdef DEBUG
+void DebugTestStrength(void)
+{
+    if (CheckObjectGraphicsInFrontOfPlayer(OBJ_EVENT_GFX_PUSHABLE_BOULDER) == TRUE)
+    {
+        gSpecialVar_Result = 0;
+        FieldCallback_Strength();
+        return;
+    }
+
+    UnlockPlayerFieldControls();
+}
+#endif
+
 bool8 SetUpFieldMove_Strength(void)
 {
     if (CheckObjectGraphicsInFrontOfPlayer(OBJ_EVENT_GFX_PUSHABLE_BOULDER) == TRUE)

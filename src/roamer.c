@@ -2,6 +2,7 @@
 #include "event_data.h"
 #include "pokemon.h"
 #include "random.h"
+#include "region_map.h"
 #include "roamer.h"
 
 // Despite having a variable to track it, the roamer is
@@ -14,7 +15,6 @@ enum
     MAP_NUM, // map number
 };
 
-#define ROAMER (&gSaveBlock1Ptr->roamer)
 EWRAM_DATA static u8 sLocationHistory[3][2] = {0};
 EWRAM_DATA static u8 sRoamerLocation[2] = {0};
 
@@ -244,3 +244,19 @@ void GetRoamerLocation(u8 *mapGroup, u8 *mapNum)
     *mapGroup = sRoamerLocation[MAP_GRP];
     *mapNum = sRoamerLocation[MAP_NUM];
 }
+
+#ifdef DEBUG
+void DebugSpawnRoamerHere(bool8 latios)
+{
+    if (gSaveBlock1Ptr->location.mapGroup != ROAMER_MAP_GROUP)
+        return;
+    CreateInitialRoamerMon(latios);
+    sRoamerLocation[MAP_GRP] = ROAMER_MAP_GROUP;
+    sRoamerLocation[MAP_NUM] = gSaveBlock1Ptr->location.mapNum;
+}
+
+void DebugGetRoamerLocationName(u8 *dest)
+{
+    GetMapName(dest, sRoamerLocation[MAP_NUM], 0);
+}
+#endif

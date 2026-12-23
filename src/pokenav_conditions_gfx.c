@@ -306,6 +306,9 @@ static u32 LoopedTask_OpenConditionGraphMenu(s32 state)
         }
         return LT_INC_AND_PAUSE;
     case 16:
+#ifdef DEBUG
+        DebugCaptureConditionMenu();
+#endif
         if (IsPaletteFadeActive())
             return LT_PAUSE;
         if (!IsConditionMenuSearchMode() && AreLeftHeaderSpritesMoving())
@@ -313,6 +316,9 @@ static u32 LoopedTask_OpenConditionGraphMenu(s32 state)
         SetVBlankCallback_(VBlankCB_PokenavConditionGraph);
         return LT_INC_AND_PAUSE;
     case 17:
+#ifdef DEBUG
+        DebugCaptureConditionMenu();
+#endif
         DoConditionGraphEnterTransition();
         ConditionGraph_InitResetScanline(GetConditionGraphPtr());
         return LT_INC_AND_PAUSE;
@@ -330,11 +336,14 @@ static u32 LoopedTask_OpenConditionGraphMenu(s32 state)
             if (IsConditionMenuSearchMode() == TRUE || GetConditionGraphCurrentListIndex() != GetMonListCount())
                 CreateConditionSparkleSprites(menu->conditionSparkleSprites, menu->monPicSpriteId, GetNumConditionMonSparkles());
 
-            return LT_FINISH;
+            break;
         }
         return LT_PAUSE;
     }
 
+#ifdef DEBUG
+    DebugCaptureConditionMenu();
+#endif
     return LT_FINISH;
 }
 
@@ -791,8 +800,14 @@ void FreeConditionGraphMenuSubstruct2(void)
 
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_BG0_ON | DISPCNT_OBJ_1D_MAP);
     FreeConditionMenuGfx(menu);
+#ifdef DEBUG
+    DebugCaptureConditionMenu();
+#endif
     SetExitVBlank();
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX);
+#ifdef DEBUG
+    DebugCaptureConditionMenu();
+#endif
 }
 
 void MonPicGfxSpriteCallback(struct Sprite *sprite)

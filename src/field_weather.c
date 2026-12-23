@@ -1103,3 +1103,90 @@ void ResetPreservedPalettesInWeather(void)
 {
     sPaletteColorMapTypes = sBasePaletteColorMapTypes;
 }
+
+#ifdef DEBUG
+#include "strings.h"
+
+#define WEA_WIN_FRAME_NO (0)
+#define WEA_WIN_OX (22)
+#define WEA_WIN_OY (1)
+#define WEA_WIN_SIZ_X (6)
+#define WEA_WIN_SIZ_Y (2)
+#define WEA_WIN_PALNO (15)
+#define WEA_WIN_CHARNO (512)
+
+enum WORK
+{
+    WK_SEQ,
+    WK_STATE,
+    WK_WIN_IDX,
+};
+
+static const u8 *const sWeatherNames[] = {
+    gText_NoWeather, gText_Sunny, gText_Sunny2,   gText_Rain,   gText_Snow,   gText_Lightning, gText_Fog,       gText_VolcanoAsh,
+    gText_Sandstorm, gText_Fog2,  gText_Seafloor, gText_Cloudy, gText_Sunny3, gText_HeavyRain, gText_Seafloor2,
+};
+
+static void DebugWeatherChangeTask(u8 id)
+{
+    s16 *data = gTasks[id].data;
+    bool32 change = FALSE;
+
+    if (JOY_NEW(R_BUTTON))
+    {
+        if (++data[WK_STATE] == (s32)ARRAY_COUNT(sWeatherNames))
+            data[WK_STATE] = WEATHER_NONE;
+        change = TRUE;
+    }
+    if (JOY_NEW(L_BUTTON))
+    {
+        data[WK_STATE] = (data[WK_STATE] == WEATHER_NONE) ? (ARRAY_COUNT(sWeatherNames) - 1) : (data[WK_STATE] - 1);
+        change = TRUE;
+    }
+    if (change)
+    {
+        FillWindowPixelBuffer(data[WK_WIN_IDX], 0x11);
+        AddTextPrinterParameterized(data[WK_WIN_IDX], FONT_NORMAL, sWeatherNames[data[WK_STATE]], 0, 2, 0, NULL);
+        return;
+    }
+
+    if (JOY_NEW(A_BUTTON))
+    {
+        SetNextWeather(data[WK_STATE]);
+        RemoveWindow(data[WK_WIN_IDX]);
+        UnlockPlayerFieldControls();
+        DestroyTask(id);
+        return;
+    }
+
+    if (JOY_NEW(B_BUTTON))
+    {
+        RemoveWindow(data[WK_WIN_IDX]);
+        UnlockPlayerFieldControls();
+        DestroyTask(id);
+        return;
+    }
+}
+
+void DebugWeatherTestInit(void)
+{
+    static const struct WindowTemplate sWindowTemplate = {
+        WEA_WIN_FRAME_NO, WEA_WIN_OX, WEA_WIN_OY, WEA_WIN_SIZ_X, WEA_WIN_SIZ_Y, WEA_WIN_PALNO, WEA_WIN_CHARNO,
+    };
+
+    int id, windowId;
+
+    LockPlayerFieldControls();
+
+    id = CreateTask(DebugWeatherChangeTask, 0);
+
+    gTasks[id].data[WK_STATE] = gWeatherPtr->currWeather;
+    windowId = AddWindow(&sWindowTemplate);
+
+    FillWindowPixelBuffer(windowId, 0x11);
+    CopyWindowToVram(windowId, COPYWIN_FULL);
+
+    gTasks[id].data[WK_WIN_IDX] = windowId;
+}
+
+#endif // DEBUG

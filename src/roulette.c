@@ -2,6 +2,9 @@
 #include "malloc.h"
 #include "bg.h"
 #include "coins.h"
+#ifdef DEBUG
+#include "debug_message.h"
+#endif
 #include "decompress.h"
 #include "event_data.h"
 #include "field_screen_effect.h"
@@ -359,6 +362,10 @@ static EWRAM_DATA struct Roulette
     u16 tilemapBuffers[7][0x400];
     u16 *gridTilemap;
 } *sRoulette = NULL;
+#ifdef DEBUG
+EWRAM_DATA u8 gRouletteDebugMode = 0;
+static EWRAM_DATA u8 sRouletteDebugStuck = 0; // Makes every ball get stuck
+#endif
 
 static EWRAM_DATA u8 sTextWindowId = 0;
 
@@ -1270,6 +1277,19 @@ static void Task_SpinWheel(u8 taskId)
     sRoulette->wheelRotation.a = sRoulette->wheelRotation.d = cos / 16;
     sRoulette->wheelRotation.b =  sin;
     sRoulette->wheelRotation.c = -sin;
+
+#ifdef DEBUG
+    if (!gRouletteDebugMode)
+        return;
+    if (!JOY_NEW(START_BUTTON))
+        return;
+
+    // Pressing START quits the game
+    gTasks[sRoulette->playTaskId].func = Task_StopPlaying;
+    m4aMPlayStop(&gMPlayInfo_SE1);
+    m4aMPlayStop(&gMPlayInfo_SE2);
+    m4aMPlayStop(&gMPlayInfo_SE3);
+#endif
 }
 
 static void Task_StartPlaying(u8 taskId)
@@ -1434,6 +1454,14 @@ static void ProcessBetGridInput(u8 taskId)
 {
     u8 headerOffset = 0;
     bool8 dirPressed = FALSE;
+
+#ifdef DEBUG
+    if (JOY_NEW(L_BUTTON))
+        gTasks[taskId].tCoins += 100;
+    if (JOY_NEW(R_BUTTON))
+        gTasks[taskId].tCoins -= 100;
+#endif
+
     if ((!(JOY_NEW(DPAD_UP))    || ((dirPressed = TRUE) && CanMoveSelectionInDir(&gTasks[taskId].tSelectionId, 0)))
      && (!(JOY_NEW(DPAD_DOWN))  || ((dirPressed = TRUE) && CanMoveSelectionInDir(&gTasks[taskId].tSelectionId, 1)))
      && (!(JOY_NEW(DPAD_LEFT))  || ((dirPressed = TRUE) && CanMoveSelectionInDir(&gTasks[taskId].tSelectionId, 2)))
@@ -1991,6 +2019,9 @@ static void Task_ExitRoulette(u8 taskId)
         gFieldCallback = FieldCB_ContinueScriptHandleMusic;
         SetMainCallback2(CB2_ReturnToField);
         DestroyTask(taskId);
+#ifdef DEBUG
+        gRouletteDebugMode = FALSE;
+#endif
     }
 }
 
@@ -3399,6 +3430,9 @@ static void Task_AcceptMinBet(u8 taskId)
 
 static void Task_DeclineMinBet(u8 taskId)
 {
+#ifdef DEBUG
+    gRouletteDebugMode = FALSE;
+#endif
     ClearStdWindowAndFrame(0, FALSE);
     HideCoinsWindow();
     UnlockPlayerFieldControls();
@@ -3472,11 +3506,104 @@ static void Task_PrintRouletteEntryMsg(u8 taskId)
     }
 }
 
+#ifdef DEBUG
+static void Task_DebugSetRouletteCoins(u8 taskId)
+{
+    if (gMain.newKeys & A_BUTTON)
+    {
+        gTasks[taskId].tCoins++;
+        if (gTasks[taskId].tCoins == 10000)
+        {
+            gTasks[taskId].tCoins = 0;
+        }
+        PrintCoinsString(gTasks[taskId].tCoins);
+        return;
+    }
+    if (gMain.newKeys & B_BUTTON)
+    {
+        gTasks[taskId].tCoins--;
+        if (gTasks[taskId].tCoins == -1)
+        {
+            gTasks[taskId].tCoins = MAX_COINS;
+        }
+
+        PrintCoinsString(gTasks[taskId].tCoins);
+        return;
+    }
+    if (gMain.newKeys & R_BUTTON)
+    {
+        gTasks[taskId].tCoins += 10;
+        if (gTasks[taskId].tCoins >= 10000)
+        {
+            gTasks[taskId].tCoins -= MAX_COINS;
+        }
+
+        PrintCoinsString(gTasks[taskId].tCoins);
+        return;
+    }
+    if (gMain.newKeys & L_BUTTON)
+    {
+        gTasks[taskId].tCoins -= 10;
+        if (gTasks[taskId].tCoins <= -1)
+        {
+            gTasks[taskId].tCoins += MAX_COINS;
+        }
+
+        PrintCoinsString(gTasks[taskId].tCoins);
+        return;
+    }
+
+    // Confirm
+    if (gMain.newKeys & START_BUTTON)
+    {
+        SetCoins(gTasks[taskId].tCoins);
+        gTasks[taskId].func = Task_PrintRouletteEntryMsg;
+
+        PrintCoinsString(gTasks[taskId].tCoins);
+        sRouletteDebugStuck = FALSE;
+        return;
+    }
+    if (gMain.newKeys & SELECT_BUTTON)
+    {
+        SetCoins(gSaveBlock1Ptr->coins = gTasks[taskId].tCoins);
+        gTasks[taskId].func = Task_PrintRouletteEntryMsg;
+
+        PrintCoinsString(gTasks[taskId].tCoins);
+        sRouletteDebugStuck = TRUE;
+        return;
+    }
+}
+
+static void Task_DebugInitRouletteCoins(u8 taskId)
+{
+    // Bonus rate half the time
+    if (Random() & 1)
+    {
+        gSpecialVar_0x8004 |= ROULETTE_SPECIAL_RATE;
+    }
+
+    PrintCoinsString(gTasks[taskId].tCoins);
+    DrawStdWindowFrame(0, FALSE);
+    AddTextPrinterParameterized(0, FONT_NORMAL, gDebugText_RouletteSelectCoins, 0, 1, TEXT_SKIP_DRAW, NULL);
+    CopyWindowToVram(0, COPYWIN_FULL);
+    gTasks[taskId].func = Task_DebugSetRouletteCoins;
+}
+#endif
+
 void PlayRoulette(void)
 {
     u8 taskId;
     LockPlayerFieldControls();
     ShowCoinsWindow(GetCoins(), 1, 1);
+#ifdef DEBUG
+    sRouletteDebugStuck = FALSE;
+    if (gRouletteDebugMode)
+    {
+        taskId = CreateTask(Task_DebugInitRouletteCoins, 0);
+        gTasks[taskId].tCoins = GetCoins();
+        return;
+    }
+#endif
     taskId = CreateTask(Task_PrintRouletteEntryMsg, 0);
     gTasks[taskId].tCoins = GetCoins();
 }
@@ -4210,6 +4337,45 @@ static void SpriteCB_RollBall_TryLandAdjacent(struct Sprite *sprite)
     }
 }
 
+#ifdef DEBUG
+// Same as SpriteCB_RollBall_TryLand, but the ball always gets stuck.
+// Used when the debug game is started with SELECT.
+static void SpriteCB_RollBall_DebugTryLand(struct Sprite *sprite)
+{
+    s16 fallRight;
+
+    UpdateBallPos(sprite);
+
+    sprite->data[2] = 0;
+
+    UpdateSlotBelowBall(sprite);
+
+    m4aSongNumStart(SE_BALL_BOUNCE_1);
+    fallRight = Random() & 1;
+
+    if (fallRight)
+    {
+        sRoulette->ballAngleSpeed = 0.0f;
+
+        sRoulette->stuckHitSlot = (sRoulette->hitSlot + 1) % NUM_ROULETTE_SLOTS;
+    }
+    else // fall left
+    {
+        sRoulette->ballAngleSpeed = sRouletteTables[sRoulette->tableId].var1C * 2;
+
+        sRoulette->stuckHitSlot = sRoulette->hitSlot;
+    }
+
+    sprite->sStillStuck = TRUE;
+    sprite->data[2] = sRouletteTables[sRoulette->tableId].randDistanceLow;
+
+    sRoulette->ballFallSpeed = 0.085f;
+
+    sprite->callback = SpriteCB_RollBall_TryLandAdjacent;
+    sprite->sState = 5;
+}
+#endif
+
 static void SpriteCB_RollBall_TryLand(struct Sprite *sprite)
 {
     UpdateBallPos(sprite);
@@ -4283,7 +4449,14 @@ static void SpriteCB_RollBall_Slow(struct Sprite *sprite)
         sRoulette->ballAngleSpeed -= (f32)(sRouletteTables[sRoulette->tableId].wheelSpeed)
             / (sRouletteTables[sRoulette->tableId].wheelDelay + 1);
         sprite->sState = 4;
+#ifdef DEBUG
+        if (sRouletteDebugStuck)
+            sprite->callback = SpriteCB_RollBall_DebugTryLand;
+        else
+            sprite->callback = SpriteCB_RollBall_TryLand;
+#else
         sprite->callback = SpriteCB_RollBall_TryLand;
+#endif
     }
     else
     {

@@ -3,6 +3,10 @@
 
 extern struct ItemSlot gMartPurchaseHistory[3];
 
+#ifdef DEBUG
+void DebugShopDataSet(void);
+#endif
+
 void CreatePokemartMenu(const u16 *itemsForSale);
 void CreateDecorationShop1Menu(const u16 *itemsForSale);
 void CreateDecorationShop2Menu(const u16 *itemsForSale);

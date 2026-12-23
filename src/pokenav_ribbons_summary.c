@@ -12,6 +12,9 @@
 #include "text.h"
 #include "trainer_pokemon_sprites.h"
 #include "window.h"
+#ifdef DEBUG
+#include "debug_diagnostics.h"
+#endif
 #include "constants/songs.h"
 
 enum
@@ -52,6 +55,9 @@ struct Pokenav_RibbonsSummaryList
     u32 giftRibbonIds[NUM_GIFT_RIBBONS];
     u32 unused2;
     u32 (*callback)(struct Pokenav_RibbonsSummaryList *);
+#ifdef DEBUG
+    u32 memState;
+#endif
 };
 
 struct Pokenav_RibbonsSummaryMenu
@@ -199,6 +205,9 @@ bool32 PokenavCallback_Init_RibbonsSummaryMenu(void)
     list->callback = RibbonsSummaryHandleInput;
     gKeyRepeatContinueDelay = 3;
     gKeyRepeatStartDelay = 10;
+#ifdef DEBUG
+    list->memState = DebugGetMemoryState();
+#endif
     return TRUE;
 }
 
@@ -210,6 +219,10 @@ u32 GetRibbonsSummaryMenuCallback(void)
 
 void FreeRibbonsSummaryScreen1(void)
 {
+#ifdef DEBUG
+    struct Pokenav_RibbonsSummaryList *list = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_SUMMARY_LIST);
+    DebugCheckMemoryState(list->memState);
+#endif
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_RIBBONS_SUMMARY_LIST);
 }
 

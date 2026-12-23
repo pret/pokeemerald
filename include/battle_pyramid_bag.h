@@ -71,5 +71,8 @@ void TryStoreHeldItemsInPyramidBag(void);
 void ChooseItemsToTossFromPyramidBag(void);
 void CloseBattlePyramidBag(u8 taskId);
 void DisplayItemMessageInBattlePyramid(u8 taskId, const u8 *str, TaskFunc callback);
+#ifdef DEBUG
+void DebugAddPyramidBagItems(void);
+#endif
 
 #endif // GUARD_BATTLE_PYRAMID_BAG_H
