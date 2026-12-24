@@ -794,7 +794,7 @@ void LoadMapFromCameraTransition(u8 mapGroup, u8 mapNum)
     ApplyCurrentWarp();
     LoadCurrentMapData();
     LoadObjEventTemplatesFromHeader();
-    TrySetMapSaveWarpStatus();
+    SetMapSaveFlags();
     ClearTempFieldEventData();
     ResetCyclingRoadChallengeData();
     RestartWildEncounterImmunitySteps();
@@ -844,7 +844,7 @@ static void LoadMapFromWarp(bool32 a1)
     isIndoors = IsMapTypeIndoors(gMapHeader.mapType);
 
     CheckLeftFriendsSecretBase();
-    TrySetMapSaveWarpStatus();
+    SetMapSaveFlags();
     ClearTempFieldEventData();
     ResetCyclingRoadChallengeData();
     RestartWildEncounterImmunitySteps();

@@ -92,37 +92,37 @@ static bool32 IsCurMapPokemonBoxLocation(void)
     return IsCurMapInLocationList(sSaveLocationPokemonBoxList);
 }
 
-static void TrySetPokeCenterWarpStatus(void)
+static void SetPokeCenterSaveFlag(void)
 {
     if (!IsCurMapPokeCenter())
-        gSaveBlock2Ptr->specialSaveWarpFlags &= ~POKECENTER_SAVEWARP;
+        gSaveBlock2Ptr->saveFlags &= ~SAVE_FLAG_POKECENTER;
     else
-        gSaveBlock2Ptr->specialSaveWarpFlags |= POKECENTER_SAVEWARP;
+        gSaveBlock2Ptr->saveFlags |= SAVE_FLAG_POKECENTER;
 }
 
-static void TrySetBattleTowerWarpStatus(void)
+static void SetBattleTowerSaveFlag(void)
 {
     if (!IsCurMapBattleTower())
-        gSaveBlock2Ptr->specialSaveWarpFlags &= ~LOBBY_SAVEWARP;
+        gSaveBlock2Ptr->saveFlags &= ~SAVE_FLAG_BATTLE_TOWER;
     else
-        gSaveBlock2Ptr->specialSaveWarpFlags |= LOBBY_SAVEWARP;
+        gSaveBlock2Ptr->saveFlags |= SAVE_FLAG_BATTLE_TOWER;
 }
 
 // Never sets the flag, because the map list is empty.
-static void TrySetPokemonBoxWarpStatus(void)
+static void SetPokemonBoxSaveFlag(void)
 {
     if (!IsCurMapPokemonBoxLocation())
-        gSaveBlock2Ptr->specialSaveWarpFlags &= ~POKEMON_BOX_SAVEWARP;
+        gSaveBlock2Ptr->saveFlags &= ~SAVE_FLAG_POKEMON_BOX;
     else
-        gSaveBlock2Ptr->specialSaveWarpFlags |= POKEMON_BOX_SAVEWARP;
+        gSaveBlock2Ptr->saveFlags |= SAVE_FLAG_POKEMON_BOX;
 }
 
 // Called whenever a map is loaded.
-void TrySetMapSaveWarpStatus(void)
+void SetMapSaveFlags(void)
 {
-    TrySetPokeCenterWarpStatus();
-    TrySetBattleTowerWarpStatus();
-    TrySetPokemonBoxWarpStatus();
+    SetPokeCenterSaveFlag();
+    SetBattleTowerSaveFlag();
+    SetPokemonBoxSaveFlag();
 }
 
 // Called when the player receives the Pokédex. Emerald is treated like Ruby and Sapphire,
@@ -142,7 +142,7 @@ void SetUnlockedPokedexFlags(void)
 
 // Called when the player enters the Hall of Fame. Until then, the Union Room doesn't
 // allow trades with games other than Emerald.
-void SetChampionSaveWarp(void)
+void SetCanLinkNationally(void)
 {
-    gSaveBlock2Ptr->specialSaveWarpFlags |= CHAMPION_SAVEWARP;
+    gSaveBlock2Ptr->saveFlags |= SAVE_FLAG_CAN_LINK_NATIONALLY;
 }

@@ -356,7 +356,7 @@ gSpecials::
 	def_special TryHideBattleTowerReporter
 	def_special DoesPartyHaveEnigmaBerry
 	def_special GenerateContestRand
-	def_special SetChampionSaveWarp
+	def_special SetCanLinkNationally
 	def_special TryPutTreasureInvestigatorsOnAir
 	def_special TryPutLotteryWinnerReportOnAir
 	def_special TryPutTrainerFanClubOnAir

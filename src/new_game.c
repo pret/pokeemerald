@@ -159,7 +159,7 @@ void NewGameInitData(void)
     ClearFrontierRecord();
     ClearSav1();
     ClearAllMail();
-    gSaveBlock2Ptr->specialSaveWarpFlags = 0;
+    gSaveBlock2Ptr->saveFlags = 0;
     gSaveBlock2Ptr->gcnLinkFlags = 0;
     InitPlayerTrainerId();
     PlayTimeCounter_Reset();
