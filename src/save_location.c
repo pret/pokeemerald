@@ -1,6 +1,10 @@
 #include "global.h"
 #include "save_location.h"
 
+// Records in the save what kind of map the player is in, and which games they are able
+// to link with. The map checks were written for Pokémon Box, to tell whether it can be
+// used with a save made in the current map.
+
 #define LIST_END 0xFFFF
 
 static bool32 IsCurMapInLocationList(const u16 *list)
@@ -17,6 +21,7 @@ static bool32 IsCurMapInLocationList(const u16 *list)
     return FALSE;
 }
 
+// Also includes the link rooms, which are entered from Pokémon Centers.
 static const u16 sSaveLocationPokeCenterList[] =
 {
     MAP_OLDALE_TOWN_POKEMON_CENTER_1F,
@@ -65,75 +70,79 @@ static bool32 IsCurMapPokeCenter(void)
     return IsCurMapInLocationList(sSaveLocationPokeCenterList);
 }
 
-static const u16 sSaveLocationReloadLocList[] = // There's only 1 location, and it's presumed its for the save reload feature for battle tower.
+static const u16 sSaveLocationBattleTowerList[] =
 {
     MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY,
     LIST_END,
 };
 
-static bool32 IsCurMapReloadLocation(void)
+static bool32 IsCurMapBattleTower(void)
 {
-    return IsCurMapInLocationList(sSaveLocationReloadLocList);
+    return IsCurMapInLocationList(sSaveLocationBattleTowerList);
 }
 
-// Nulled out list. Unknown what this would have been.
-static const u16 sEmptyMapList[] =
+// Meant for any other maps where Pokémon Box can be used, but none were ever added.
+static const u16 sSaveLocationPokemonBoxList[] =
 {
     LIST_END,
 };
 
-static bool32 IsCurMapInEmptyList(void)
+static bool32 IsCurMapPokemonBoxLocation(void)
 {
-    return IsCurMapInLocationList(sEmptyMapList);
+    return IsCurMapInLocationList(sSaveLocationPokemonBoxList);
 }
 
-static void TrySetPokeCenterWarpStatus(void)
+static void SetPokeCenterSaveFlag(void)
 {
     if (!IsCurMapPokeCenter())
-        gSaveBlock2Ptr->specialSaveWarpFlags &= ~POKECENTER_SAVEWARP;
+        gSaveBlock2Ptr->saveFlags &= ~SAVE_FLAG_POKECENTER;
     else
-        gSaveBlock2Ptr->specialSaveWarpFlags |= POKECENTER_SAVEWARP;
+        gSaveBlock2Ptr->saveFlags |= SAVE_FLAG_POKECENTER;
 }
 
-static void TrySetReloadWarpStatus(void)
+static void SetBattleTowerSaveFlag(void)
 {
-    if (!IsCurMapReloadLocation())
-        gSaveBlock2Ptr->specialSaveWarpFlags &= ~LOBBY_SAVEWARP;
+    if (!IsCurMapBattleTower())
+        gSaveBlock2Ptr->saveFlags &= ~SAVE_FLAG_BATTLE_TOWER;
     else
-        gSaveBlock2Ptr->specialSaveWarpFlags |= LOBBY_SAVEWARP;
+        gSaveBlock2Ptr->saveFlags |= SAVE_FLAG_BATTLE_TOWER;
 }
 
-// Unknown save warp flag. Never set because map list is empty.
-static void TrySetUnknownWarpStatus(void)
+// Never sets the flag, because the map list is empty.
+static void SetPokemonBoxSaveFlag(void)
 {
-    if (!IsCurMapInEmptyList())
-        gSaveBlock2Ptr->specialSaveWarpFlags &= ~UNK_SPECIAL_SAVE_WARP_FLAG_3;
+    if (!IsCurMapPokemonBoxLocation())
+        gSaveBlock2Ptr->saveFlags &= ~SAVE_FLAG_POKEMON_BOX;
     else
-        gSaveBlock2Ptr->specialSaveWarpFlags |= UNK_SPECIAL_SAVE_WARP_FLAG_3;
+        gSaveBlock2Ptr->saveFlags |= SAVE_FLAG_POKEMON_BOX;
 }
 
-void TrySetMapSaveWarpStatus(void)
+// Called whenever a map is loaded.
+void SetMapSaveFlags(void)
 {
-    TrySetPokeCenterWarpStatus();
-    TrySetReloadWarpStatus();
-    TrySetUnknownWarpStatus();
+    SetPokeCenterSaveFlag();
+    SetBattleTowerSaveFlag();
+    SetPokemonBoxSaveFlag();
 }
 
-// In FRLG, only bits 0, 4, and 5 are set when the Pokédex is received.
-// Bits 1, 2, 3, and 15 are instead set by SetPostgameFlags.
-// These flags are read by Pokémon Colosseum/XD for linking. XD Additionally requires FLAG_SYS_GAME_CLEAR
+// Called when the player receives the Pokédex. Emerald is treated like Ruby and Sapphire,
+// so linking with every game is allowed at once. In FRLG only the Pokédex, FireRed and
+// LeafGreen flags are set at this point, and SetPostgameFlags sets the rest.
+// These flags are read by Pokémon Colosseum/XD. XD additionally requires FLAG_SYS_GAME_CLEAR.
 void SetUnlockedPokedexFlags(void)
 {
-    gSaveBlock2Ptr->gcnLinkFlags |= (1 << 15);
-    gSaveBlock2Ptr->gcnLinkFlags |= (1 << 0);
-    gSaveBlock2Ptr->gcnLinkFlags |= (1 << 1);
-    gSaveBlock2Ptr->gcnLinkFlags |= (1 << 2);
-    gSaveBlock2Ptr->gcnLinkFlags |= (1 << 4);
-    gSaveBlock2Ptr->gcnLinkFlags |= (1 << 5);
-    gSaveBlock2Ptr->gcnLinkFlags |= (1 << 3);
+    gSaveBlock2Ptr->gcnLinkFlags |= GCN_LINK_FLAG_VERSION(VERSION_GAMECUBE);
+    gSaveBlock2Ptr->gcnLinkFlags |= GCN_LINK_FLAG_POKEDEX;
+    gSaveBlock2Ptr->gcnLinkFlags |= GCN_LINK_FLAG_VERSION(VERSION_SAPPHIRE);
+    gSaveBlock2Ptr->gcnLinkFlags |= GCN_LINK_FLAG_VERSION(VERSION_RUBY);
+    gSaveBlock2Ptr->gcnLinkFlags |= GCN_LINK_FLAG_VERSION(VERSION_FIRE_RED);
+    gSaveBlock2Ptr->gcnLinkFlags |= GCN_LINK_FLAG_VERSION(VERSION_LEAF_GREEN);
+    gSaveBlock2Ptr->gcnLinkFlags |= GCN_LINK_FLAG_VERSION(VERSION_EMERALD);
 }
 
-void SetChampionSaveWarp(void)
+// Called when the player enters the Hall of Fame. Until then, the Union Room doesn't
+// allow trades with games other than Emerald.
+void SetCanLinkNationally(void)
 {
-    gSaveBlock2Ptr->specialSaveWarpFlags |= CHAMPION_SAVEWARP;
+    gSaveBlock2Ptr->saveFlags |= SAVE_FLAG_CAN_LINK_NATIONALLY;
 }

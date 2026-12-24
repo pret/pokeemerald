@@ -1269,7 +1269,7 @@ static u32 IsTryingToTradeAcrossVersionTooSoon(struct WirelessLink_Group *data, 
 
     if (gPlayerCurrActivity == ACTIVITY_TRADE && partner->rfu.data.compatibility.version != VERSION_EMERALD)
     {
-        if (!(gSaveBlock2Ptr->specialSaveWarpFlags & CHAMPION_SAVEWARP))
+        if (!(gSaveBlock2Ptr->saveFlags & SAVE_FLAG_CAN_LINK_NATIONALLY))
             return UR_TRADE_PLAYER_NOT_READY;
         else if (partner->rfu.data.compatibility.canLinkNationally)
             return UR_TRADE_READY;

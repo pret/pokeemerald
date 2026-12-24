@@ -60,7 +60,7 @@ struct GFRomHeader
     u32 saveBlock1Size;
     u32 partyCountOffset;
     u32 partyOffset;
-    u32 warpFlagsOffset;
+    u32 saveFlagsOffset;
     u32 trainerIdOffset;
     u32 playerNameOffset;
     u32 playerGenderOffset;
@@ -141,7 +141,7 @@ static const struct GFRomHeader sGFRomHeader = {
     .saveBlock1Size = sizeof(struct SaveBlock1),
     .partyCountOffset = offsetof(struct SaveBlock1, playerPartyCount),
     .partyOffset = offsetof(struct SaveBlock1, playerParty),
-    .warpFlagsOffset = offsetof(struct SaveBlock2, specialSaveWarpFlags),
+    .saveFlagsOffset = offsetof(struct SaveBlock2, saveFlags),
     .trainerIdOffset = offsetof(struct SaveBlock2, playerTrainerId),
     .playerNameOffset = offsetof(struct SaveBlock2, playerName),
     .playerGenderOffset = offsetof(struct SaveBlock2, playerGender),
